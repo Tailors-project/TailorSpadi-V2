@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using TailorSpadi.Domain.Catalog;
+using TailorSpadi.Domain.Commerce;
 using TailorSpadi.Domain.Identity;
 using TailorSpadi.Domain.Tenancy;
 
@@ -12,6 +14,13 @@ namespace TailorSpadi.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<User> Users { get; }
+    DbSet<CatalogStyle> CatalogStyles { get; }
+    DbSet<CatalogImage> CatalogImages { get; }
+    DbSet<CatalogCategory> CatalogCategories { get; }
+    DbSet<ShoppingCart> Carts { get; }
+    DbSet<WalkInCustomer> WalkInCustomers { get; }
+    DbSet<CustomerAddress> CustomerAddresses { get; }
+    DbSet<MeasurementProfile> MeasurementProfiles { get; }
     DbSet<Tenant> Tenants { get; }
     DbSet<TenantMembership> TenantMemberships { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
@@ -22,6 +31,8 @@ public interface IAppDbContext
 
     /// <summary>True when the exception was caused by a unique-constraint violation.</summary>
     bool IsUniqueViolation(Exception exception);
+
+    bool IsForeignKeyViolation(Exception exception);
 
     /// <summary>Forgets all tracked changes so a failed unit of work can be retried from a clean state.</summary>
     void DiscardChanges();

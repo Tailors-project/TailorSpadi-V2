@@ -1,0 +1,181 @@
+import { useState } from 'react';
+import { useForm } from 'react-hook-form';
+import { useQueryClient } from '@tanstack/react-query';
+import { toProblem, useAuth } from 'tailorspadi-shared';
+import { measurementPath, MeasurementEditor, type MeasurementProfile } from './Measurements';
+import { useShopQuery } from './shopApi';
+import { Retry } from './Catalog';
+
+interface Personal {
+  firstName: string;
+  lastName: string;
+  phone: string;
+  email: string;
+}
+interface Address {
+  id: string;
+  label: string;
+  line1: string;
+  city: string;
+  state: string;
+  country: string;
+}
+function ProfileForm({ profile }: { profile: Personal }) {
+  const { api } = useAuth();
+  const client = useQueryClient();
+  const { register, handleSubmit, formState } = useForm({ defaultValues: profile });
+  const [message, setMessage] = useState('');
+  return (
+    <form
+      className="sheet-form"
+      onSubmit={handleSubmit(async ({ firstName, lastName, phone }) => {
+        try {
+          await api.put('/customer/profile', { firstName, lastName, phone });
+          await client.invalidateQueries({ queryKey: ['shop'] });
+          setMessage('Contact details saved.');
+        } catch (e) {
+          setMessage(toProblem(e).title);
+        }
+      })}
+    >
+      <label>
+        First name
+        <input required {...register('firstName')} />
+      </label>
+      <label>
+        Last name
+        <input required {...register('lastName')} />
+      </label>
+      <label>
+        Phone number
+        <input type="tel" {...register('phone')} />
+      </label>
+      <p>{profile.email}</p>
+      <button disabled={formState.isSubmitting}>Save contact details</button>
+      <span role="status">{message}</span>
+    </form>
+  );
+}
+function AddressEditor({ address, close }: { address?: Address; close: () => void }) {
+  const { api } = useAuth();
+  const client = useQueryClient();
+  const { register, handleSubmit, formState } = useForm({
+    defaultValues: address ?? { label: '', line1: '', city: '', state: '', country: 'Nigeria' },
+  });
+  const [error, setError] = useState('');
+  const fields = [
+    ['label', 'Address name'],
+    ['line1', 'Street address'],
+    ['city', 'City'],
+    ['state', 'State'],
+    ['country', 'Country'],
+  ] as const;
+  return (
+    <form
+      className="sheet-form"
+      onSubmit={handleSubmit(async (values) => {
+        try {
+          if (address) await api.put('/customer/addresses/' + address.id, values);
+          else await api.post('/customer/addresses', values);
+          await client.invalidateQueries({ queryKey: ['shop'] });
+          close();
+        } catch (e) {
+          setError(toProblem(e).title);
+        }
+      })}
+    >
+      {fields.map(([key, label]) => (
+        <label key={key}>
+          {label}
+          <input required {...register(key)} />
+        </label>
+      ))}
+      {error && <p role="alert">{error}</p>}
+      <div className="action-row">
+        <button disabled={formState.isSubmitting}>Save address</button>
+        <button type="button" onClick={close}>
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+export function CustomerAccount() {
+  const { api, logout } = useAuth();
+  const profile = useShopQuery<Personal>('/customer/profile');
+  const addresses = useShopQuery<Address[]>('/customer/addresses');
+  const measurements = useShopQuery<MeasurementProfile[]>(measurementPath);
+  const [editor, setEditor] = useState<MeasurementProfile | 'new' | null>(null);
+  const [address, setAddress] = useState<Address | 'new' | null>(null);
+  const [error, setError] = useState('');
+  const client = useQueryClient();
+  async function remove(path: string, label: string) {
+    if (!window.confirm('Remove ' + label + '?')) return;
+    try {
+      await api.delete(path);
+      await client.invalidateQueries({ queryKey: ['shop'] });
+      await client.invalidateQueries({ queryKey: ['cart'] });
+    } catch (e) {
+      setError(toProblem(e).title);
+    }
+  }
+  return (
+    <section className="account-page">
+      <div className="section-title">
+        <h1>My account</h1>
+        <button onClick={() => void logout()}>Sign out</button>
+      </div>
+      {error && <p role="alert">{error}</p>}
+      <section>
+        <h2>Measurement profiles</h2>
+        <p>
+          Use your saved measurements across shops. Each tailor receives only the fields needed for garments
+          you order.
+        </p>
+        {measurements.isError && <Retry retry={() => void measurements.refetch()} />}
+        {measurements.data?.map((p) => (
+          <div className="account-row" key={p.id}>
+            <strong>{p.name}</strong>
+            <span>
+              {Object.keys(p.values).length} measurements · {p.unit}
+            </span>
+            <button onClick={() => setEditor(p)}>Edit</button>
+            <button onClick={() => void remove(measurementPath + '/' + p.id, p.name)}>Remove</button>
+          </div>
+        ))}
+        {editor ? (
+          <MeasurementEditor
+            profile={editor === 'new' ? undefined : editor}
+            onCancel={() => setEditor(null)}
+            onSave={() => setEditor(null)}
+          />
+        ) : (
+          <button onClick={() => setEditor('new')}>Create profile</button>
+        )}
+      </section>
+      <section>
+        <h2>Addresses</h2>
+        {addresses.isError && <Retry retry={() => void addresses.refetch()} />}
+        {addresses.data?.map((a) => (
+          <div className="account-row" key={a.id}>
+            <strong>{a.label}</strong>
+            <span>{[a.line1, a.city, a.state, a.country].filter(Boolean).join(', ')}</span>
+            <button onClick={() => setAddress(a)}>Edit</button>
+            <button onClick={() => void remove('/customer/addresses/' + a.id, a.label)}>Remove</button>
+          </div>
+        ))}
+        {address ? (
+          <AddressEditor address={address === 'new' ? undefined : address} close={() => setAddress(null)} />
+        ) : (
+          <button onClick={() => setAddress('new')}>Add address</button>
+        )}
+      </section>
+      <section>
+        <h2>Contact details</h2>
+        {profile.isError && <Retry retry={() => void profile.refetch()} />}
+        {profile.data && <ProfileForm profile={profile.data} />}
+      </section>
+    </section>
+  );
+}

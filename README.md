@@ -1,9 +1,27 @@
 # TailorSpadi
 
-Module 2 implements global identity, tailor/customer registration, business onboarding,
-hostname-based tenancy and logo storage. It builds on the .NET 10 API, PostgreSQL 17
-and three React applications from Module 1. Orders, catalog, measurements, payments,
-staff invitations and management dashboards are deferred.
+TailorSpadi gives each tailoring business a storefront and a private backoffice.
+Owners can onboard a business, manage draft and published styles, and keep walk-in
+customer records. Shoppers can browse styles, save measurements and addresses, and
+prepare a shop-specific cart. The app uses a .NET 10 API, PostgreSQL 17 and three
+React applications. The next module adds order placement and production tracking.
+
+## Try the catalog and cart
+
+New shops start with TailorSpadi’s deep green (`#164A41`) and gold (`#C9A227`).
+A tailor can choose different colors during onboarding. The storefront and
+backoffice use the palette saved for the business at the current shop address.
+
+1. Complete business onboarding, sign in on the assigned tenant host, and open
+   `/backoffice/styles`. Create a style, add a photo, price, options and any
+   required measurements, preview it, then publish it.
+2. On the tenant storefront, open `/styles`, choose an available style and add
+   it to the cart. On a phone the catalog displays two styles per row.
+3. Open `/cart`, sign in to select or create a measurement profile, and continue
+   to garment review. The server calculates the total from published prices,
+   flags unavailable selections and keeps each shop's cart separate.
+
+Run the database update in the setup instructions before starting the Phase 2 API.
 
 ## Local setup (Windows / PowerShell)
 
@@ -113,11 +131,10 @@ files are deleted with bounded retries, and persistent storage failures are surf
 
 ## Database migrations and deployment
 
-Committed migrations include `InitialIdentityAndTenancy` and
-`EnforceIdentityRelationships`. The application never migrates or creates tables at
-startup. Apply migrations explicitly before starting the new API version. The second
-migration adds audit foreign keys and ensures tenant refresh sessions reference an
-existing membership. A migration test checks an empty database and model consistency.
+Apply migrations explicitly before starting the new API version. After the two
+identity migrations, `PhaseTwoCatalogAndShopping` adds tenant catalogs, images,
+walk-in records, customer addresses, measurement profiles and carts. Migration
+tests cover an empty database, a populated Phase 1 database and model consistency.
 
 Generate a deployment script with:
 
@@ -173,11 +190,27 @@ npm run test:e2e
 ```
 
 Database tests use disposable PostgreSQL containers and apply the real migrations.
-The Playwright test uses installed Microsoft Edge and the trusted HTTPS gateway;
-it removes its uniquely named account/business afterwards. It requires Docker
-access for that cleanup. `E2E_BASE_URL` can override the local base URL.
+The Playwright journeys use installed Microsoft Edge and the trusted HTTPS gateway.
+They cover onboarding, private draft preview, publication, guest shopping,
+measurement selection and cross-device cart review. They create uniquely named
+accounts and businesses and use Docker access for cleanup. `E2E_BASE_URL` can
+override the local base URL.
 
 See [architecture](docs/architecture.md), [API contract](docs/module-2-api.md),
 [coding standards](docs/coding-standards.md), [Module 2 requirements](docs/module-2-guidelines.md)
 and [verification results](docs/verification.md).
 For manual acceptance steps and automated checks, use the [Module 2 testing guide](docs/module-2-testing-guide.md).
+
+### Image storage
+
+Local development stores catalog photos and tailor logos on disk. The default Compose setup persists them in the `api-storage` volume. Shoppers and tailors receive TailorSpadi image URLs with either provider. The API checks access and returns the image bytes.
+
+To use Cloudinary, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the deployment environment or your ignored `.env` file, then run:
+
+```sh
+docker compose -f compose.yaml -f compose.cloudinary.yaml up -d --build
+```
+
+For a deployment outside Compose, configure the API environment with `Storage__Provider=Cloudinary`, `Storage__Cloudinary__CloudName`, `Storage__Cloudinary__ApiKey`, and `Storage__Cloudinary__ApiSecret`. Use a separate Cloudinary product environment for staging. Only the backend needs credentials.
+
+For an existing catalog, pause uploads during the switch and copy existing files to Cloudinary before enabling the provider. Upload each file as an **authenticated image** with its relative storage path minus the extension as the public ID. Preserve the original format (WebP for photos, PNG for logos). Verify a published photo, a draft preview and a logo through the app before reopening uploads. Switching providers selects where the API reads and writes all images. It does not copy existing files.

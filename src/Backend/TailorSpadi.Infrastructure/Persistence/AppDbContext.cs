@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using TailorSpadi.Application.Abstractions;
+using TailorSpadi.Domain.Catalog;
+using TailorSpadi.Domain.Commerce;
 using TailorSpadi.Domain.Identity;
 using TailorSpadi.Domain.Tenancy;
 
@@ -14,6 +16,13 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     : DbContext(options), IAppDbContext
 {
     public DbSet<User> Users => Set<User>();
+    public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
+    public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
+    public DbSet<CatalogCategory> CatalogCategories => Set<CatalogCategory>();
+    public DbSet<ShoppingCart> Carts => Set<ShoppingCart>();
+    public DbSet<WalkInCustomer> WalkInCustomers => Set<WalkInCustomer>();
+    public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
+    public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
@@ -30,6 +39,11 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<CatalogStyle>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<CatalogImage>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<CatalogCategory>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<ShoppingCart>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<WalkInCustomer>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
     }
 
     public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
@@ -58,6 +72,9 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     }
 
     public void DiscardChanges() => ChangeTracker.Clear();
+
+    public bool IsForeignKeyViolation(Exception exception) =>
+        exception.GetBaseException() is PostgresException { SqlState: PostgresErrorCodes.ForeignKeyViolation };
 
     public async Task RevokeRefreshFamilyAsync(Guid familyId, DateTime revokedAtUtc, CancellationToken cancellationToken)
     {

@@ -2,7 +2,7 @@
 
 TailorSpadi gives a tailoring business a branded online shop and a private workspace. A customer can choose a style and supply measurements online, or a tailor can record the same details for a walk-in. Both paths lead to one order that the team can track from cutting to pickup or delivery.
 
-**Current position:** Modules 1 and 2 are implemented. A tailor can register, save a business draft, launch a branded address and sign in on that host. **Module 3 is next:** customers can already reach the shop, but there is no catalog to browse. Modules 3 through 10 are planned. [Implementation and verification record](verification.md)
+**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6 adds order placement, item snapshots and production tracking. Modules 6–10 are planned. [Local setup and walkthrough](../README.md)
 
 ## Phase 1 — Establish the platform
 
@@ -22,6 +22,8 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 | **5. Customers, measurements and cart** | Customer profiles, addresses, named measurement sets with units, and walk-in customer records. A shop-specific cart holds styles, quantities, options, measurements and instructions. The server calculates totals. | A shopper adds a style as a guest, signs in and retains it once. They can select measurements for checkout. Their cart at another shop stays separate. |
 
 ### Agreed storefront and cart experience
+
+**Verified locally on 10 December 2026.** The solution built with zero warnings. All 130 C# unit tests, 80 PostgreSQL integration tests, 61 frontend tests and both HTTPS browser journeys passed. The database checks covered fresh installation and an upgrade with existing records. The shopping journey published a garment, added it on mobile, converted the guest cart at registration and reopened the measured cart on a second device. The responsive review covered 390 px and 1280 px layouts. [Browser journey](../tests/browser/phase-two.spec.ts) · [Migration tests](../tests/TailorSpadi.IntegrationTests/MigrationTests.cs)
 
 - **Catalog publishing (Module 4).** Every new style starts as a draft. From the backoffice, the tailor can preview its photos, price, options and measurement requirements as shoppers will see them. Preview is private to authorized catalog managers for that shop. The style becomes available in the public catalog and at its storefront URL only when the tailor selects **Publish**.
 - **Save and resume (Module 4).** Let the tailor select **Save draft** with incomplete details and later reopen it from the backoffice catalog. Restore the saved fields and photos. Check required fields on **Publish** and identify anything the tailor still needs to complete.

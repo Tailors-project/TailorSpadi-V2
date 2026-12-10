@@ -8,3 +8,5 @@ export * from './AuthProvider';
 export * from './guards';
 export * from './forms';
 export * from './tenant';
+export * from './catalog';
+export * from './GarmentPhoto';

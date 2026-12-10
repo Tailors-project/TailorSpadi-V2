@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, NavLink, Route, Routes } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
+import { CatalogList, NewStyle } from '../catalog/CatalogList';
+import { Categories } from '../catalog/Categories';
+import { StyleEditor } from '../catalog/StyleEditor';
+import { shopHref } from '../catalog/catalog';
+import { Customers } from './Customers';
+import '../studio.css';
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
 export function PlatformHome() {
@@ -42,7 +48,7 @@ export function PlatformHome() {
 }
 
 /** Tenant host backoffice landing for owners, managers and staff. */
-export function TenantBackoffice() {
+function WorkspaceHome() {
   const { api, session, logout } = useAuth();
   const tenant = useTenant();
   const [error, setError] = useState<string | null>(null);
@@ -65,9 +71,12 @@ export function TenantBackoffice() {
 
   return (
     <section className="placeholder-card p-4 p-md-5">
-      <p className="eyebrow">{tenant.name}</p>
       <h1>Your workspace</h1>
-      <p className="lead">Orders, customers, and your team's work will come together here.</p>
+      <p className="lead">{tenant.name}</p>
+      {isOwner && <div className="studio-actions mb-4">
+        <Link to="/backoffice/styles" className="studio-primary">Open catalog</Link>
+        <Link to="/backoffice/customers">Manage customers</Link>
+      </div>}
       {logoUrl && <img src={logoUrl} alt={`${tenant.name} logo`} style={{ maxHeight: 96, maxWidth: 192 }} className="mb-3 d-block" />}
       {isOwner && (
         <div className="mb-3">
@@ -79,4 +88,28 @@ export function TenantBackoffice() {
       <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
     </section>
   );
+}
+
+export function TenantBackoffice() {
+  const { session } = useAuth();
+  const owner = session?.role === 'TenantOwner';
+  return <div className="studio">
+    <nav className="studio-nav" aria-label="Workspace navigation">
+      <NavLink end to="/backoffice">Workspace</NavLink>
+      {owner && <><NavLink to="/backoffice/styles">Catalog</NavLink><NavLink to="/backoffice/customers">Customers</NavLink></>}
+      <a href={shopHref('/')}>View shop</a>
+    </nav>
+    <Routes>
+      <Route index element={<WorkspaceHome />} />
+      {owner && <>
+        <Route path="styles" element={<CatalogList />} />
+        <Route path="styles/create" element={<NewStyle />} />
+        <Route path="styles/:id/edit" element={<StyleEditor />} />
+        <Route path="styles/:id" element={<StyleEditor />} />
+        <Route path="categories" element={<Categories />} />
+        <Route path="customers" element={<Customers />} />
+      </>}
+      <Route path="*" element={<section><h1>Page unavailable</h1><Link to="/backoffice">Return to workspace</Link></section>} />
+    </Routes>
+  </div>;
 }

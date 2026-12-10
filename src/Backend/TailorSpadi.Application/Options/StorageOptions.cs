@@ -14,4 +14,6 @@ public sealed class StorageOptions
 
     /// <summary>The longest edge of the stored logo.</summary>
     public int LogoMaxEdge { get; set; } = 512;
+
+    public int GarmentPhotoMaxEdge { get; set; } = 1600;
 }

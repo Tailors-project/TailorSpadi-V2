@@ -1,0 +1,71 @@
+using System.Net.Mail;
+using Microsoft.EntityFrameworkCore;
+using TailorSpadi.Application.Abstractions;
+using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Security;
+using TailorSpadi.Domain.Commerce;
+using TailorSpadi.Domain.Identity;
+
+namespace TailorSpadi.Application.Features.Commerce;
+
+public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access)
+{
+    public async Task<List<CustomerEntry>> ListAsync(string? search, CancellationToken ct)
+    {
+        Guid tenant = access.RequireManager();
+        string term = CommerceInput.Text(search, 160, "search", required: false).ToLowerInvariant();
+        var walkIns = db.WalkInCustomers.AsNoTracking().Where(w => w.TenantId == tenant);
+        var members = from member in db.TenantMemberships.AsNoTracking()
+                      join user in db.Users.AsNoTracking() on member.UserId equals user.Id
+                      where member.TenantId == tenant && member.Role == TenantRole.Customer && member.IsActive
+                      select user;
+        if (term.Length > 0)
+        {
+            walkIns = walkIns.Where(w => w.Name.ToLower().Contains(term) || w.Email.ToLower().Contains(term) || w.Phone.Contains(term));
+            members = members.Where(u => (u.FirstName + " " + u.LastName).ToLower().Contains(term)
+                || u.Email.ToLower().Contains(term) || u.Phone.Contains(term));
+        }
+
+        var rows = (await walkIns.OrderBy(w => w.Name).ThenBy(w => w.Id).Take(100).ToListAsync(ct)).Select(ToView).ToList();
+        var accounts = await members.OrderBy(u => u.FirstName).ThenBy(u => u.LastName).ThenBy(u => u.Id).Take(100)
+            .Select(u => new { u.Id, u.FirstName, u.LastName, u.Phone, u.Email }).ToListAsync(ct);
+        rows.AddRange(accounts.Select(u => new CustomerEntry(u.Id, $"{u.FirstName} {u.LastName}", u.Phone, u.Email, "member", null, [])));
+        return rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id).ToList();
+    }
+
+    public async Task<CustomerEntry> SaveAsync(Guid? id, WalkInInput input, CancellationToken ct)
+    {
+        Guid tenant = access.RequireManager();
+        var customer = id.HasValue
+            ? await db.WalkInCustomers.SingleOrDefaultAsync(row => row.TenantId == tenant && row.Id == id.Value, ct)
+                ?? throw CommerceInput.NotFound()
+            : new WalkInCustomer { TenantId = tenant };
+        customer.Name = CommerceInput.Text(input.Name, 160, "customer name");
+        customer.Phone = CommerceInput.Text(input.Phone, 30, "phone number", required: false);
+        customer.Email = CommerceInput.Text(input.Email, 254, "email address", required: false);
+        if (customer.Phone.Length > 0 && !PhonePolicy.IsValid(customer.Phone))
+        {
+            throw ProblemException.BadRequest("invalid_phone", "Enter a valid phone number.");
+        }
+
+        if (customer.Email.Length > 0 && (!MailAddress.TryCreate(customer.Email, out var email) || email.Address != customer.Email))
+        {
+            throw ProblemException.BadRequest("invalid_email", "Enter a valid email address.");
+        }
+
+        CommerceInput.CheckUnit(input.Unit);
+        customer.Unit = input.Unit;
+        customer.MeasurementsJson = CommerceInput.Measurements(input.Measurements ?? []);
+        if (!id.HasValue)
+        {
+            db.WalkInCustomers.Add(customer);
+        }
+
+        await db.SaveChangesAsync(ct);
+        return ToView(customer);
+    }
+
+    private static CustomerEntry ToView(WalkInCustomer customer) =>
+        new(customer.Id, customer.Name, customer.Phone, customer.Email, "walk-in", customer.Unit,
+            CommerceInput.ReadMeasurements(customer.MeasurementsJson));
+}

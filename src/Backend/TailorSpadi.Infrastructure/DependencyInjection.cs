@@ -27,7 +27,7 @@ public static class DependencyInjection
 
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddSingleton<ITokenService, TokenService>();
-        services.AddSingleton<IFileStorage, LocalFileStorage>();
+        services.AddFileStorage(configuration);
         services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
         services.AddSingleton<IPublicUrlBuilder, PublicUrlBuilder>();
         services.AddSingleton<TenantResolver>();

@@ -1,0 +1,91 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { useQueryClient } from '@tanstack/react-query';
+import { toProblem } from 'tailorspadi-shared';
+import { useCart, type CartLine } from './CartProvider';
+import { CartLineEditor } from './CartLineEditor';
+import { money } from './shopApi';
+import { Retry } from './Catalog';
+
+export function CartPage({ review = false }: { review?: boolean }) {
+  const { cart, change, busy } = useCart();
+  const client = useQueryClient();
+  const [removed, setRemoved] = useState<CartLine | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => {
+    void client.invalidateQueries({ queryKey: ['cart'] });
+  }, [client, review]);
+  if (cart.isPending) return <p role="status">Loading cart…</p>;
+  if (cart.isError) return <Retry retry={() => void cart.refetch()} />;
+  const data = cart.data;
+  const available = data.items.filter((i) => i.isAvailable && !i.priceChanged);
+  const count = available.reduce((sum, i) => sum + i.quantity, 0);
+  const items = review ? available : data.items;
+  async function undo() {
+    if (!removed) return;
+    try {
+      await change({ method: 'post', path: '/' + removed.id + '/restore' });
+      setRemoved(null);
+      setError('');
+    } catch (caught) {
+      setError(toProblem(caught).title);
+    }
+  }
+  return (
+    <section>
+      <div className="section-title">
+        <h1>{review ? 'Review your garments' : 'Your cart'}</h1>
+        <Link to={review ? '/cart' : '/styles'}>{review ? 'Edit cart' : 'Browse styles'}</Link>
+      </div>
+      {removed && (
+        <div className="notice" role="status">
+          {removed.styleName} removed.{' '}
+          <button className="text-action" disabled={busy} onClick={() => void undo()}>
+            Undo
+          </button>
+        </div>
+      )}
+      {error && <p role="alert">{error}</p>}
+      {items.length ? (
+        <div className="cart-layout">
+          <div>
+            {items.map((line) => (
+              <CartLineEditor
+                key={line.id}
+                line={line}
+                review={review}
+                currency={data.currency}
+                onRemoved={setRemoved}
+              />
+            ))}
+          </div>
+          <aside className="cart-summary">
+            <h2>{review ? 'Review summary' : 'Cart summary'}</h2>
+            <p>
+              Available garments <strong>{count}</strong>
+            </p>
+            <p>
+              Total <strong>{money(data.total, data.currency)}</strong>
+            </p>
+            {review ? (
+              <p>Your selections are saved. Order placement is coming soon.</p>
+            ) : count ? (
+              <Link className="solid-action" to="/cart/review">
+                Continue with {count} available {count === 1 ? 'item' : 'items'}
+              </Link>
+            ) : (
+              <button disabled>Continue to review</button>
+            )}
+          </aside>
+        </div>
+      ) : (
+        <div className="empty-state">
+          <h2>{review ? 'No garments ready to review' : 'Your cart is empty'}</h2>
+          <Link className="solid-action" to={review ? '/cart' : '/styles'}>
+            {review ? 'Return to cart' : 'Browse styles'}
+          </Link>
+        </div>
+      )}
+    </section>
+  );
+}

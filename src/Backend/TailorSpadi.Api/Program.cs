@@ -9,6 +9,7 @@ using TailorSpadi.Api.Tenancy;
 using TailorSpadi.Application;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Behaviors;
+using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Application.Features.SystemInfo;
 using TailorSpadi.Application.Options;
 using TailorSpadi.Infrastructure;
@@ -23,6 +24,7 @@ builder.Services.AddSerilog((services, logger) => logger
     .WriteTo.Console());
 
 builder.Services.AddApplication(builder.Configuration);
+builder.Services.AddCommerce();
 builder.Services.AddInfrastructure(builder.Configuration);
 builder.Services.AddMediator(options =>
 {
@@ -107,6 +109,8 @@ app.MapAuthEndpoints();
 app.MapAdminAuthEndpoints();
 app.MapOnboardingEndpoints();
 app.MapTenantEndpoints();
+app.MapCatalogEndpoints();
+app.MapCommerceEndpoints();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {

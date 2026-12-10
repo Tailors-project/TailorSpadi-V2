@@ -1,0 +1,225 @@
+// @vitest-environment jsdom
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ManagedStyle, StyleDetails } from 'tailorspadi-shared';
+import { Customers } from '../pages/Customers';
+import { StyleEditor } from './StyleEditor';
+import { CatalogList } from './CatalogList';
+import { reviewChanges } from './catalog';
+
+const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.fn(), delete: vi.fn() } }));
+vi.mock('tailorspadi-shared', async (original) => ({
+  ...(await original<typeof import('tailorspadi-shared')>()),
+  useAuth: () => ({ api }),
+}));
+const base = '/backoffice/catalog/styles';
+const details: StyleDetails = {
+  name: 'Linen Senator',
+  categoryId: null,
+  description: '',
+  price: 18000,
+  previousPrice: null,
+  productionDays: 5,
+  currency: 'NGN',
+  available: true,
+  photos: [],
+  options: [],
+  requiredMeasurements: [],
+};
+function record(live: boolean): ManagedStyle {
+  return {
+    id: 'style1',
+    slug: live ? 'linen-senator' : null,
+    version: 1,
+    status: live ? 'published' : 'draft',
+    draft: structuredClone(details),
+    live: live ? structuredClone(details) : null,
+    publishedAtUtc: null,
+    featuredOrder: null,
+  };
+}
+function show(path = '/backoffice/styles/style1/edit') {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
+  });
+  return render(
+    <QueryClientProvider client={client}>
+      <MemoryRouter initialEntries={[path]}>
+        <Routes>
+          <Route path="/backoffice/styles" element={<CatalogList />} />
+          <Route path="/backoffice/styles/:id/edit" element={<StyleEditor />} />
+          <Route path="/backoffice/customers" element={<Customers />} />
+        </Routes>
+      </MemoryRouter>
+    </QueryClientProvider>,
+  );
+}
+function loadStyle(style: ManagedStyle) {
+  api.get.mockImplementation(async (path: string) => ({ data: path.endsWith('/categories') ? [] : style }));
+}
+beforeEach(() => vi.resetAllMocks());
+afterEach(cleanup);
+
+describe('catalog management', () => {
+  it('reviews only changed fields and labels additions and removals', () => {
+    const style = record(true);
+    style.live!.options = [
+      {
+        name: 'Color',
+        values: [
+          { name: 'Navy', available: true, photoId: null },
+          { name: 'Cream', available: true, photoId: null },
+        ],
+      },
+    ];
+    style.draft.options = [{ name: 'Color', values: [{ name: 'Navy', available: false, photoId: null }] }];
+    style.draft.price = 20000;
+    const changes = reviewChanges(style, []);
+    expect(changes.map((change) => change.field)).toEqual(['Price', 'Color / Navy', 'Color / Cream']);
+    expect(changes[2].after).toBe('Removed');
+  });
+  it('exposes incomplete, published and pending status filters', async () => {
+    api.get.mockResolvedValue({ data: { items: [], total: 0, page: 1, pageSize: 15 } });
+    show('/backoffice/styles');
+    await screen.findByText('Your catalog is ready for its first style');
+    fireEvent.change(screen.getByLabelText('Publication status'), { target: { value: 'pending' } });
+    await waitFor(() =>
+      expect(api.get).toHaveBeenCalledWith(
+        base,
+        expect.objectContaining({ params: expect.objectContaining({ status: 'pending' }) }),
+      ),
+    );
+  });
+  it('waits for the draft save before reviewing and publishing a price change', async () => {
+    let style = record(true);
+    loadStyle(style);
+    api.put.mockImplementation(async (_path, body) => {
+      style = { ...style, draft: body.details, version: 2, status: 'pending' };
+      return { data: style };
+    });
+    api.post.mockImplementation(async () => ({
+      data: { ...style, version: 3, status: 'published', live: style.draft },
+    }));
+    show();
+    fireEvent.change(await screen.findByLabelText('Price (₦)', { exact: true }), {
+      target: { value: '20000' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish changes' }));
+    await screen.findByText('Review changes to Linen Senator');
+    expect(api.post).not.toHaveBeenCalled();
+    expect(screen.getByText(/18,000.*20,000/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish changes' }));
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(base + '/style1/publish', { version: 2 }));
+    await screen.findByText('Published', { exact: true });
+  });
+  it('discards against the version returned by an already-running autosave', async () => {
+    let style = record(true);
+    loadStyle(style);
+    let finishSave!: () => void;
+    api.put.mockImplementation(
+      (_path, body) =>
+        new Promise((resolve) => {
+          finishSave = () => {
+            style = { ...style, version: 2, status: 'pending', draft: body.details };
+            resolve({ data: style });
+          };
+        }),
+    );
+    api.post.mockImplementation(async () => ({
+      data: { ...style, version: 3, status: 'published', draft: style.live },
+    }));
+    show();
+    fireEvent.change(await screen.findByLabelText('Style name'), { target: { value: 'New Senator' } });
+    await waitFor(() => expect(api.put).toHaveBeenCalled(), { timeout: 3000 });
+    fireEvent.click(screen.getByRole('button', { name: 'Discard unpublished edits' }));
+    await screen.findByText('Discard unpublished changes to New Senator?');
+    fireEvent.click(screen.getByRole('button', { name: 'Discard edits' }));
+    expect(api.post).not.toHaveBeenCalled();
+    await act(async () => finishSave());
+    await waitFor(() => expect(api.post).toHaveBeenCalledWith(base + '/style1/discard', { version: 2 }));
+    expect(((await screen.findByLabelText('Style name')) as HTMLInputElement).value).toBe('Linen Senator');
+    expect(api.put).toHaveBeenCalledTimes(1);
+  });
+  it('keeps edits available when draft saving fails', async () => {
+    const style = record(false);
+    loadStyle(style);
+    api.put
+      .mockRejectedValueOnce(new Error('Network down'))
+      .mockImplementation(async (_path, body) => ({ data: { ...style, draft: body.details, version: 2 } }));
+    show();
+    fireEvent.change(await screen.findByLabelText('Style name'), { target: { value: 'Indigo jacket' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(api.put).toHaveBeenCalledTimes(2));
+    expect((screen.getByLabelText('Style name') as HTMLInputElement).value).toBe('Indigo jacket');
+  });
+
+  it('preserves photo order and clears color links when a linked photo is removed', async () => {
+    const style = record(false);
+    style.draft.photos = [
+      { id: 'navy', alt: 'Navy shirt', cropX: 50, cropY: 50 },
+      { id: 'cream', alt: 'Cream shirt', cropX: 30, cropY: 65 },
+    ];
+    style.draft.options = [{ name: 'Color', values: [{ name: 'Navy', available: true, photoId: 'navy' }] }];
+    api.get.mockImplementation(async (path: string) => {
+      if (path.includes('/photos/')) return new Promise(() => {});
+      return { data: path.endsWith('/categories') ? [] : style };
+    });
+    api.put.mockImplementation(async (_path, body) => ({
+      data: { ...style, version: 2, draft: body.details },
+    }));
+    show();
+    fireEvent.click(await screen.findByRole('button', { name: 'Move photo 2 earlier' }));
+    expect((screen.getByLabelText('Photo 1 description') as HTMLInputElement).value).toBe('Cream shirt');
+    fireEvent.click(screen.getByRole('button', { name: 'Remove photo 2' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    await waitFor(() =>
+      expect(api.put).toHaveBeenCalledWith(base + '/style1', {
+        version: 1,
+        details: expect.objectContaining({
+          photos: [style.draft.photos[1]],
+          options: [{ name: 'Color', values: [{ name: 'Navy', available: true, photoId: null }] }],
+        }),
+      }),
+    );
+  });
+});
+
+describe('walk-in customers', () => {
+  it('keeps shop members read-only and converts walk-in measurements on unit changes', async () => {
+    api.get.mockResolvedValue({
+      data: [
+        {
+          id: 'member1',
+          kind: 'member',
+          name: 'Shopper',
+          phone: null,
+          email: null,
+          measurements: {},
+          unit: null,
+        },
+      ],
+    });
+    api.post.mockResolvedValue({ data: {} });
+    show('/backoffice/customers');
+    await screen.findByText('Shopper');
+    expect(screen.queryByRole('button', { name: 'Edit Shopper' })).toBeNull();
+    fireEvent.click(screen.getByText('New walk-in'));
+    fireEvent.change(screen.getByLabelText('Customer name'), { target: { value: 'Ada' } });
+    fireEvent.change(screen.getByLabelText('Measurement unit'), { target: { value: 'in' } });
+    fireEvent.click(screen.getByText('Add measurement'));
+    fireEvent.change(screen.getByLabelText('Measurement 1'), { target: { value: 'Waist' } });
+    fireEvent.change(screen.getByLabelText('Value (in)'), { target: { value: '32' } });
+    fireEvent.change(screen.getByLabelText('Measurement unit'), { target: { value: 'cm' } });
+    expect((screen.getByLabelText('Value (cm)') as HTMLInputElement).value).toBe('81.28');
+    fireEvent.click(screen.getByText('Save customer'));
+    await waitFor(() =>
+      expect(api.post).toHaveBeenCalledWith(
+        '/backoffice/customers',
+        expect.objectContaining({ name: 'Ada', unit: 'cm', measurements: { Waist: 81.28 } }),
+      ),
+    );
+  });
+});

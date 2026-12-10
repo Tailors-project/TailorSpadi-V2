@@ -1,7 +1,8 @@
-import { createContext, useContext, useEffect, type ReactNode } from 'react';
+import { createContext, useContext, useLayoutEffect, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import axios from 'axios';
 import type { TenantBranding } from './types';
+import { brandTextColor } from './branding';
 
 type TenantState =
   | { kind: 'loading' }
@@ -32,12 +33,27 @@ export function TenantProvider({ children }: { children: ReactNode }) {
     queryFn: async ({ signal }) => (await axios.get<TenantBranding>('/api/tenant/current', { signal })).data,
   });
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const tenant = query.data;
     if (tenant) {
-      document.documentElement.style.setProperty('--tenant-primary', tenant.primaryColor);
-      document.documentElement.style.setProperty('--tenant-secondary', tenant.secondaryColor);
+      const root = document.documentElement.style;
+      const colors = {
+        '--tenant-primary': tenant.primaryColor,
+        '--tenant-secondary': tenant.secondaryColor,
+        '--tenant-on-primary': brandTextColor(tenant.primaryColor),
+        '--tenant-on-secondary': brandTextColor(tenant.secondaryColor),
+      };
+      for (const [name, value] of Object.entries(colors)) root.setProperty(name, value);
+      const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+      const previousColor = theme?.content;
+      const previousTitle = document.title;
+      if (theme) theme.content = tenant.primaryColor;
       document.title = tenant.name;
+      return () => {
+        for (const name of Object.keys(colors)) root.removeProperty(name);
+        if (theme && previousColor !== undefined) theme.content = previousColor;
+        document.title = previousTitle;
+      };
     }
   }, [query.data]);
 

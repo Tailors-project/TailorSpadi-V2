@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { removeBrowserAccounts } from './cleanup';
 
 test('register, resume onboarding, launch and sign in on the tenant host', async ({ page, context, baseURL }) => {
   const email = `browser-${randomUUID()}@example.test`;
@@ -21,6 +20,8 @@ test('register, resume onboarding, launch and sign in on the tenant host', async
     await page.getByLabel('Business email', { exact: true }).fill(email);
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByText('Make it yours')).toBeVisible();
+    await expect(page.getByLabel('Primary colour', { exact: true })).toHaveValue('#164A41');
+    await expect(page.getByLabel('Secondary colour', { exact: true })).toHaveValue('#C9A227');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Address name')).toHaveCount(0);
     await expect(page.getByText('Your store will be at')).toBeVisible();
@@ -56,20 +57,6 @@ test('register, resume onboarding, launch and sign in on the tenant host', async
     expect(await page.evaluate(() => localStorage.length)).toBe(0);
     expect(await page.evaluate(() => sessionStorage.length)).toBe(0);
   } finally {
-    // Remove only this test's randomly named account and its business. No demo data is retained.
-    const env = Object.fromEntries(readFileSync('.env', 'utf8').split(/\r?\n/).filter(line => /^[A-Z_]+=/.test(line)).map(line => {
-      const separator = line.indexOf('=');
-      return [line.slice(0, separator), line.slice(separator + 1)];
-    }));
-    const user = `(SELECT "Id" FROM "Users" WHERE "Email" = '${email}')`;
-    const tenants = `(SELECT "Id" FROM "Tenants" WHERE "CreatedByUserId" IN ${user})`;
-    const sql = `BEGIN;
-      DELETE FROM "AuditLog" WHERE "UserId" IN ${user} OR "TenantId" IN ${tenants};
-      DELETE FROM "RefreshTokens" WHERE "UserId" IN ${user};
-      DELETE FROM "PasswordResetTokens" WHERE "UserId" IN ${user};
-      DELETE FROM "TenantMemberships" WHERE "UserId" IN ${user};
-      DELETE FROM "Tenants" WHERE "CreatedByUserId" IN ${user};
-      DELETE FROM "Users" WHERE "Email" = '${email}'; COMMIT;`;
-    execFileSync('docker', ['compose', 'exec', '-T', 'postgres', 'psql', '-U', env.POSTGRES_USER, '-d', env.POSTGRES_DB, '-v', 'ON_ERROR_STOP=1', '-c', sql], { stdio: 'pipe' });
+    removeBrowserAccounts(email);
   }
 });

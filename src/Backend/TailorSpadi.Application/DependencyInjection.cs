@@ -2,6 +2,7 @@ using FluentValidation;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using TailorSpadi.Application.Abstractions;
+using TailorSpadi.Application.Features.Catalog;
 using TailorSpadi.Application.Features.Identity;
 using TailorSpadi.Application.Features.Onboarding;
 using TailorSpadi.Application.Options;
@@ -32,6 +33,8 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
 
         services.AddScoped<SessionService>();
+        services.AddScoped<CatalogAccess>();
+        services.AddScoped<CatalogFiles>();
         services.AddScoped<SessionValidator>();
         services.AddScoped<AccountRegistrar>();
         services.AddScoped<OnboardingService>();

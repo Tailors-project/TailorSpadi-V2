@@ -40,7 +40,7 @@ public sealed class Tenant
     /// <summary>Portable optimistic-concurrency token. Replace it on every update.</summary>
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
 
-    public const string DefaultPrimaryColor = "#1F4E79";
+    public const string DefaultPrimaryColor = "#164A41";
     public const string DefaultSecondaryColor = "#C9A227";
 
     public bool IsDraft => Status == TenantStatus.Onboarding;

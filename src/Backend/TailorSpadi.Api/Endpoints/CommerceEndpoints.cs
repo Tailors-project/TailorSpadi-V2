@@ -1,0 +1,107 @@
+using Mediator;
+using TailorSpadi.Api.Security;
+using TailorSpadi.Application.Features.Commerce;
+
+namespace TailorSpadi.Api.Endpoints;
+
+public static class CommerceEndpoints
+{
+    public static IEndpointRouteBuilder MapCommerceEndpoints(this IEndpointRouteBuilder app)
+    {
+        var commerce = app.MapGroup("");
+        commerce.AddEndpointFilter(async (context, next) =>
+        {
+            context.HttpContext.Response.Headers.CacheControl = "private, no-store";
+            return await next(context);
+        });
+        MapCart(commerce);
+        MapCustomer(commerce);
+        MapDirectory(commerce);
+        return app;
+    }
+
+    private static void MapCart(IEndpointRouteBuilder app)
+    {
+        var cart = app.MapGroup("/api/cart").WithTags("Cart");
+        cart.MapGet("", async (HttpContext http, IMediator mediator, CancellationToken ct) =>
+        {
+            var result = await mediator.Send(new GetCart(GuestCartCookie.ReadHash(http, issue: true)), ct);
+            if (result.RenewGuestCookie)
+            {
+                GuestCartCookie.Renew(http);
+            }
+
+            return Results.Ok(result.Cart);
+        });
+
+        var writes = cart.MapGroup("").AddEndpointFilter<CookieRequestGuard>();
+        writes.MapPost("/merge", async (HttpContext http, IMediator mediator, CancellationToken ct) =>
+        {
+            var view = await mediator.Send(new MergeCart(GuestCartCookie.ReadHash(http)), ct);
+            GuestCartCookie.Clear(http);
+            return Results.Ok(view);
+        }).RequireAuthorization(AuthPolicies.TenantUser);
+
+        writes.MapPost("/items", async (AddCartItem input, HttpContext http, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new AddToCart(GuestCartCookie.ReadHash(http, issue: true), input), ct)));
+
+        writes.MapPut("/items/{id:guid}", async (Guid id, UpdateCartItem input, HttpContext http, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new UpdateCartLine(GuestCartCookie.ReadHash(http), id, input), ct)));
+
+        writes.MapDelete("/items/{id:guid}", (Guid id, HttpContext http, IMediator mediator, CancellationToken ct) =>
+            ChangeLineAsync(id, CartAction.Remove, http, mediator, ct));
+
+        foreach (CartAction action in new[] { CartAction.Duplicate, CartAction.Split, CartAction.Restore })
+        {
+            writes.MapPost("/items/{id:guid}/" + action.ToString().ToLowerInvariant(),
+                (Guid id, HttpContext http, IMediator mediator, CancellationToken ct) => ChangeLineAsync(id, action, http, mediator, ct));
+        }
+    }
+
+    private static async Task<IResult> ChangeLineAsync(Guid id, CartAction action, HttpContext http, IMediator mediator, CancellationToken ct) =>
+        Results.Ok(await mediator.Send(new ChangeCartLine(GuestCartCookie.ReadHash(http), id, action), ct));
+
+    private static void MapCustomer(IEndpointRouteBuilder app)
+    {
+        var customer = app.MapGroup("/api/customer").WithTags("Customer").RequireAuthorization(AuthPolicies.TenantUser);
+        customer.MapGet("/profile", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetCustomerProfile(), ct)));
+        customer.MapPut("/profile", async (CustomerEdit input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new EditCustomerProfile(input), ct)));
+
+        customer.MapGet("/addresses", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetCustomerAddresses(), ct)));
+        customer.MapPost("/addresses", async (AddressInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveCustomerAddress(null, input), ct)));
+        customer.MapPut("/addresses/{id:guid}", async (Guid id, AddressInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveCustomerAddress(id, input), ct)));
+        customer.MapDelete("/addresses/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+        {
+            await mediator.Send(new DeleteCustomerAddress(id), ct);
+            return Results.NoContent();
+        });
+
+        customer.MapGet("/measurements", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetMeasurements(), ct)));
+        customer.MapPost("/measurements", async (MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveMeasurement(null, input), ct)));
+        customer.MapPut("/measurements/{id:guid}", async (Guid id, MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveMeasurement(id, input), ct)));
+        customer.MapDelete("/measurements/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+        {
+            await mediator.Send(new DeleteMeasurement(id), ct);
+            return Results.NoContent();
+        });
+    }
+
+    private static void MapDirectory(IEndpointRouteBuilder app)
+    {
+        var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.ManageBusiness);
+        directory.MapGet("", async (string? search, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
+        directory.MapPost("", async (WalkInInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkIn(null, input), ct)));
+        directory.MapPut("/{id:guid}", async (Guid id, WalkInInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkIn(id, input), ct)));
+    }
+}

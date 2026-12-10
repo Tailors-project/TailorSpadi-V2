@@ -1,0 +1,8 @@
+:root {
+  --tailorspadi-primary: #164a41;
+  --tailorspadi-secondary: #c9a227;
+  --tenant-primary: var(--tailorspadi-primary);
+  --tenant-secondary: var(--tailorspadi-secondary);
+  --tenant-on-primary: #ffffff;
+  --tenant-on-secondary: #000000;
+}

@@ -29,7 +29,11 @@ public sealed class PostgresTests : IAsyncLifetime
         Assert.True(await dbContext.Database.CanConnectAsync());
         string[] entities = dbContext.Model.GetEntityTypes().Select(entity => entity.ClrType.Name).OrderBy(name => name).ToArray();
         Assert.Equal(
-            ["AuditLogEntry", "PasswordResetToken", "RefreshToken", "Tenant", "TenantMembership", "User"],
+            [
+                "AuditLogEntry", "CatalogCategory", "CatalogImage", "CatalogStyle", "CustomerAddress",
+                "MeasurementProfile", "PasswordResetToken", "RefreshToken", "ShoppingCart", "Tenant",
+                "TenantMembership", "User", "WalkInCustomer"
+            ],
             entities);
 
         await using var connection = new NpgsqlConnection(_postgres.GetConnectionString());

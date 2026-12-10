@@ -1,6 +1,10 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Extensions.DependencyInjection;
 using Npgsql;
+using TailorSpadi.Domain.Commerce;
+using TailorSpadi.Domain.Identity;
 using TailorSpadi.Infrastructure.Persistence;
 using TailorSpadi.IntegrationTests.Support;
 
@@ -11,6 +15,38 @@ namespace TailorSpadi.IntegrationTests;
 [Trait("Category", "Database")]
 public sealed class MigrationTests(PostgresFixture postgres)
 {
+    [Fact]
+    public async Task PhaseTwoSchemaPreservesExistingCustomersAndEnablesMeasurementProfiles()
+    {
+        string connectionString = await postgres.CreateDatabaseAsync();
+        await using var factory = new ApiFactory(connectionString);
+        using IServiceScope scope = factory.Services.CreateScope();
+        AppDbContext db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        string previous = db.Database.GetMigrations().Single(name =>
+            name.EndsWith("EnforceIdentityRelationships", StringComparison.Ordinal));
+        await db.GetService<IMigrator>().MigrateAsync(previous);
+
+        var existing = new User
+        {
+            Id = Guid.NewGuid(),
+            Email = "returning@example.test",
+            NormalizedEmail = "RETURNING@EXAMPLE.TEST",
+            FirstName = "Ada",
+            LastName = "Okafor",
+            CreatedAtUtc = DateTime.UtcNow
+        };
+        db.Users.Add(existing);
+        await db.SaveChangesAsync();
+
+        await db.Database.MigrateAsync();
+        db.ChangeTracker.Clear();
+        Assert.Equal("Ada", (await db.Users.SingleAsync(user => user.Id == existing.Id)).FirstName);
+        db.MeasurementProfiles.Add(new MeasurementProfile { UserId = existing.Id, Name = "Everyday" });
+        await db.SaveChangesAsync();
+        Assert.Equal(1, await db.MeasurementProfiles.CountAsync(profile => profile.UserId == existing.Id));
+        Assert.False(db.Database.HasPendingModelChanges());
+    }
+
     [Fact]
     public async Task InitialIdentityAndTenancyMigrationAppliesAndMatchesTheModel()
     {

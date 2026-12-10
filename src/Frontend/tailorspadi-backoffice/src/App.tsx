@@ -1,5 +1,4 @@
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
-import type { CSSProperties } from 'react';
 import {
   AuthProvider, RedirectIfAuthenticated, RequireAuth, TenantGate, TenantProvider, isPlatformHost, useTenant,
 } from 'tailorspadi-shared';
@@ -56,18 +55,8 @@ function TenantRoutes() {
 
 function TenantShell() {
   const tenant = useTenant();
-  const channels = tenant.primaryColor.slice(1).match(/.{2}/g)?.map((hex) => {
-    const value = parseInt(hex, 16) / 255;
-    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
-  }) ?? [0, 0, 0];
-  const luminance = channels[0] * 0.2126 + channels[1] * 0.7152 + channels[2] * 0.0722;
-  const theme = {
-    '--tenant-primary': tenant.primaryColor,
-    '--tenant-secondary': tenant.secondaryColor,
-    '--tenant-on-primary': luminance > 0.179 ? '#000000' : '#ffffff',
-  } as CSSProperties;
   return (
-    <div className="tenant-business" style={theme}>
+    <div className="tenant-business">
       <header className="site-header py-3">
         <nav className="container" aria-label="Business navigation">
           <Link className="tenant-brand d-inline-flex align-items-center gap-3 fs-4 fw-semibold" to="/backoffice">
