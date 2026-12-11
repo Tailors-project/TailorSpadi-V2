@@ -1,0 +1,54 @@
+.style-form {
+  display: grid;
+  max-width: 66rem;
+  margin-inline: auto;
+  overflow: hidden;
+  border: 1px solid #d7dfd8;
+  border-radius: 1rem;
+  background: white;
+  color: #233b34;
+}
+.style-form-fields {
+  align-self: center;
+  width: 100%;
+  max-width: 38rem;
+  margin-inline: auto;
+  padding: clamp(1.5rem, 4vw, 4rem);
+  min-width: 0;
+}
+.style-form-fields h1 { letter-spacing: -.035em; line-height: 1.12; }
+.style-form-fields .btn-primary {
+  background: var(--tenant-primary); color: var(--tenant-on-primary);
+  border-color: var(--tenant-primary); min-height: 2.75rem; padding-inline: 1.45rem;
+}
+.style-form-fields a { color: var(--tenant-primary); text-underline-offset: .18em; }
+.style-form-fields .form-control:focus { border-color: var(--tenant-primary); box-shadow: 0 0 0 .18rem color-mix(in srgb, var(--tenant-primary) 20%, transparent); }
+.style-gallery {
+  background: #eae5da;
+  display: grid;
+  align-content: center;
+  padding: clamp(1.25rem, 3vw, 3rem);
+  color: #272d26;
+}
+.style-gallery-frame { height: clamp(21rem, 54vh, 33rem); text-align: center; }
+.style-gallery-frame img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.style-gallery-caption {
+  display: flex; gap: .6rem; align-items: center; justify-content: space-between;
+  margin-top: 1.25rem; padding-top: .75rem; border-top: 1px solid #b5afa2;
+  font: 1.45rem/1.2 Georgia, serif;
+}
+.style-gallery-controls { display: flex; gap: .25rem; }
+.style-gallery-controls button {
+  background: transparent; color: inherit; border: 1px solid #aaa697;
+  border-radius: 50%; width: 2.75rem; height: 2.75rem; font: 1.15rem system-ui;
+}
+.style-gallery-controls button:hover { background: #fff8; }
+@media (min-width: 800px) {
+  .style-form:has(.style-gallery) { grid-template-columns: minmax(0, .88fr) minmax(0, 1.12fr); }
+  .style-form:has(.style-gallery) .style-form-fields { grid-column: 2; grid-row: 1; }
+  .style-gallery { grid-column: 1; grid-row: 1; min-height: 32rem; }
+}
+@media (max-width: 799px) {
+  .style-gallery-frame { height: 15rem; }
+  .style-gallery { padding: 1rem 1.5rem; }
+}

@@ -124,8 +124,8 @@ joining another business requires authentication. Admin receives a separate logi
 and a protected placeholder, not a management dashboard.
 
 Logo uploads accept decoded PNG/JPEG/WebP within byte/pixel limits and are re-encoded
-to PNG. Keys are server-generated. Local debugging stores files under
-`%LOCALAPPDATA%/TailorSpadi/storage`; Docker uses the `api-storage` volume. Failed
+to PNG. Keys are server-generated. On Windows, both local debugging and Docker store uploads under
+`%LOCALAPPDATA%/TailorSpadi/storage`. Docker mounts that directory at `/app/storage`. Failed
 writes remove temporary files; failed database saves remove the new logo. Replaced
 files are deleted with bounded retries, and persistent storage failures are surfaced.
 
@@ -151,9 +151,8 @@ local certificate for any other domain. The API accepts forwarded protocol/addre
 only from the configured proxy. `AUTH_SIGNING_KEY` must be a strong random secret;
 startup rejects weak/missing keys and insecure production refresh-cookie settings.
 
-Administrator provisioning is disabled by default. Explicitly configure
-`Auth:AdminSeed:Enabled`, `Email` and a strong `Password` through secret configuration
-for the initial provision, then disable it. Existing accounts are never overwritten.
+For first-time platform admin access, follow [Create the first local platform admin](#create-the-first-local-platform-admin).
+
 Real email delivery is deferred to Module 7. In Development, `Email:ShowInConsole`
 prints the recipient, subject and full message to the API console and, in Debug
 builds, Visual Studio's Output window (select Debug). No SMTP server is needed.
@@ -172,6 +171,32 @@ Register a test account, open `/forgot-password`, submit that email, then copy t
 reset link from the API output into the browser. Unknown emails intentionally produce
 no message. Links expire after 30 minutes and can be used once. Return to the normal
 local configuration with `docker compose up -d --wait`; it uses Production mode.
+
+## Create the first local platform admin
+
+1. Complete the [local setup](#local-setup-windows--powershell) so PostgreSQL is running and the migrations are applied. Open PowerShell in the repository root.
+2. Run the block below. Enter an unused email address and a strong, unique password when prompted. PowerShell hides the password as you type. If the email already belongs to a tailor or customer, the seed skips that account.
+
+   ```powershell
+   $env:Auth__AdminSeed__Email = (Read-Host 'Admin email').Trim()
+   $password = Read-Host 'Admin password' -AsSecureString
+
+   try {
+       $env:Auth__AdminSeed__Password = [System.Net.NetworkCredential]::new('', $password).Password
+       docker compose run --rm --no-deps `
+           -e Auth__AdminSeed__Enabled=true `
+           -e Auth__AdminSeed__Email `
+           -e Auth__AdminSeed__Password `
+           api
+   }
+   finally {
+       Remove-Item Env:Auth__AdminSeed__Email, Env:Auth__AdminSeed__Password -ErrorAction SilentlyContinue
+       $password.Dispose()
+   }
+   ```
+
+3. Wait for **Platform administrator account created.**, then press **Ctrl+C** to stop the temporary API. The regular API stays running with seeding disabled. If the log says the account already exists, the seed preserved its role and password.
+4. Open [local admin sign-in](https://tailorspadi.localhost:8443/admin/login), sign in with the credentials you entered, and select **Manage style gallery**.
 
 ## Verification
 
@@ -203,14 +228,22 @@ For manual acceptance steps and automated checks, use the [Module 2 testing guid
 
 ### Image storage
 
-Local development stores catalog photos and tailor logos on disk. The default Compose setup persists them in the `api-storage` volume. Shoppers and tailors receive TailorSpadi image URLs with either provider. The API checks access and returns the image bytes.
+The local provider stores catalog photos, gallery uploads and logos in one host directory. To choose another directory, set `LOCAL_UPLOAD_ROOT` to an absolute path in `.env`, rerun `./scripts/Initialize-Local.ps1` and recreate the API container. On hosts without `LOCALAPPDATA`, Compose defaults to `./TailorSpadi/storage`. Shoppers and tailors receive TailorSpadi image URLs with either provider. The API checks access and returns the image bytes.
 
-To use Cloudinary, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the deployment environment or your ignored `.env` file, then run:
+When upgrading an existing installation from the `api-storage` named volume, stop the API before recreating its container. Copy its old `/app/storage/.` contents to a staging directory with `docker compose cp`, then merge missing files into the host directory using their original relative paths. Compare SHA-256 hashes before treating matching paths as duplicates. Resolve any different contents at the same path before switching. Keep the old volume as a backup. Start the API with `docker compose up -d --no-deps api` and restart the gateway to refresh its upstream connection.
+
+The production API defaults to Cloudinary and requires its three credentials at startup. Windows development and the base local Compose stack use disk storage. To run Compose with Cloudinary, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the deployment environment or your ignored `.env` file, then run:
 
 ```sh
 docker compose -f compose.yaml -f compose.cloudinary.yaml up -d --build
 ```
 
-For a deployment outside Compose, configure the API environment with `Storage__Provider=Cloudinary`, `Storage__Cloudinary__CloudName`, `Storage__Cloudinary__ApiKey`, and `Storage__Cloudinary__ApiSecret`. Use a separate Cloudinary product environment for staging. Only the backend needs credentials.
+For a production deployment outside Compose, supply `Storage__Cloudinary__CloudName`, `Storage__Cloudinary__ApiKey`, and `Storage__Cloudinary__ApiSecret` to the API. The provider is selected by `appsettings.Production.json`. Use a separate Cloudinary product environment for staging and explicitly select `Storage__Provider=Cloudinary` when using the ASP.NET Core `Staging` environment. Only the backend needs credentials.
 
 For an existing catalog, pause uploads during the switch and copy existing files to Cloudinary before enabling the provider. Upload each file as an **authenticated image** with its relative storage path minus the extension as the public ID. Preserve the original format (WebP for photos, PNG for logos). Verify a published photo, a draft preview and a logo through the app before reopening uploads. Switching providers selects where the API reads and writes all images. It does not copy existing files.
+
+### Updating the form style gallery
+
+The business, customer and admin sign-in forms share a gallery with registration, password recovery and business onboarding. Desktop shows the gallery on the left. On small screens the form comes first.
+
+Sign in at `/admin/login`, open **Manage style gallery**, select a photo, enter its name, description and display position, and choose **Upload and publish**. New pages load the updated gallery immediately. Open forms refresh the gallery every 15 seconds and when returning to the tab. Platform admins can edit captions, change display order or remove a style. The gallery is shared across shops. Its metadata is stored in PostgreSQL and uploaded photos use the configured local or Cloudinary image provider. Apply the `PlatformStyleGallery` migration before deploying the updated API.

@@ -141,6 +141,31 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.ToTable("CatalogStyles");
                 });
 
+            modelBuilder.Entity("TailorSpadi.Domain.Catalog.GalleryStyle", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Alt")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Position")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("StarterFile")
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("GalleryStyles");
+                });
+
             modelBuilder.Entity("TailorSpadi.Domain.Commerce.CustomerAddress", b =>
                 {
                     b.Property<Guid>("Id")

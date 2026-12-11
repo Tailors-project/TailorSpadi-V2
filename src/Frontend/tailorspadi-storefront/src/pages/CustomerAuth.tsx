@@ -1,3 +1,4 @@
+import { StyleForm } from 'tailorspadi-shared';
 import { customerDestination } from './customerDestination';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -57,7 +58,7 @@ export function RegisterCustomerPage() {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <h1>Create your account</h1>
       <form onSubmit={onSubmit} noValidate className="mt-3">
         <ProblemAlert message={error} />
@@ -145,7 +146,7 @@ export function RegisterCustomerPage() {
           Already have an account? <Link to={'/customer/login' + window.location.search}>Sign in</Link>
         </p>
       </form>
-    </section>
+    </StyleForm>
   );
 }
 
@@ -196,7 +197,7 @@ export function CustomerLoginPage() {
   }
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <h1>Sign in</h1>
       <form onSubmit={onSubmit} noValidate className="mt-3">
         <ProblemAlert message={error} />
@@ -233,6 +234,6 @@ export function CustomerLoginPage() {
           New here? <Link to={'/register-customer' + window.location.search}>Create an account</Link>
         </p>
       </form>
-    </section>
+    </StyleForm>
   );
 }

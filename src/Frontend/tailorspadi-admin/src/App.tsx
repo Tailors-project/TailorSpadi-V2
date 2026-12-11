@@ -1,3 +1,5 @@
+import { GalleryManager } from './GalleryManager';
+import { StyleForm } from 'tailorspadi-shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Route, Routes, useNavigate } from 'react-router-dom';
@@ -27,7 +29,7 @@ function AdminLogin() {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <p className="eyebrow">Platform administration</p>
       <h1>Administrator sign in</h1>
       <form onSubmit={onSubmit} noValidate className="mt-3">
@@ -36,7 +38,7 @@ function AdminLogin() {
         <TextField<LoginForm> name="password" label="Password" type="password" autoComplete="current-password" register={register} errors={errors} options={{ required: 'Enter your password' }} />
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
       </form>
-    </section>
+    </StyleForm>
   );
 }
 
@@ -53,7 +55,7 @@ function AdminPage() {
       <h1>TailorSpadi Administration</h1>
       {me.data && <p className="lead mt-3">Signed in as {me.data.user.email}.</p>}
       {me.isError && <p role="alert">{toProblem(me.error).title}</p>}
-      <p className="text-secondary">The platform management workspace is coming soon.</p>
+      <p><Link to="/admin/style-gallery">Manage style gallery</Link></p>
       <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
     </section>
   );
@@ -75,6 +77,7 @@ export function App() {
           <Route element={<RequireAuth scope="admin" roles={['PlatformAdmin']} loginPath="/admin/login" />}>
             <Route path="/" element={<AdminPage />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/style-gallery" element={<GalleryManager />} />
           </Route>
           <Route path="*" element={<section><h1>Page not found</h1><Link to="/admin">Return to administration</Link></section>} />
         </Routes>

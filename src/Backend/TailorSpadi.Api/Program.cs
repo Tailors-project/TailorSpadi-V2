@@ -107,6 +107,7 @@ app.UseAuthorization();
 app.MapSystemInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapAdminAuthEndpoints();
+app.MapGalleryEndpoints();
 app.MapOnboardingEndpoints();
 app.MapTenantEndpoints();
 app.MapCatalogEndpoints();

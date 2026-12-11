@@ -10,3 +10,5 @@ export * from './forms';
 export * from './tenant';
 export * from './catalog';
 export * from './GarmentPhoto';
+
+export { StyleForm } from './StyleForm';

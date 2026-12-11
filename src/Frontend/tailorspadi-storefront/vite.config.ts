@@ -21,6 +21,7 @@ export default defineConfig(({ command }) => ({
       },
     },
   ],
+  publicDir: '../tailorspadi-shared/public',
   base: command === 'build' ? '/storefront-assets/' : '/',
   server: {
     proxy: {

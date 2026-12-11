@@ -1,3 +1,4 @@
+import { StyleForm } from 'tailorspadi-shared';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -55,14 +56,14 @@ export function OnboardingPage() {
 
   const data = state.data;
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <p className="eyebrow">Set up your business</p>
       <Progress step={step} />
       {step === 1 && <BusinessStep data={data} onSaved={(next) => { refresh(next); setStep(2); }} />}
       {step === 2 && <BrandingStep data={data} onSaved={(next) => { refresh(next); setStep(3); }} onBack={() => setStep(1)} />}
       {step === 3 && <AddressStep data={data} onSaved={(next) => { refresh(next); setStep(4); }} onBack={() => setStep(2)} />}
       {step === 4 && <ReviewStep data={data} onBack={() => setStep(3)} onDone={(complete) => { void queryClient.invalidateQueries({ queryKey: ['onboarding'] }); setResult(complete); }} />}
-    </section>
+    </StyleForm>
   );
 }
 

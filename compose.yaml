@@ -33,11 +33,15 @@ services:
       AllowedHosts: "${TENANCY_BASE_DOMAIN:-tailorspadi.localhost};*.${TENANCY_BASE_DOMAIN:-tailorspadi.localhost};localhost;127.0.0.1;[::1]"
       Tenancy__PublicScheme: https
       Tenancy__PublicPort: ${GATEWAY_HTTPS_PORT:-8443}
+      # This Compose stack runs locally, with production-mode authentication settings.
+      Storage__Provider: Local
       Storage__Root: /app/storage
     ports:
       - "127.0.0.1:5080:8080"
     volumes:
-      - api-storage:/app/storage
+      - type: bind
+        source: ${LOCAL_UPLOAD_ROOT:-${LOCALAPPDATA:-.}/TailorSpadi/storage}
+        target: /app/storage
     depends_on:
       postgres:
         condition: service_healthy
@@ -74,6 +78,7 @@ services:
       - "127.0.0.1:${GATEWAY_HTTPS_PORT:-8443}:443"
     volumes:
       - ./deploy/nginx/gateway.conf:/etc/nginx/templates/default.conf.template:ro
+      - ./src/Frontend/tailorspadi-shared/public/style-gallery:/usr/share/nginx/html/style-gallery:ro
       - ./deploy/nginx/proxy.conf:/etc/nginx/tailorspadi-proxy.conf:ro
       - ./deploy/certs:/etc/nginx/certs:ro
     depends_on:
@@ -93,7 +98,6 @@ services:
 
 volumes:
   postgres-data:
-  api-storage:
 
 networks:
   default:
