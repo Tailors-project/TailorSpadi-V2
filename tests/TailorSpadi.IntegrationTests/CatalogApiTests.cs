@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text.Json;
 using TailorSpadi.Application.Features.Catalog;
+using TailorSpadi.Application.Features.Categories;
 using TailorSpadi.IntegrationTests.Support;
 
 namespace TailorSpadi.IntegrationTests;
@@ -92,6 +93,30 @@ public sealed class CatalogApiTests(PostgresFixture postgres) : DatabaseTestBase
         Assert.Equal(2, page.Total);
         Assert.Equal(shirt.Id, Assert.Single(page.Items).Id);
         Assert.Equal(HttpStatusCode.Conflict, (await App.SendAsync(HttpMethod.Delete, host, $"{categories}/{category.Id}", bearer: token)).Status);
+    }
+
+    [Fact]
+    public async Task PlatformCategoriesAreSharedAndReferencedCategoriesAreProtected()
+    {
+        const string manage = "/api/admin/catalog/categories";
+        const string categories = "/api/catalog/categories";
+        (string host, string owner) = await CreateShopAsync("Shared categories");
+        var admin = await App.LoginAsync("localhost", await App.CreateAdminAsync(), "/api/admin/auth/login");
+        var input = new CategoryInput("Ceremonial wear", true, 4);
+        Assert.Contains(Read<CategoryDetails[]>(await App.GetAsync(host, categories)), c => c.Name == "Agbada" && c.Platform);
+        Assert.True((await App.PostAsync(host, manage, input, owner)).Status is HttpStatusCode.Forbidden or HttpStatusCode.Unauthorized);
+        var category = Read<CategoryDetails>(await App.PostAsync("localhost", manage, input, admin.AccessToken));
+        string path = $"{manage}/{category.Id}";
+        (string otherHost, _) = await CreateShopAsync("New shop");
+        Assert.Contains(Read<CategoryDetails[]>(await App.GetAsync(otherHost, categories)), c => c.Id == category.Id);
+        var style = await PublishAsync(host, owner, StyleDetails.Empty with { Name = "Wedding suit", Price = 20000, CategoryId = category.Id });
+        Assert.Equal(style.Id, Assert.Single(Read<CatalogPage<PublicStyle>>(await App.GetAsync(host, Catalog + $"?categoryId={category.Id}")).Items).Id);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.SendAsync(HttpMethod.Delete, "localhost", path, bearer: admin.AccessToken)).Status);
+        var updated = Read<CategoryDetails>(await App.PutAsync("localhost", path, input with { Name = "Formal wear", Active = false }, admin.AccessToken));
+        Assert.Equal("Formal wear", updated.Name);
+        Assert.DoesNotContain(Read<CategoryDetails[]>(await App.GetAsync(host, categories)), c => c.Id == category.Id);
+        var unused = Read<CategoryDetails>(await App.PostAsync("localhost", manage, input, admin.AccessToken));
+        Assert.Equal(HttpStatusCode.NoContent, (await App.SendAsync(HttpMethod.Delete, "localhost", $"{manage}/{unused.Id}", bearer: admin.AccessToken)).Status);
     }
 
     private async Task<(string Host, string Token)> CreateShopAsync(string name)

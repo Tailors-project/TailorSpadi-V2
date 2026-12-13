@@ -51,6 +51,7 @@ export interface ManagedStyle {
 }
 
 export interface CatalogCategory {
+  platform?: boolean;
   id: string;
   name: string;
   active: boolean;

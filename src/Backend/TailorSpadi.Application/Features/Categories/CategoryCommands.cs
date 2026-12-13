@@ -3,8 +3,9 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Catalog;
+using TailorSpadi.Application.Features.Catalog;
 
-namespace TailorSpadi.Application.Features.Catalog;
+namespace TailorSpadi.Application.Features.Categories;
 
 public sealed record SaveCategory(Guid? Id, CategoryInput Input) : ICommand<CategoryDetails>;
 public sealed record DeleteCategory(Guid Id) : ICommand<Unit>;
@@ -15,11 +16,7 @@ public sealed class CategoryCommands(IAppDbContext db, CatalogAccess access) :
     public async ValueTask<CategoryDetails> Handle(SaveCategory request, CancellationToken ct)
     {
         Guid shop = access.RequireManager();
-        string name = request.Input.Name?.Trim() ?? "";
-        if (name.Length is 0 or > 80 || name.Contains('\0') || request.Input.SortOrder < 0)
-        {
-            throw ProblemException.BadRequest("invalid_category", "Enter a category name up to 80 characters and a nonnegative position.");
-        }
+        string name = request.Input.ValidatedName();
 
         CatalogCategory category;
         if (request.Id is { } id)

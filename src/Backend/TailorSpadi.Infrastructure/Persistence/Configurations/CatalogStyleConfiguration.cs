@@ -18,6 +18,8 @@ public sealed class CatalogStyleConfiguration : IEntityTypeConfiguration<Catalog
         builder.Property(style => style.Version).IsConcurrencyToken();
         builder.HasIndex(style => new { style.TenantId, style.Slug }).IsUnique();
         builder.HasIndex(style => new { style.TenantId, style.PublishedAtUtc });
+        builder.HasOne<PlatformCategory>().WithMany().HasForeignKey(style => style.DraftPlatformCategoryId).OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<PlatformCategory>().WithMany().HasForeignKey(style => style.PublishedPlatformCategoryId).OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>().WithMany().HasForeignKey(style => style.TenantId);
         builder.HasOne<CatalogCategory>().WithMany()
             .HasForeignKey(style => new { style.TenantId, style.DraftCategoryId })

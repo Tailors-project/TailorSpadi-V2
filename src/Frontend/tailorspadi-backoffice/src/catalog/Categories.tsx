@@ -33,7 +33,7 @@ function CategoryEditor({ category, onDone }: { category?: CatalogCategory; onDo
         <div className="studio-fields">
           <label>
             Category name
-            <input required maxLength={100} {...register('name', { required: true })} />
+            <input required maxLength={80} {...register('name', { required: true })} />
           </label>
           <label>
             Display order
@@ -114,9 +114,9 @@ export function Categories() {
                     {item.active ? 'Active' : 'Inactive'} · Position {item.sortOrder}
                   </small>
                 </div>
-                <button onClick={() => setSelected(item)} aria-label={'Edit ' + item.name}>
+                {item.platform ? <small>Platform category</small> : <button onClick={() => setSelected(item)} aria-label={'Edit ' + item.name}>
                   Edit
-                </button>
+                </button>}
               </li>
             ))}
           </ul>

@@ -12,14 +12,12 @@ public sealed record ListPublicStyles(CatalogFilter Filter) : IQuery<CatalogPage
 public sealed record ListManagedStyles(CatalogFilter Filter) : IQuery<CatalogPage<ManagedStyle>>;
 public sealed record GetPublicStyle(string Slug) : IQuery<PublicStyle>;
 public sealed record GetManagedStyle(Guid Id) : IQuery<ManagedStyle>;
-public sealed record ListCategories(bool Management) : IQuery<CategoryDetails[]>;
 
 public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
     IQueryHandler<ListPublicStyles, CatalogPage<PublicStyle>>,
     IQueryHandler<ListManagedStyles, CatalogPage<ManagedStyle>>,
     IQueryHandler<GetPublicStyle, PublicStyle>,
-    IQueryHandler<GetManagedStyle, ManagedStyle>,
-    IQueryHandler<ListCategories, CategoryDetails[]>
+    IQueryHandler<GetManagedStyle, ManagedStyle>
 {
     public async ValueTask<CatalogPage<PublicStyle>> Handle(ListPublicStyles request, CancellationToken ct)
     {
@@ -34,7 +32,7 @@ public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
 
         if (filter.CategoryId is { } category)
         {
-            query = query.Where(s => s.PublishedCategoryId == category);
+            query = query.Where(s => s.PublishedCategoryId == category || s.PublishedPlatformCategoryId == category);
         }
 
         if (filter.Available == true)
@@ -84,14 +82,6 @@ public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
 
     public async ValueTask<ManagedStyle> Handle(GetManagedStyle request, CancellationToken ct) =>
         ManagedStyle.FromEntity(await access.OwnedStyleAsync(request.Id, null, ct));
-
-    public async ValueTask<CategoryDetails[]> Handle(ListCategories request, CancellationToken ct)
-    {
-        Guid shop = request.Management ? access.RequireManager() : access.Shop;
-        return await db.CatalogCategories.AsNoTracking().Where(c => c.TenantId == shop && (request.Management || c.Active))
-            .OrderBy(c => c.SortOrder).ThenBy(c => c.Name)
-            .Select(c => new CategoryDetails(c.Id, c.Name, c.Active, c.SortOrder)).ToArrayAsync(ct);
-    }
 
     private static async Task<CatalogPage<T>> PageAsync<T>(IOrderedQueryable<CatalogStyle> query, CatalogFilter filter,
         Func<CatalogStyle, T> map, CancellationToken ct)

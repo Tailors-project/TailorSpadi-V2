@@ -111,6 +111,7 @@ app.MapGalleryEndpoints();
 app.MapOnboardingEndpoints();
 app.MapTenantEndpoints();
 app.MapCatalogEndpoints();
+app.MapCategoryEndpoints();
 app.MapCommerceEndpoints();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions

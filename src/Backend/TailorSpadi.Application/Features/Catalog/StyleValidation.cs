@@ -8,6 +8,21 @@ namespace TailorSpadi.Application.Features.Catalog;
 
 internal static class StyleValidation
 {
+    public static async Task<bool> IsPlatformCategoryAsync(Guid? id, CatalogStyle style, IAppDbContext db, CancellationToken ct)
+    {
+        if (id is null || await db.CatalogCategories.AnyAsync(c => c.TenantId == style.TenantId && c.Id == id, ct))
+        {
+            return false;
+        }
+
+        if (await db.PlatformCategories.AnyAsync(c => c.Id == id && (c.Active || c.Id == style.DraftPlatformCategoryId), ct))
+        {
+            return true;
+        }
+
+        throw Error("categoryId", "Choose an available category from this shop.");
+    }
+
     public static async Task<StyleDetails> ValidateAsync(StyleDetails? details, CatalogStyle style, IAppDbContext db,
         bool publishing, CancellationToken ct)
     {
@@ -55,12 +70,6 @@ internal static class StyleValidation
         if (details.ProductionDays is < 0 or > 3650)
         {
             throw Error("productionDays", "Choose a production time between 0 and 3650 days.");
-        }
-
-        if (details.CategoryId is { } categoryId && !await db.CatalogCategories.AnyAsync(
-            c => c.TenantId == style.TenantId && c.Id == categoryId, ct))
-        {
-            throw Error("categoryId", "Choose a category from this shop.");
         }
 
         StylePhoto[] photos = details.Photos ?? [];

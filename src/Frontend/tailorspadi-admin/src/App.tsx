@@ -1,3 +1,4 @@
+import { PlatformCategories } from './PlatformCategories';
 import { GalleryManager } from './GalleryManager';
 import { StyleForm } from 'tailorspadi-shared';
 import { useState } from 'react';
@@ -55,6 +56,7 @@ function AdminPage() {
       <h1>TailorSpadi Administration</h1>
       {me.data && <p className="lead mt-3">Signed in as {me.data.user.email}.</p>}
       {me.isError && <p role="alert">{toProblem(me.error).title}</p>}
+      <p><Link to="/admin/categories">Manage style categories</Link></p>
       <p><Link to="/admin/style-gallery">Manage style gallery</Link></p>
       <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
     </section>
@@ -77,6 +79,7 @@ export function App() {
           <Route element={<RequireAuth scope="admin" roles={['PlatformAdmin']} loginPath="/admin/login" />}>
             <Route path="/" element={<AdminPage />} />
             <Route path="/admin" element={<AdminPage />} />
+            <Route path="/admin/categories" element={<PlatformCategories />} />
             <Route path="/admin/style-gallery" element={<GalleryManager />} />
           </Route>
           <Route path="*" element={<section><h1>Page not found</h1><Link to="/admin">Return to administration</Link></section>} />

@@ -12,20 +12,23 @@ public sealed class CatalogStyle : ITenantOwned
     public string DraftJson { get; private set; } = string.Empty;
     public string DraftName { get; private set; } = string.Empty;
     public Guid? DraftCategoryId { get; private set; }
+    public Guid? DraftPlatformCategoryId { get; private set; }
     public string? PublishedJson { get; private set; }
     public string? PublishedName { get; private set; }
     public Guid? PublishedCategoryId { get; private set; }
+    public Guid? PublishedPlatformCategoryId { get; private set; }
     public decimal? PublishedPrice { get; private set; }
     public bool Orderable { get; private set; }
     public DateTime? PublishedAtUtc { get; private set; }
     public DateTime UpdatedAtUtc { get; private set; }
     public int? FeaturedOrder { get; private set; }
 
-    public void SaveDraft(string snapshot, string name, Guid? categoryId, DateTime now)
+    public void SaveDraft(string snapshot, string name, Guid? categoryId, DateTime now, Guid? platformCategoryId = null)
     {
         DraftJson = snapshot;
         DraftName = name;
         DraftCategoryId = categoryId;
+        DraftPlatformCategoryId = platformCategoryId;
         Touch(now);
     }
 
@@ -35,6 +38,7 @@ public sealed class CatalogStyle : ITenantOwned
         PublishedJson = DraftJson;
         PublishedName = DraftName;
         PublishedCategoryId = DraftCategoryId;
+        PublishedPlatformCategoryId = DraftPlatformCategoryId;
         PublishedPrice = price;
         Orderable = orderable;
         PublishedAtUtc ??= now;
@@ -48,7 +52,7 @@ public sealed class CatalogStyle : ITenantOwned
             throw new InvalidOperationException("Only a published style has a version to restore.");
         }
 
-        SaveDraft(PublishedJson, PublishedName!, PublishedCategoryId, now);
+        SaveDraft(PublishedJson, PublishedName!, PublishedCategoryId, now, PublishedPlatformCategoryId);
     }
 
     public void Unpublish(DateTime now)
@@ -56,6 +60,7 @@ public sealed class CatalogStyle : ITenantOwned
         PublishedJson = null;
         PublishedName = null;
         PublishedCategoryId = null;
+        PublishedPlatformCategoryId = null;
         PublishedPrice = null;
         PublishedAtUtc = null;
         Orderable = false;

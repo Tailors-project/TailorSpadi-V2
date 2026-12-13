@@ -18,6 +18,7 @@ public interface IAppDbContext
     DbSet<CatalogImage> CatalogImages { get; }
     DbSet<GalleryStyle> GalleryStyles { get; }
     DbSet<CatalogCategory> CatalogCategories { get; }
+    DbSet<PlatformCategory> PlatformCategories { get; }
     DbSet<ShoppingCart> Carts { get; }
     DbSet<WalkInCustomer> WalkInCustomers { get; }
     DbSet<CustomerAddress> CustomerAddresses { get; }

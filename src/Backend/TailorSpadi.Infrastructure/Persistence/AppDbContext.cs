@@ -20,6 +20,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
     public DbSet<GalleryStyle> GalleryStyles => Set<GalleryStyle>();
     public DbSet<CatalogCategory> CatalogCategories => Set<CatalogCategory>();
+    public DbSet<PlatformCategory> PlatformCategories => Set<PlatformCategory>();
     public DbSet<ShoppingCart> Carts => Set<ShoppingCart>();
     public DbSet<WalkInCustomer> WalkInCustomers => Set<WalkInCustomer>();
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();

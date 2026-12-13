@@ -34,7 +34,8 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         CatalogStyle style = await access.OwnedStyleAsync(request.Id, request.Version, ct);
         Guid[] before = CatalogFiles.ReferencedPhotos(style);
         StyleDetails details = await StyleValidation.ValidateAsync(request.Details, style, db, false, ct);
-        style.SaveDraft(details.ToSnapshot(), details.Name, details.CategoryId, Now);
+        bool shared = await StyleValidation.IsPlatformCategoryAsync(details.CategoryId, style, db, ct);
+        style.SaveDraft(details.ToSnapshot(), details.Name, shared ? null : details.CategoryId, Now, shared ? details.CategoryId : null);
         return await SaveAndCleanAsync(style, before, ct);
     }
 

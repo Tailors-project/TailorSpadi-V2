@@ -35,6 +35,4 @@ public sealed record ManagedStyle(Guid Id, string? Slug, int Version, string Sta
 }
 
 public sealed record CatalogPage<T>(T[] Items, int Total, int Page, int PageSize);
-public sealed record CategoryDetails(Guid Id, string Name, bool Active, int SortOrder);
-public sealed record CategoryInput(string Name, bool Active, int SortOrder);
 public sealed record ImageReceipt(Guid Id);

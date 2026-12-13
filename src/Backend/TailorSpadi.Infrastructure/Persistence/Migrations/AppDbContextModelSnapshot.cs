@@ -90,6 +90,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasMaxLength(140)
                         .HasColumnType("character varying(140)");
 
+                    b.Property<Guid?>("DraftPlatformCategoryId")
+                        .HasColumnType("uuid");
+
                     b.Property<int?>("FeaturedOrder")
                         .HasColumnType("integer");
 
@@ -108,6 +111,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("PublishedName")
                         .HasMaxLength(140)
                         .HasColumnType("character varying(140)");
+
+                    b.Property<Guid?>("PublishedPlatformCategoryId")
+                        .HasColumnType("uuid");
 
                     b.Property<decimal?>("PublishedPrice")
                         .HasPrecision(14, 2)
@@ -128,6 +134,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("DraftPlatformCategoryId");
+
+                    b.HasIndex("PublishedPlatformCategoryId");
 
                     b.HasIndex("TenantId", "DraftCategoryId");
 
@@ -164,6 +174,31 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("GalleryStyles");
+                });
+
+            modelBuilder.Entity("TailorSpadi.Domain.Catalog.PlatformCategory", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<bool>("Active")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("character varying(80)");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("integer");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Name")
+                        .IsUnique();
+
+                    b.ToTable("PlatformCategories");
                 });
 
             modelBuilder.Entity("TailorSpadi.Domain.Commerce.CustomerAddress", b =>
@@ -686,6 +721,16 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
             modelBuilder.Entity("TailorSpadi.Domain.Catalog.CatalogStyle", b =>
                 {
+                    b.HasOne("TailorSpadi.Domain.Catalog.PlatformCategory", null)
+                        .WithMany()
+                        .HasForeignKey("DraftPlatformCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
+                    b.HasOne("TailorSpadi.Domain.Catalog.PlatformCategory", null)
+                        .WithMany()
+                        .HasForeignKey("PublishedPlatformCategoryId")
+                        .OnDelete(DeleteBehavior.Restrict);
+
                     b.HasOne("TailorSpadi.Domain.Tenancy.Tenant", null)
                         .WithMany()
                         .HasForeignKey("TenantId")

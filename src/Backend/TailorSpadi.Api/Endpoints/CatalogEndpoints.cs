@@ -20,8 +20,6 @@ public static class CatalogEndpoints
             mediator.Send(new ListPublicStyles(filter), ct).AsTask());
         catalog.MapGet("/styles/{slug}", (string slug, IMediator mediator, CancellationToken ct) =>
             mediator.Send(new GetPublicStyle(slug), ct).AsTask());
-        catalog.MapGet("/categories", (IMediator mediator, CancellationToken ct) =>
-            mediator.Send(new ListCategories(false), ct).AsTask());
         catalog.MapGet("/styles/{id:guid}/photos/{photoId:guid}", (Guid id, Guid photoId, HttpResponse response, IMediator mediator, CancellationToken ct) =>
             PhotoAsync(id, photoId, false, response, mediator, ct));
 
@@ -51,17 +49,6 @@ public static class CatalogEndpoints
         manage.MapGet("/styles/{id:guid}/photos/{photoId:guid}", (Guid id, Guid photoId, HttpResponse response, IMediator mediator, CancellationToken ct) =>
             PhotoAsync(id, photoId, true, response, mediator, ct));
 
-        manage.MapGet("/categories", (IMediator mediator, CancellationToken ct) =>
-            mediator.Send(new ListCategories(true), ct).AsTask());
-        manage.MapPost("/categories", (CategoryInput input, IMediator mediator, CancellationToken ct) =>
-            mediator.Send(new SaveCategory(null, input), ct).AsTask());
-        manage.MapPut("/categories/{id:guid}", (Guid id, CategoryInput input, IMediator mediator, CancellationToken ct) =>
-            mediator.Send(new SaveCategory(id, input), ct).AsTask());
-        manage.MapDelete("/categories/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
-        {
-            await mediator.Send(new DeleteCategory(id), ct);
-            return Results.NoContent();
-        });
         return endpoints;
     }
 
