@@ -5,12 +5,9 @@ import { formatPrice } from './catalog';
 
 export function StylePreview({ value, styleId }: { value: StyleDetails; styleId: string }) {
   const [mode, setMode] = useState<'card' | 'detail'>('card');
-  const [choices, setChoices] = useState<Record<string, string>>({});
   const [photoId, setPhotoId] = useState<string | null>(null);
   const main = value.photos[0];
   const styleName = value.name || 'Untitled style';
-  const available =
-    value.available && value.options.every((group) => group.values.some((choice) => choice.available));
   return (
     <section className="studio-panel">
       <h2>Mobile preview</h2>
@@ -29,7 +26,7 @@ export function StylePreview({ value, styleId }: { value: StyleDetails; styleId:
               <ProtectedPhoto styleId={styleId} name={styleName} photo={main} />
               <strong>{styleName}</strong>
               <small>{formatPrice(value.price)}</small>
-              {!available && <small>Currently unavailable</small>}
+              {!value.available && <small>Currently unavailable</small>}
             </button>
           </div>
         ) : (
@@ -60,31 +57,10 @@ export function StylePreview({ value, styleId }: { value: StyleDetails; styleId:
               {value.previousPrice !== null && <del>{formatPrice(value.previousPrice)}</del>}
               {value.description && <p>{value.description}</p>}
               {value.productionDays !== null && <p>Production time · {value.productionDays} days</p>}
-              {value.options.map((group, groupIndex) => (
-                <fieldset key={groupIndex}>
-                  <legend>{group.name || 'Option'}</legend>
-                  <div className="studio-actions">
-                    {group.values.map((choice, index) => (
-                      <button
-                        key={index}
-                        disabled={!choice.available}
-                        aria-pressed={choices[group.name] === choice.name}
-                        onClick={() => {
-                          setChoices((current) => ({ ...current, [group.name]: choice.name }));
-                          if (/^colou?rs?$/i.test(group.name.trim())) setPhotoId(choice.photoId);
-                        }}
-                      >
-                        {choice.name || 'Unnamed choice'}
-                        {!choice.available && ' · Unavailable'}
-                      </button>
-                    ))}
-                  </div>
-                </fieldset>
-              ))}
               {value.requiredMeasurements.length > 0 && (
                 <p>Measurements required before you place your order.</p>
               )}
-              <button disabled>{available ? 'Add to cart' : 'Currently unavailable'}</button>
+              <button disabled>{value.available ? 'Add to cart' : 'Currently unavailable'}</button>
             </div>
           </>
         )}

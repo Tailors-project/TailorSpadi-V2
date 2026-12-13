@@ -21,17 +21,25 @@ internal static class CartPricing
         return rows.Select(PublicStyle.FromEntity).ToDictionary(style => style.Id);
     }
 
-    public static bool Available(PublicStyle style, Dictionary<string, string> options) =>
-        style.Orderable && style.Details.Price.HasValue && style.Details.Options.Length == options.Count
-        && style.Details.Options.All(group => options.TryGetValue(group.Name, out string? selected)
-            && group.Values.Any(option => option.Name == selected && option.Available));
+    public static bool Available(PublicStyle? style) => style is { Orderable: true, Details.Price: not null };
+
+    public static void RequireAvailable(PublicStyle? style)
+    {
+        if (!Available(style))
+        {
+            throw ProblemException.Conflict("garment_unavailable", "This garment is currently unavailable.");
+        }
+    }
 
     public static Dictionary<string, string> ValidateOptions(Dictionary<string, string>? input, PublicStyle? style)
     {
+        RequireAvailable(style);
         var options = input ?? [];
-        if (style is null || !Available(style, options))
+        // Older clients may still send selections. No selection is required to order a style.
+        if (options.Any(pair => !style!.Details.Options.Any(group => group.Name == pair.Key
+            && group.Values.Any(value => value.Name == pair.Value))))
         {
-            throw ProblemException.Conflict("garment_unavailable", "Select an available garment and its current options.");
+            throw ProblemException.BadRequest("invalid_option", "Unknown garment option.");
         }
 
         return options;
@@ -74,7 +82,7 @@ internal static class CartPricing
         var selected = required.Where(values.ContainsKey).ToDictionary(field => field, field => values[field]);
         return new(line.Id, line.StyleId, style?.Details.Name ?? line.StyleName, style?.Slug ?? line.Slug, line.Options, line.Quantity,
             line.Instructions, profile?.Id, line.AcceptedPrice, style?.Details.Price,
-            style is not null && Available(style, line.Options),
+            Available(style),
             style?.Details.Price is decimal price && price != line.AcceptedPrice,
             required, required.Where(field => !values.ContainsKey(field)).ToArray(), selected, profile?.Unit, line.MergedLineIds ?? []);
     }

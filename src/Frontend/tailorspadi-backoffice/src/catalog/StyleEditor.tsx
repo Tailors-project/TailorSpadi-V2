@@ -2,7 +2,7 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, type ManagedStyle } from 'tailorspadi-shared';
-import { GarmentFields, MeasurementFields, OptionsFields, PhotoFields } from './StyleFields';
+import { GarmentFields, MeasurementFields, PhotoFields } from './StyleFields';
 import { problemText, reviewChanges, shopHref, statusNames, stylesPath, useCategories } from './catalog';
 import { StylePreview } from './StylePreview';
 import { useStyleDraft } from './useStyleDraft';
@@ -129,6 +129,10 @@ function Editor({ initial }: { initial: ManagedStyle }) {
               disabled={busy || uploading || (style.status === 'published' && draft.saveState === 'saved')}
               onClick={() =>
                 void run(async () => {
+                  // Older drafts can contain an unfinished group that would block publication.
+                  if (details.options.some(group => group.values.length === 0)) {
+                    draft.edit(current => ({ ...current, options: current.options.filter(group => group.values.length > 0) }));
+                  }
                   await draft.save();
                   setPanel('publish');
                 })
@@ -151,7 +155,6 @@ function Editor({ initial }: { initial: ManagedStyle }) {
               </p>
             )}
             <PhotoFields {...fields} styleId={style.id} onUploading={setUploading} />
-            <OptionsFields {...fields} />
             <MeasurementFields {...fields} />
           </div>
           <aside>

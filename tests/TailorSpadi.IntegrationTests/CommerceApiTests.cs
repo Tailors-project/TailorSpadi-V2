@@ -86,7 +86,7 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(12500m, first.GetProperty("acceptedPrice").GetDecimal());
         Assert.Equal(14000m, first.GetProperty("currentPrice").GetDecimal());
         Assert.True(first.GetProperty("priceChanged").GetBoolean());
-        Assert.False(first.GetProperty("isAvailable").GetBoolean());
+        Assert.True(first.GetProperty("isAvailable").GetBoolean());
         Assert.Equal(0m, changed.Json.GetProperty("total").GetDecimal());
 
         var replacement = new

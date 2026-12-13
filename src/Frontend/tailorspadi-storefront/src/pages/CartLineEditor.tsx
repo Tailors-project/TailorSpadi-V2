@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
-import { toProblem, useAuth, useTenant, type PublicStyle } from 'tailorspadi-shared';
+import { toProblem, useAuth, useTenant } from 'tailorspadi-shared';
 import { useCart, type CartLine } from './CartProvider';
 import { ProfilePicker } from './Measurements';
 
-import { money, useShopQuery } from './shopApi';
+import { money } from './shopApi';
 
 type LineChanges = Partial<Pick<CartLine, 'quantity' | 'instructions' | 'profileId' | 'options'>> & {
   acceptPrice?: number;
@@ -38,12 +38,6 @@ export function CartLineEditor({
   useEffect(() => {
     if (selected) document.getElementById('line-' + line.id)?.scrollIntoView({ block: 'center' });
   }, [selected, line.id]);
-  const style = useShopQuery<PublicStyle>(
-    '/catalog/styles/' + encodeURIComponent(line.slug ?? ''),
-    !line.isAvailable && !!line.slug,
-  );
-  const [replacements, setReplacements] = useState(line.options);
-  useEffect(() => setReplacements(line.options), [line.options]);
   async function action(method: 'put' | 'delete' | 'post', suffix = '', body?: unknown) {
     setError('');
     try {
@@ -79,44 +73,6 @@ export function CartLineEditor({
       {!line.isAvailable && (
         <div className="notice">
           <strong>Unavailable</strong>
-          {style.data?.orderable && (
-            <fieldset>
-              <legend>Choose replacement options</legend>
-              {style.data.details.options.map((g) => (
-                <label key={g.name}>
-                  {g.name}
-                  <select
-                    value={replacements[g.name] ?? ''}
-                    onChange={(e) => setReplacements({ ...replacements, [g.name]: e.target.value })}
-                  >
-                    <option value="">Select {g.name}</option>
-                    {g.values.map((v) => (
-                      <option key={v.name} value={v.name} disabled={!v.available}>
-                        {v.name}
-                        {!v.available && ' · Unavailable'}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              ))}
-              <button
-                disabled={
-                  busy ||
-                  !style.data.details.options.every((g) =>
-                    g.values.some((v) => v.available && v.name === replacements[g.name]),
-                  )
-                }
-                onClick={() => {
-                  const options = Object.fromEntries(
-                    style.data!.details.options.map((group) => [group.name, replacements[group.name]]),
-                  );
-                  void save({ options });
-                }}
-              >
-                Save replacement
-              </button>
-            </fieldset>
-          )}
         </div>
       )}
       {line.priceChanged && line.currentPrice != null && (

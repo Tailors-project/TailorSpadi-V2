@@ -82,8 +82,6 @@ export function ShopHome() {
   const lead = styles[0];
   const hero = lead?.details.photos[0];
   const contact = contactLink(tenant.whatsApp, tenant.phone);
-  const location = [...new Set([tenant.city, tenant.state, tenant.country]
-    .map(part => part?.trim()).filter(Boolean))].join(', ');
   return (
     <>
       <section className={'shop-intro' + (hero ? ' with-photo' : '')}>
@@ -133,18 +131,7 @@ export function ShopHome() {
           <StyleGrid items={styles} />
         </section>
       )}
-      <footer className="shop-footer">
-        <div className="footer-identity">
-          <strong>{tenant.name}</strong>
-          {location && <address>{location}</address>}
-        </div>
-        {contact && (
-          <a className="footer-contact" href={contact}>
-            {contact.startsWith('tel:') ? 'Call the tailor' : 'Message on WhatsApp'}
-            <span aria-hidden="true">↗</span>
-          </a>
-        )}
-      </footer>
+
     </>
   );
 }

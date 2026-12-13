@@ -3,7 +3,6 @@ import {
   useAuth,
   type CatalogCategory,
   type StyleDetails,
-  type StyleOption,
   type StylePhoto,
 } from 'tailorspadi-shared';
 import { moveItem, problemText, stylesPath } from './catalog';
@@ -242,120 +241,6 @@ export function PhotoFields({
           {error} {remaining.length > 0 && <button onClick={() => void upload(remaining)}>Retry remaining photos</button>}
         </p>
       )}
-    </section>
-  );
-}
-
-export function OptionsFields({ value, edit }: FieldsProps) {
-  function nextLabel(prefix: string, existing: { name: string }[]) {
-    const names = new Set(existing.map((item) => item.name.trim().toLowerCase()));
-    let number = 1;
-    while (names.has((prefix + ' ' + number).toLowerCase())) number++;
-    return prefix + ' ' + number;
-  }
-  function setGroups(update: (groups: StyleOption[]) => StyleOption[]) {
-    edit((current) => ({ ...current, options: update(current.options) }));
-  }
-  function updateGroup(index: number, update: (group: StyleOption) => StyleOption) {
-    setGroups((groups) => groups.map((group, position) => (position === index ? update(group) : group)));
-  }
-  return (
-    <section className="studio-panel">
-      <h2>Style options</h2>
-      <p className="studio-hint">Offer colors, fabrics, sizes or custom choices.</p>
-      {value.options.map((group, index) => (
-        <fieldset key={index} className="studio-option-group">
-          <legend>{group.name || 'New option group'}</legend>
-          <label>
-            Group name
-            <input
-              value={group.name}
-              placeholder="Color"
-              onChange={(e) => {
-                const name = e.target.value;
-                updateGroup(index, (item) => ({ ...item, name }));
-              }}
-            />
-          </label>
-          {group.values.map((choice, position) => {
-            function setChoice(patch: Partial<typeof choice>) {
-              updateGroup(index, (item) => ({
-                ...item,
-                values: item.values.map((option, i) => (i === position ? { ...option, ...patch } : option)),
-              }));
-            }
-            return (
-              <div key={position} className="studio-choice">
-                <label>
-                  Choice {position + 1}
-                  <input value={choice.name} onChange={(e) => setChoice({ name: e.target.value })} />
-                </label>
-                {/^colou?rs?$/i.test(group.name.trim()) && (
-                  <label>
-                    Linked photo
-                    <select
-                      value={choice.photoId ?? ''}
-                      onChange={(e) => setChoice({ photoId: e.target.value || null })}
-                    >
-                      <option value="">Main photo</option>
-                      {value.photos.map((photo, i) => (
-                        <option key={photo.id} value={photo.id}>
-                          Photo {i + 1}
-                          {photo.alt && ' · ' + photo.alt}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                )}
-                <label className="studio-check">
-                  <input
-                    type="checkbox"
-                    checked={choice.available}
-                    onChange={(e) => setChoice({ available: e.target.checked })}
-                  />
-                  Available
-                </label>
-                <button
-                  aria-label={'Remove choice ' + (choice.name || position + 1)}
-                  onClick={() =>
-                    updateGroup(index, (item) => ({
-                      ...item,
-                      values: item.values.filter((_, i) => i !== position),
-                    }))
-                  }
-                >
-                  Remove choice
-                </button>
-              </div>
-            );
-          })}
-          <div className="studio-actions">
-            <button
-              disabled={group.values.length >= 40}
-              onClick={() =>
-                updateGroup(index, (item) => ({
-                  ...item,
-                  values: [
-                    ...item.values,
-                    { name: nextLabel('Choice', item.values), available: true, photoId: null },
-                  ],
-                }))
-              }
-            >
-              Add choice
-            </button>
-            <button onClick={() => setGroups((groups) => groups.filter((_, i) => i !== index))}>
-              Remove group
-            </button>
-          </div>
-        </fieldset>
-      ))}
-      <button
-        disabled={value.options.length >= 8}
-        onClick={() => setGroups((groups) => [...groups, { name: nextLabel('Option', groups), values: [] }])}
-      >
-        Add option group
-      </button>
     </section>
   );
 }

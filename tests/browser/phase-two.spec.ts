@@ -196,14 +196,12 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
       .getByRole('link')
       .filter({ has: page.getByRole('heading', { name: shirt }) })
       .click();
-    await expect(page.getByRole('button', { name: /Cream.*Unavailable/ })).toBeDisabled();
+    await expect(page.getByRole('button', { name: /Cream.*Unavailable/ })).toHaveCount(0);
     await expect(page.getByText('Measurements required before you place your order.')).toBeVisible();
     const photo = page.locator('.gallery img').first();
     await expect
       .poll(() => photo.evaluate((node) => (node as HTMLImageElement).naturalWidth))
       .toBeGreaterThan(0);
-    await page.getByRole('button', { name: 'Navy', exact: true }).click();
-    await expect(page.getByRole('button', { name: 'Navy', exact: true })).toHaveCSS('background-color', 'rgb(217, 189, 142)');
     await expect(page.getByRole('button', { name: 'Add to cart', exact: true })).toHaveCSS('background-color', 'rgb(48, 47, 42)');
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
     await page.getByRole('link', { name: 'View cart', exact: true }).click();

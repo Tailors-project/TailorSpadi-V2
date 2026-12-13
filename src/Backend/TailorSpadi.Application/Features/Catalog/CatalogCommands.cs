@@ -47,7 +47,7 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         {
             StyleDetails details = await StyleValidation.ValidateAsync(StyleDetails.Read(style.DraftJson), style, db, true, ct);
             string slug = style.Slug ?? await AllocateSlugAsync(style, details.Name, ct);
-            style.Publish(slug, details.Price!.Value, details.IsOrderable(), Now);
+            style.Publish(slug, details.Price!.Value, details.Available, Now);
         }
         else
         {

@@ -14,7 +14,6 @@ public sealed record StyleDetails(
     public static StyleDetails Empty => new("", "", null, null, null, "NGN", null, true, [], [], []);
     internal string ToSnapshot() => JsonSerializer.Serialize(this);
     internal static StyleDetails Read(string json) => JsonSerializer.Deserialize<StyleDetails>(json)!;
-    internal bool IsOrderable() => Available && Options.All(group => group.Values.Any(value => value.Available));
 }
 
 public sealed record PublicStyle(Guid Id, string Slug, DateTime PublishedAtUtc, int? FeaturedOrder, bool Orderable, StyleDetails Details)

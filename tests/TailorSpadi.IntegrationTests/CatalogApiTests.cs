@@ -80,10 +80,14 @@ public sealed class CatalogApiTests(PostgresFixture postgres) : DatabaseTestBase
             Name = "Linen shirt",
             Price = 11000,
             CategoryId = category.Id,
-            Options = [new("Color", [new("Navy", false, null), new("Cream", true, null)])]
+            Options = [new("Color", [new("Navy", false, null), new("Cream", false, null)])]
         };
         ManagedStyle shirt = await PublishAsync(host, token, details);
         ManagedStyle other = await PublishAsync(host, token, details with { Name = "Wool coat", Price = 70000, CategoryId = null, Available = false });
+        var add = await App.PostAsync(host, "/api/cart/items", new { styleId = shirt.Id, quantity = 1 }, token, cookieGuard: true);
+        Assert.True(add.Json.GetProperty("items")[0].GetProperty("isAvailable").GetBoolean());
+        var blocked = await App.PostAsync(host, "/api/cart/items", new { styleId = other.Id, quantity = 1 }, token, cookieGuard: true);
+        Assert.Equal(HttpStatusCode.Conflict, blocked.Status);
         await App.PutAsync(host, $"{Manage}/{other.Id}/featured", new { other.Version, featuredOrder = 2 }, token);
         await App.PutAsync(host, $"{Manage}/{shirt.Id}/featured", new { shirt.Version, featuredOrder = 1 }, token);
         Assert.Equal(new[] { shirt.Id, other.Id }, Read<CatalogPage<PublicStyle>>(await App.GetAsync(host, Catalog + "?sort=featured")).Items.Select(s => s.Id));

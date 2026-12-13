@@ -55,18 +55,18 @@ describe('garment selection', () => {
     expect(screen.getByText('1 / 2')).toBeTruthy();
   });
 
-  it('preserves the intent of a sold-out shared color and lets a guest add its replacement', async () => {
+  it('allows ordering an available style without selecting retired options', async () => {
     api.get.mockResolvedValue({ data: style });
     renderWithClient(<MemoryRouter initialEntries={['/styles/linen-shirt?color=Navy']}><Routes>
       <Route path="/styles/:slug" element={<StyleDetail />} />
     </Routes></MemoryRouter>);
-    expect(await screen.findByText('Navy is currently unavailable.')).toBeTruthy();
+    await screen.findByRole('heading', { name: 'Linen shirt' });
     const addButton = screen.getByRole('button', { name: 'Add to cart' }) as HTMLButtonElement;
-    expect(addButton.disabled).toBe(true);
-    fireEvent.click(screen.getByRole('button', { name: 'Cream' }));
+    expect(addButton.disabled).toBe(false);
+    expect(screen.queryByRole('button', { name: 'Cream' })).toBeNull();
     fireEvent.click(addButton);
     await screen.findByRole('link', { name: 'View cart' });
-    expect(add).toHaveBeenCalledWith({ method: 'post', path: '', body: { styleId: 's1', options: { Color: 'Cream' }, quantity: 1 } });
+    expect(add).toHaveBeenCalledWith({ method: 'post', path: '', body: { styleId: 's1', options: {}, quantity: 1 } });
     expect(screen.getByRole('heading', { name: 'Linen shirt' })).toBeTruthy();
   });
 

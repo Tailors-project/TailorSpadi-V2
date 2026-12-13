@@ -1,10 +1,11 @@
 import { ShopHome, Catalog } from './pages/Catalog';
+import { contactLink } from './pages/shopApi';
 import { StyleDetail } from './pages/StyleDetail';
 import { CartProvider, useCart } from './pages/CartProvider';
 import { CartPage } from './pages/Cart';
 import { CustomerAccount } from './pages/CustomerAccount';
 import { customerDestination } from './pages/customerDestination';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
 import {
   isPlatformHost,
   AuthProvider,
@@ -23,6 +24,7 @@ function Header() {
   const tenant = useTenant();
   const { session } = useAuth();
   const { cart } = useCart();
+  const contact = contactLink(tenant.whatsApp, tenant.phone);
   return (
     <header className="shop-header">
       <nav aria-label="Main navigation">
@@ -30,14 +32,40 @@ function Header() {
           {tenant.logoUrl && <img src={tenant.logoUrl} alt="" />}
           {tenant.name}
         </Link>
+        <div className="shop-sections">
+          <NavLink to="/" end>Home</NavLink>
+          <NavLink to="/styles">Styles</NavLink>
+          {contact && <a href="#shop-contact">Contact</a>}
+        </div>
         <div className="header-links">
-          <Link to={session ? '/customer' : '/customer/login'}>{session ? 'My account' : 'Sign in'}</Link>
-          <Link className="cart-link" to="/cart">
+          <NavLink to={session ? '/customer' : '/customer/login'}>{session ? 'My account' : 'Sign in'}</NavLink>
+          <NavLink className="cart-link" to="/cart">
             Cart{cart.data ? ' (' + cart.data.quantity + ')' : ''}
-          </Link>
+          </NavLink>
         </div>
       </nav>
     </header>
+  );
+}
+
+function ShopFooter() {
+  const tenant = useTenant();
+  const contact = contactLink(tenant.whatsApp, tenant.phone);
+  const location = [...new Set([tenant.city, tenant.state, tenant.country]
+    .map(part => part?.trim()).filter(Boolean))].join(', ');
+  return (
+    <footer className="shop-footer" id="shop-contact" tabIndex={-1}>
+      <div className="footer-identity">
+        <strong>{tenant.name}</strong>
+        {location && <address>{location}</address>}
+      </div>
+      {contact && (
+        <a className="footer-contact" href={contact}>
+          {contact.startsWith('tel:') ? 'Call the tailor' : 'Message on WhatsApp'}
+          <span aria-hidden="true">↗</span>
+        </a>
+      )}
+    </footer>
   );
 }
 
@@ -86,6 +114,7 @@ function Shell() {
           />
         </Routes>
       </main>
+      <ShopFooter />
     </CartProvider>
   );
 }

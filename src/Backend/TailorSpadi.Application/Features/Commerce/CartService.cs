@@ -90,7 +90,7 @@ public sealed class CartService(IAppDbContext db, CommerceAccess access)
                 break;
             case CartAction.Duplicate:
                 var line = content.Find(id);
-                CartPricing.ValidateOptions(line.Options, await LiveStyleAsync(line.StyleId, ct));
+                CartPricing.RequireAvailable(await LiveStyleAsync(line.StyleId, ct));
                 content.Duplicate(id);
                 break;
             default:

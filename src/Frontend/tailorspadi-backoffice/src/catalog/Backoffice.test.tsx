@@ -94,6 +94,22 @@ describe('catalog management', () => {
     expect(screen.getByRole('option', { name: 'Shoulder width' })).toBeTruthy();
   });
 
+  it('can review an older draft with an unfinished option group after the option editor is removed', async () => {
+    const style = record(false);
+    const colour = { name: 'Colour', values: [{ name: 'Navy', available: true, photoId: null }] };
+    style.draft.options = [colour, { name: 'Option 2', values: [] }];
+    loadStyle(style);
+    api.put.mockImplementation(async (_path, body) => ({ data: { ...style, draft: body.details, version: 2 } }));
+    show();
+    const publish = await screen.findByRole('button', { name: 'Publish' });
+    expect(screen.queryByRole('heading', { name: 'Style options' })).toBeNull();
+    fireEvent.click(publish);
+    await screen.findByRole('heading', { name: 'Publish Linen Senator?' });
+    expect(api.put).toHaveBeenCalledWith(base + '/style1', {
+      version: 1, details: { ...style.draft, options: [colour] },
+    });
+  });
+
   it('reviews only changed fields and labels additions and removals', () => {
     const style = record(true);
     style.live!.options = [
