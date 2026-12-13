@@ -46,12 +46,16 @@ export function TenantProvider({ children }: { children: ReactNode }) {
       for (const [name, value] of Object.entries(colors)) root.setProperty(name, value);
       const theme = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
       const previousColor = theme?.content;
+      const icon = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+      const defaultIcon = icon?.href;
+      if (icon && tenant.logoUrl) icon.href = tenant.logoUrl;
       const previousTitle = document.title;
       if (theme) theme.content = tenant.primaryColor;
       document.title = tenant.name;
       return () => {
         for (const name of Object.keys(colors)) root.removeProperty(name);
         if (theme && previousColor !== undefined) theme.content = previousColor;
+        if (icon && defaultIcon) icon.href = defaultIcon;
         document.title = previousTitle;
       };
     }

@@ -1,4 +1,4 @@
-import { Link, Navigate, Route, Routes } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useMatch } from 'react-router-dom';
 import {
   AuthProvider, RedirectIfAuthenticated, RequireAuth, TenantGate, TenantProvider, isPlatformHost, useTenant,
 } from 'tailorspadi-shared';
@@ -55,6 +55,8 @@ function TenantRoutes() {
 
 function TenantShell() {
   const tenant = useTenant();
+  const workspace = useMatch("/backoffice/*");
+  if (workspace) return <div className="tenant-business"><TenantRoutes /></div>;
   return (
     <div className="tenant-business">
       <header className="site-header py-3">

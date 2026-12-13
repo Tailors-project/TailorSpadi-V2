@@ -74,7 +74,6 @@ export function CatalogList() {
             ))}
           </select>
         </label>
-        <Link to="/backoffice/categories">Manage categories</Link>
       </div>
       {catalog.isError && (
         <p role="alert">
@@ -86,6 +85,10 @@ export function CatalogList() {
         <section className="studio-list" aria-label="Catalog results" aria-busy={catalog.isFetching}>
           {data.items.length === 0 ? (
             <div className="studio-empty">
+              {!search && !status && <span className="catalog-empty-mark" aria-hidden="true">
+                <svg width="32" height="32" viewBox="0 0 32 32" fill="none" stroke="currentColor" strokeWidth="1.6"
+                  strokeLinecap="round" strokeLinejoin="round"><path d="M13 9a3 3 0 1 1 5 2.3c-1.3 1-2 1.5-2 3.2l12 7.1a1.4 1.4 0 0 1-.7 2.6H4.7a1.4 1.4 0 0 1-.7-2.6l12-7.1" /></svg>
+              </span>}
               <h2>{search || status ? 'No matching styles' : 'Your catalog is ready for its first style'}</h2>
               {search || status ? (
                 <button

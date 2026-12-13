@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, NavLink, Route, Routes } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, Route, Routes } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { Categories } from '../catalog/Categories';
 import { StyleEditor } from '../catalog/StyleEditor';
-import { shopHref } from '../catalog/catalog';
+import { StudioSidebar } from './StudioSidebar';
 import { Customers } from './Customers';
 import '../studio.css';
 
@@ -49,10 +49,10 @@ export function PlatformHome() {
 
 /** Tenant host backoffice landing for owners, managers and staff. */
 function WorkspaceHome() {
-  const { api, session, logout } = useAuth();
+  const { api, session } = useAuth();
   const tenant = useTenant();
   const [error, setError] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState(tenant.logoUrl);
+  const queryClient = useQueryClient();
   const isOwner = session?.role === 'TenantOwner';
 
   async function replaceLogo(file: File | undefined) {
@@ -62,7 +62,7 @@ function WorkspaceHome() {
       const form = new FormData();
       form.append('file', file);
       const response = await api.post<{ logoUrl: string }>('/tenant/logo', form, { headers: { 'Content-Type': undefined } });
-      setLogoUrl(`${response.data.logoUrl}${response.data.logoUrl.includes('?') ? '&' : '?'}v=${Date.now()}`);
+      queryClient.setQueryData(['tenant-current'], { ...tenant, logoUrl: response.data.logoUrl });
     } catch (caught) {
       const problem = toProblem(caught);
       setError(problem.code === 'invalid_image' ? 'Use a PNG, JPEG or WebP image.' : problem.title);
@@ -77,7 +77,7 @@ function WorkspaceHome() {
         <Link to="/backoffice/styles" className="studio-primary">Open catalog</Link>
         <Link to="/backoffice/customers">Manage customers</Link>
       </div>}
-      {logoUrl && <img src={logoUrl} alt={`${tenant.name} logo`} style={{ maxHeight: 96, maxWidth: 192 }} className="mb-3 d-block" />}
+      {tenant.logoUrl && <img src={tenant.logoUrl} alt={`${tenant.name} logo`} style={{ maxHeight: 96, maxWidth: 192 }} className="mb-3 d-block" />}
       {isOwner && (
         <div className="mb-3">
           <ProblemAlert message={error} />
@@ -85,7 +85,6 @@ function WorkspaceHome() {
           <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" onChange={(event) => void replaceLogo(event.target.files?.[0])} />
         </div>
       )}
-      <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
     </section>
   );
 }
@@ -94,11 +93,9 @@ export function TenantBackoffice() {
   const { session } = useAuth();
   const owner = session?.role === 'TenantOwner';
   return <div className="studio">
-    <nav className="studio-nav" aria-label="Workspace navigation">
-      <NavLink end to="/backoffice">Workspace</NavLink>
-      {owner && <><NavLink to="/backoffice/styles">Catalog</NavLink><NavLink to="/backoffice/customers">Customers</NavLink></>}
-      <a href={shopHref('/')}>View shop</a>
-    </nav>
+    <a className="studio-skip" href="#workspace-content">Skip to workspace</a>
+    <StudioSidebar />
+    <main className="studio-content" id="workspace-content" tabIndex={-1}>
     <Routes>
       <Route index element={<WorkspaceHome />} />
       {owner && <>
@@ -111,5 +108,6 @@ export function TenantBackoffice() {
       </>}
       <Route path="*" element={<section><h1>Page unavailable</h1><Link to="/backoffice">Return to workspace</Link></section>} />
     </Routes>
+    </main>
   </div>;
 }

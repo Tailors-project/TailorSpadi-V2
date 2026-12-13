@@ -1,4 +1,5 @@
 import { StyleForm } from 'tailorspadi-shared';
+import { LogoColours } from './LogoColours';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -89,9 +90,9 @@ function BusinessStep({ data, onSaved }: { data: OnboardingState; onSaved(state:
       <TextField<OnboardingBusiness> name="businessName" label="Business name" register={register} errors={errors}
         options={{ required: 'Enter your business name', minLength: { value: 2, message: 'At least 2 characters' }, maxLength: { value: 100, message: 'At most 100 characters' } }} />
       <TextField<OnboardingBusiness> name="description" label="Short description (optional)" register={register} errors={errors} options={{ maxLength: { value: 1000, message: 'At most 1000 characters' } }} />
-      <div className="row">
-        <div className="col-md-6"><TextField<OnboardingBusiness> name="phone" label="Phone" type="tel" register={register} errors={errors} options={{ validate: (value) => phoneProblem(value) ?? true }} /></div>
-        <div className="col-md-6"><TextField<OnboardingBusiness> name="whatsApp" label="WhatsApp (optional)" type="tel" register={register} errors={errors} options={{ validate: (value) => phoneProblem(value, false) ? 'Enter a valid WhatsApp number with 7–15 digits' : true }} /></div>
+      <div className="business-contact-fields">
+        <TextField<OnboardingBusiness> name="phone" label="Phone" type="tel" register={register} errors={errors} options={{ validate: (value) => phoneProblem(value) ?? true }} />
+        <TextField<OnboardingBusiness> name="whatsApp" label="WhatsApp (optional)" type="tel" register={register} errors={errors} options={{ validate: (value) => phoneProblem(value, false) ? 'Enter a valid WhatsApp number with 7–15 digits' : true }} />
       </div>
       <TextField<OnboardingBusiness> name="email" label="Business email" type="email" register={register} errors={errors}
         hint="Customers can contact your business at this address. It does not change your sign-in email."
@@ -159,7 +160,8 @@ function BrandingStep({ data, onSaved, onBack }: { data: OnboardingState; onSave
         <label htmlFor="logo" className="form-label">Logo (PNG, JPEG or WebP, optional)</label>
         <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" disabled={uploading}
           onChange={(event) => void upload(event.target.files?.[0])} />
-        {logo && <img src={logo} alt="Logo preview" className="mt-2" style={{ maxHeight: 96, maxWidth: 192 }} />}
+        {logo && <LogoColours key={logo} logo={logo}
+          onPick={(name, colour) => setValue(name, colour, { shouldValidate: true, shouldDirty: true })} />}
       </div>
       <div className="row">
         {(['primaryColor', 'secondaryColor'] as const).map((name) => {

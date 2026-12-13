@@ -35,3 +35,9 @@ main { max-width: 960px; }
   border-color: var(--tenant-secondary);
   box-shadow: 0 0 0 .2rem color-mix(in srgb, var(--tenant-secondary) 35%, transparent);
 }
+
+.business-contact-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11.5rem), 1fr));
+  column-gap: 1.5rem;
+}
