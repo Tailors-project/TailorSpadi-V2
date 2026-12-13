@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ManagedStyle, StyleDetails } from 'tailorspadi-shared';
-import { Customers } from '../pages/Customers';
+import { CustomerDetail, Customers } from '../pages/Customers';
 import { PhotoFields } from './StyleFields';
 import { StyleEditor } from './StyleEditor';
 import { CatalogList } from './CatalogList';
@@ -52,6 +52,7 @@ function show(path = '/backoffice/styles/style1/edit') {
           <Route path="/backoffice/styles" element={<CatalogList />} />
           <Route path="/backoffice/styles/:id/edit" element={<StyleEditor />} />
           <Route path="/backoffice/customers" element={<Customers />} />
+          <Route path="/backoffice/customers/:kind/:id" element={<CustomerDetail />} />
         </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
@@ -235,6 +236,19 @@ describe('catalog management', () => {
 });
 
 describe('walk-in customers', () => {
+  it('opens a storefront member from the directory and shows their contact details', async () => {
+    const person = { id: 'm1', kind: 'member', name: 'Ada Okafor', email: 'ada@example.test',
+      phone: '+2348000000000', unit: null, measurements: {} };
+    api.get.mockImplementation(async path => ({ data: path.endsWith('/member/m1') ? person : [person] }));
+    show('/backoffice/customers');
+    fireEvent.click(await screen.findByRole('link', { name: 'View Ada Okafor' }));
+    await screen.findByRole('heading', { name: person.name });
+    expect(screen.getByRole('link', { name: person.email }).getAttribute('href')).toBe('mailto:' + person.email);
+    expect(screen.getByRole('link', { name: person.phone }).getAttribute('href')).toBe('tel:' + person.phone);
+    expect(screen.queryByRole('button', { name: 'Edit customer' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Walk-in measurements' })).toBeNull();
+  });
+
   it('keeps shop members read-only and converts walk-in measurements on unit changes', async () => {
     api.get.mockResolvedValue({
       data: [

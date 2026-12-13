@@ -1,3 +1,4 @@
+import { Link, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -168,7 +169,7 @@ export function Customers() {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState<Customer | 'new' | null>(null);
   const query = useQuery({
-    queryKey: ['backoffice', 'customers', search],
+    queryKey: ['backoffice', 'customers', 'list', search],
     queryFn: async ({ signal }) =>
       (await api.get<Customer[]>(customersPath, { params: { search }, signal })).data,
   });
@@ -222,22 +223,71 @@ export function Customers() {
             {query.data.map((person) => (
               <li key={person.kind + person.id}>
                 <div>
-                  <strong>{person.name}</strong>
+                  <strong><Link to={`${customersPath}/${person.kind}/${person.id}`}>{person.name}</Link></strong>
                   <small>
                     {person.kind === 'walk-in' ? 'Walk-in' : 'Shop member'}
                     {person.email && ' · ' + person.email}
                     {person.phone && ' · ' + person.phone}
                   </small>
                 </div>
-                {person.kind === 'walk-in' && (
-                  <button aria-label={'Edit ' + person.name} onClick={() => setEditing(person)}>
-                    Edit
-                  </button>
-                )}
+                <div className="studio-actions">
+                  <Link to={`${customersPath}/${person.kind}/${person.id}`} aria-label={'View ' + person.name}>View details</Link>
+                  {person.kind === 'walk-in' && (
+                    <button aria-label={'Edit ' + person.name} onClick={() => setEditing(person)}>Edit</button>
+                  )}
+                </div>
               </li>
             ))}
           </ul>
         ))}
+    </>
+  );
+}
+
+export function CustomerDetail() {
+  const { kind, id } = useParams();
+  const { api } = useAuth();
+  const [editing, setEditing] = useState(false);
+  const query = useQuery({
+    queryKey: ['backoffice', 'customers', 'detail', kind, id],
+    queryFn: async ({ signal }) => (await api.get<Customer>(`${customersPath}/${kind}/${id}`, { signal })).data,
+  });
+  const person = query.data;
+  return (
+    <>
+      <Link to={customersPath}>Back to customers</Link>
+      {query.isPending && <p role="status">Loading customer details...</p>}
+      {query.isError && <p role="alert">{problemText(query.error)} <button onClick={() => void query.refetch()}>Retry</button></p>}
+      {person && <>
+        <header className="studio-heading">
+          <div>
+            <h1>{person.name}</h1>
+            <p>{person.kind === 'walk-in' ? 'Walk-in customer' : 'Shop member'}</p>
+          </div>
+          {person.kind === 'walk-in' && !editing && (
+            <button className="studio-primary" onClick={() => setEditing(true)}>Edit customer</button>
+          )}
+        </header>
+        {editing && person.kind === 'walk-in' ? <WalkInEditor customer={person} close={() => setEditing(false)} /> : (
+          <div className="customer-details">
+            <section className="studio-panel">
+              <h2>Contact details</h2>
+              <dl>
+                <dt>Phone</dt><dd>{person.phone ? <a href={'tel:' + person.phone}>{person.phone}</a> : 'Not provided'}</dd>
+                <dt>Email</dt><dd>{person.email ? <a href={'mailto:' + person.email}>{person.email}</a> : 'Not provided'}</dd>
+              </dl>
+            </section>
+            {person.kind === 'walk-in' && <section className="studio-panel">
+              <h2>Walk-in measurements</h2>
+              {Object.keys(person.measurements).length ? <dl>
+                {Object.entries(person.measurements).map(([name, amount]) => (
+                  <div key={name}><dt>{name}</dt><dd>{amount} {person.unit}</dd></div>
+                ))}
+              </dl> : <p>No measurements recorded yet.</p>}
+            </section>}
+          </div>
+        )}
+      </>}
     </>
   );
 }

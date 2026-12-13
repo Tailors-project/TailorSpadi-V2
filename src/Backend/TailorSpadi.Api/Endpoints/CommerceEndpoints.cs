@@ -99,6 +99,8 @@ public static class CommerceEndpoints
         var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.ManageBusiness);
         directory.MapGet("", async (string? search, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
+        directory.MapGet("/{kind}/{id:guid}", async (string kind, Guid id, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetShopCustomer(kind, id), ct)));
         directory.MapPost("", async (WalkInInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new SaveWalkIn(null, input), ct)));
         directory.MapPut("/{id:guid}", async (Guid id, WalkInInput input, IMediator mediator, CancellationToken ct) =>

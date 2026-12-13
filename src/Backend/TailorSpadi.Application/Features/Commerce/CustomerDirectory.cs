@@ -15,10 +15,7 @@ public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access)
         Guid tenant = access.RequireManager();
         string term = CommerceInput.Text(search, 160, "search", required: false).ToLowerInvariant();
         var walkIns = db.WalkInCustomers.AsNoTracking().Where(w => w.TenantId == tenant);
-        var members = from member in db.TenantMemberships.AsNoTracking()
-                      join user in db.Users.AsNoTracking() on member.UserId equals user.Id
-                      where member.TenantId == tenant && member.Role == TenantRole.Customer && member.IsActive
-                      select user;
+        var members = Members(tenant);
         if (term.Length > 0)
         {
             walkIns = walkIns.Where(w => w.Name.ToLower().Contains(term) || w.Email.ToLower().Contains(term) || w.Phone.Contains(term));
@@ -32,6 +29,35 @@ public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access)
         rows.AddRange(accounts.Select(u => new CustomerEntry(u.Id, $"{u.FirstName} {u.LastName}", u.Phone, u.Email, "member", null, [])));
         return rows.OrderBy(row => row.Name, StringComparer.OrdinalIgnoreCase).ThenBy(row => row.Id).ToList();
     }
+
+    public async Task<CustomerEntry> GetAsync(string kind, Guid id, CancellationToken ct)
+    {
+        Guid tenant = access.RequireManager();
+        if (kind == "walk-in")
+        {
+            var customer = await db.WalkInCustomers.AsNoTracking()
+                .SingleOrDefaultAsync(w => w.TenantId == tenant && w.Id == id, ct);
+            return customer is null ? throw CommerceInput.NotFound() : ToView(customer);
+        }
+
+        if (kind == "member")
+        {
+            var member = await Members(tenant).Where(u => u.Id == id)
+                .Select(u => new { u.Id, u.FirstName, u.LastName, u.Phone, u.Email }).SingleOrDefaultAsync(ct);
+            if (member is not null)
+            {
+                return new(member.Id, $"{member.FirstName} {member.LastName}", member.Phone, member.Email, "member", null, []);
+            }
+        }
+
+        throw CommerceInput.NotFound();
+    }
+
+    private IQueryable<User> Members(Guid tenant) =>
+        from member in db.TenantMemberships.AsNoTracking()
+        join user in db.Users.AsNoTracking() on member.UserId equals user.Id
+        where member.TenantId == tenant && member.Role == TenantRole.Customer && member.IsActive
+        select user;
 
     public async Task<CustomerEntry> SaveAsync(Guid? id, WalkInInput input, CancellationToken ct)
     {

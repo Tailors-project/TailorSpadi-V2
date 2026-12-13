@@ -634,3 +634,15 @@
     max-width: 7.6rem;
   }
 }
+
+.customer-details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem;
+  max-width: 56rem;
+  align-items: start;
+}
+.customer-details dl { margin: 0; }
+.customer-details dd { margin: .2rem 0 .85rem; overflow-wrap: anywhere; }
+.customer-details dd:last-child { margin-bottom: 0; }
+.customer-details dl > div + div { margin-top: .85rem; }

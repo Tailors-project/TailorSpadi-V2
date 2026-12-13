@@ -147,12 +147,25 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(38, selected.GetProperty("Chest").GetInt32());
         Assert.False(selected.TryGetProperty("Waist", out _));
 
-        var walkIn = new { name = "Maya Walk In", unit = "cm", measurements = new { Waist = 82 }, phone = "", email = "" };
+        var walkIn = new { name = "Maya Walk In", unit = "cm", measurements = new Dictionary<string, decimal> { ["Waist"] = 82 }, phone = "", email = "" };
         Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, "/api/backoffice/customers", walkIn, shopper)).Status);
         var contact = await App.PostAsync(host, "/api/backoffice/customers", walkIn, owner);
         var contactId = contact.Json.GetProperty("id").GetGuid();
         var directory = await App.GetAsync(host, "/api/backoffice/customers?search=Maya", owner);
         Assert.Equal(contactId, directory.Json[0].GetProperty("id").GetGuid());
+        string detailPath = $"/api/backoffice/customers/walk-in/{contactId}";
+        var detail = await App.GetAsync(host, detailPath, owner);
+        Assert.Equal(HttpStatusCode.OK, detail.Status);
+        Assert.Equal(82, detail.Json.GetProperty("measurements").GetProperty("Waist").GetInt32());
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, detailPath, shopper)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, detailPath, secondToken)).Status);
+        var members = await App.GetAsync(host, "/api/backoffice/customers?search=" + Uri.EscapeDataString(email), owner);
+        var memberId = members.Json[0].GetProperty("id").GetGuid();
+        string memberPath = $"/api/backoffice/customers/member/{memberId}";
+        var member = await App.GetAsync(host, memberPath, owner);
+        Assert.Equal(email, member.Str("email"));
+        Assert.Empty(member.Json.GetProperty("measurements").EnumerateObject());
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, memberPath, secondToken)).Status);
         var otherDirectory = await App.GetAsync(secondHost, "/api/backoffice/customers?search=Maya", secondToken);
         Assert.Empty(otherDirectory.Json.EnumerateArray());
         Assert.Equal(HttpStatusCode.NotFound, (await App.PutAsync(secondHost, $"/api/backoffice/customers/{contactId}", walkIn, secondToken)).Status);

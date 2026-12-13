@@ -6,7 +6,7 @@ import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { Categories } from '../catalog/Categories';
 import { StyleEditor } from '../catalog/StyleEditor';
 import { StudioSidebar } from './StudioSidebar';
-import { Customers } from './Customers';
+import { CustomerDetail, Customers } from './Customers';
 import '../studio.css';
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
@@ -105,6 +105,7 @@ export function TenantBackoffice() {
         <Route path="styles/:id" element={<StyleEditor />} />
         <Route path="categories" element={<Categories />} />
         <Route path="customers" element={<Customers />} />
+        <Route path="customers/:kind/:id" element={<CustomerDetail />} />
       </>}
       <Route path="*" element={<section><h1>Page unavailable</h1><Link to="/backoffice">Return to workspace</Link></section>} />
     </Routes>
