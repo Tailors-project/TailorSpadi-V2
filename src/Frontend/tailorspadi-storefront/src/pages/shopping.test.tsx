@@ -6,6 +6,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import type { ReactElement } from 'react';
 import type { PublicStyle } from 'tailorspadi-shared';
 import { MeasurementEditor, convertLength } from './Measurements';
+import { StyleGrid } from './Catalog';
 import { StyleDetail } from './StyleDetail';
 import { customerDestination } from './customerDestination';
 
@@ -42,6 +43,18 @@ beforeEach(() => {
 });
 
 describe('garment selection', () => {
+  it('browses a card by arrow or horizontal swipe and wraps to the cover', () => {
+    const photos = ['Front', 'Back'].map(alt => ({ id: alt, alt, cropX: 50, cropY: 50 }));
+    render(<MemoryRouter><StyleGrid items={[{ ...style, details: { ...style.details, photos } }]} /></MemoryRouter>);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous photo of Linen shirt' }));
+    expect(screen.getByText('2 / 2')).toBeTruthy();
+    const link = screen.getByRole('link', { name: 'View Linen shirt' });
+    fireEvent.touchStart(link, { touches: [{ clientX: 120, clientY: 15 }] });
+    fireEvent.touchEnd(link, { changedTouches: [{ clientX: 40, clientY: 18 }] });
+    expect(screen.getByAltText('Front')).toBeTruthy();
+    expect(screen.getByText('1 / 2')).toBeTruthy();
+  });
+
   it('preserves the intent of a sold-out shared color and lets a guest add its replacement', async () => {
     api.get.mockResolvedValue({ data: style });
     renderWithClient(<MemoryRouter initialEntries={['/styles/linen-shirt?color=Navy']}><Routes>

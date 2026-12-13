@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
 import { GarmentPhoto, useTenant, type PublicStyle } from 'tailorspadi-shared';
 import { contactLink, money, photoUrl, useShopQuery, type Category, type StylePage } from './shopApi';
@@ -14,30 +14,62 @@ export function Retry({ retry }: { retry: () => void }) {
   );
 }
 
-export function StyleGrid({ items }: { items: PublicStyle[] }) {
+function StyleCard({ style }: { style: PublicStyle }) {
+  const { details } = style;
+  const photos = details.photos;
+  const [index, setIndex] = useState(0);
+  const start = useRef<{ x: number; y: number } | null>(null);
+  const swiped = useRef(false);
+  const current = index < photos.length ? index : 0;
+  const photo = photos[current];
+  const path = '/styles/' + encodeURIComponent(style.slug);
+  function move(step: number) {
+    setIndex((current + step + photos.length) % photos.length);
+  }
   return (
-    <div className="garment-grid">
-      {items.map((style) => {
-        const { details } = style;
-        const photo = details.photos[0];
-        return (
-          <Link className="garment-card" key={style.id} to={'/styles/' + encodeURIComponent(style.slug)}>
-            <GarmentPhoto
-              name={details.name}
-              src={photoUrl(style.id, photo?.id)}
-              cropX={photo?.cropX}
-              cropY={photo?.cropY}
-            />
-            <div className="garment-caption">
-              <h3>{details.name}</h3>
-              <span>{money(details.price, details.currency)}</span>
-            </div>
-            {!style.orderable && <small>Currently unavailable</small>}
-          </Link>
-        );
-      })}
-    </div>
+    <article className="garment-card">
+      <div className="card-media">
+        <Link to={path} aria-label={'View ' + details.name}
+          onTouchStart={event => {
+            swiped.current = false;
+            const touch = event.touches[0];
+            start.current = event.touches.length === 1 ? { x: touch.clientX, y: touch.clientY } : null;
+          }}
+          onTouchCancel={() => { start.current = null; }}
+          onTouchEnd={event => {
+            const origin = start.current;
+            start.current = null;
+            if (!origin || photos.length < 2) return;
+            const touch = event.changedTouches[0];
+            const dx = touch.clientX - origin.x;
+            if (Math.abs(dx) < 40 || Math.abs(dx) <= Math.abs(touch.clientY - origin.y)) return;
+            swiped.current = true;
+            move(dx < 0 ? 1 : -1);
+          }}
+          onClick={event => {
+            if (swiped.current && event.detail > 0) event.preventDefault();
+            swiped.current = false;
+          }}>
+          <GarmentPhoto name={photo?.alt || details.name} src={photoUrl(style.id, photo?.id)}
+            cropX={photo?.cropX} cropY={photo?.cropY} />
+        </Link>
+        {photos.length > 1 && <div className="card-photo-controls">
+          <button aria-label={'Previous photo of ' + details.name} onClick={() => move(-1)}>&lsaquo;</button>
+          <span aria-live="polite">{current + 1} / {photos.length}</span>
+          <button aria-label={'Next photo of ' + details.name} onClick={() => move(1)}>&rsaquo;</button>
+        </div>}
+      </div>
+      <Link to={path} className="garment-caption">
+        <h3>{details.name}</h3>
+        <span>{money(details.price, details.currency)}</span>
+      </Link>
+      {!style.orderable && <small>Currently unavailable</small>}
+    </article>
   );
+}
+
+export function StyleGrid({ items }: { items: PublicStyle[] }) {
+  return <div className="garment-grid">{items.map(style => <StyleCard key={style.id} style={style} />)}</div>;
 }
 
 export function ShopHome() {
@@ -50,6 +82,8 @@ export function ShopHome() {
   const lead = styles[0];
   const hero = lead?.details.photos[0];
   const contact = contactLink(tenant.whatsApp, tenant.phone);
+  const location = [...new Set([tenant.city, tenant.state, tenant.country]
+    .map(part => part?.trim()).filter(Boolean))].join(', ');
   return (
     <>
       <section className={'shop-intro' + (hero ? ' with-photo' : '')}>
@@ -100,9 +134,16 @@ export function ShopHome() {
         </section>
       )}
       <footer className="shop-footer">
-        <strong>{tenant.name}</strong>
-        <span>{[tenant.city, tenant.state, tenant.country].filter(Boolean).join(', ')}</span>
-        {contact && <a href={contact}>Contact the tailor</a>}
+        <div className="footer-identity">
+          <strong>{tenant.name}</strong>
+          {location && <address>{location}</address>}
+        </div>
+        {contact && (
+          <a className="footer-contact" href={contact}>
+            {contact.startsWith('tel:') ? 'Call the tailor' : 'Message on WhatsApp'}
+            <span aria-hidden="true">↗</span>
+          </a>
+        )}
       </footer>
     </>
   );

@@ -5,6 +5,7 @@ import { MemoryRouter, Route, Routes } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ManagedStyle, StyleDetails } from 'tailorspadi-shared';
 import { Customers } from '../pages/Customers';
+import { PhotoFields } from './StyleFields';
 import { StyleEditor } from './StyleEditor';
 import { CatalogList } from './CatalogList';
 import { reviewChanges } from './catalog';
@@ -63,6 +64,36 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 describe('catalog management', () => {
+  it('keeps selection order and retries only outstanding photos after a partial upload', async () => {
+    let draft = structuredClone(details);
+    const edit = (update: (previous: StyleDetails) => StyleDetails) => { draft = update(draft); };
+    api.post.mockResolvedValueOnce({ data: { id: 'front' } }).mockRejectedValueOnce(new Error('Offline'))
+      .mockResolvedValueOnce({ data: { id: 'back' } });
+    render(<PhotoFields value={draft} styleId="style1" edit={edit} onUploading={vi.fn()} />);
+    const files = ['front.png', 'back.png'].map(name => new File(['image'], name, { type: 'image/png' }));
+    fireEvent.change(screen.getByLabelText('Upload photos'), { target: { files } });
+    fireEvent.click(await screen.findByRole('button', { name: 'Retry remaining photos' }));
+    await waitFor(() => expect(draft.photos.map(photo => photo.id)).toEqual(['front', 'back']));
+    expect(api.post.mock.calls.map(([, body]) => body.get('file').name)).toEqual(['front.png', 'back.png', 'back.png']);
+  });
+
+  it('adds suggested and custom measurements and restores a suggestion when removed', async () => {
+    loadStyle(record(false));
+    show();
+    const suggestions = await screen.findByLabelText('Suggested measurements');
+    fireEvent.change(suggestions, { target: { value: 'Shoulder width' } });
+    expect(screen.queryByRole('option', { name: 'Shoulder width' })).toBeNull();
+    const custom = screen.getByLabelText('Custom measurement name');
+    fireEvent.change(custom, { target: { value: 'shoulder WIDTH' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add field' }));
+    expect(screen.getByText('Enter a new measurement name.')).toBeTruthy();
+    fireEvent.change(custom, { target: { value: 'Shoulder to elbow' } });
+    fireEvent.keyDown(custom, { key: 'Enter' });
+    expect(screen.getByRole('button', { name: 'Remove measurement Shoulder to elbow' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove measurement Shoulder width' }));
+    expect(screen.getByRole('option', { name: 'Shoulder width' })).toBeTruthy();
+  });
+
   it('reviews only changed fields and labels additions and removals', () => {
     const style = record(true);
     style.live!.options = [

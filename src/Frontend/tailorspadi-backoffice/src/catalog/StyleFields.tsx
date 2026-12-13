@@ -42,13 +42,12 @@ export function GarmentFields({ value, edit, categories }: FieldsProps & { categ
             onChange={(event) => change('categoryId', event.target.value || null)}
           >
             <option value="">Uncategorized</option>
-            {categories
-              .filter((item) => item.active || item.id === value.categoryId)
-              .map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+            {[true, false].map(platform => {
+              const items = categories.filter(item => Boolean(item.platform) === platform && (item.active || item.id === value.categoryId));
+              return items.length > 0 && <optgroup key={String(platform)} label={platform ? 'Platform categories' : 'Shop categories'}>
+                {items.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </optgroup>;
+            })}
           </select>
         </label>
         <label>
@@ -101,31 +100,40 @@ export function PhotoFields({
   onUploading,
 }: FieldsProps & { styleId: string; onUploading: (active: boolean) => void }) {
   const { api } = useAuth();
-  const [failedFile, setFailedFile] = useState<File>();
+  const [remaining, setRemaining] = useState<File[]>([]);
   const [error, setError] = useState('');
-  const [uploading, setUploading] = useState(false);
-  async function upload(file: File) {
+  const [progress, setProgress] = useState('');
+  async function upload(files: File[]) {
     setError('');
-    setFailedFile(undefined);
-    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
-      setError('Choose a PNG, JPEG or WebP image.');
+    setRemaining([]);
+    if (!files.length) return;
+    if (files.length > 12 - value.photos.length) {
+      setError(`Choose up to ${12 - value.photos.length} more photos for this style.`);
+      return;
+    }
+    const invalid = files.find(file => !['image/png', 'image/jpeg', 'image/webp'].includes(file.type));
+    if (invalid) {
+      setError(`${invalid.name}: choose a PNG, JPEG or WebP image.`);
       return;
     }
     onUploading(true);
-    setUploading(true);
+    let index = 0;
     try {
-      const body = new FormData();
-      body.append('file', file);
-      const { data } = await api.post<{ id: string }>(`${stylesPath}/${styleId}/photos`, body);
-      edit((current) => ({
-        ...current,
-        photos: [...current.photos, { id: data.id, alt: '', cropX: 50, cropY: 50 }],
-      }));
+      for (; index < files.length; index++) {
+        setProgress(`Uploading photo ${index + 1} of ${files.length}...`);
+        const body = new FormData();
+        body.append('file', files[index]);
+        const { data } = await api.post<{ id: string }>(`${stylesPath}/${styleId}/photos`, body);
+        edit((current) => ({
+          ...current,
+          photos: [...current.photos, { id: data.id, alt: '', cropX: 50, cropY: 50 }],
+        }));
+      }
     } catch (caught) {
-      setError(problemText(caught));
-      setFailedFile(file);
+      setError(`${files[index].name}: ${problemText(caught)}`);
+      setRemaining(files.slice(index));
     } finally {
-      setUploading(false);
+      setProgress('');
       onUploading(false);
     }
   }
@@ -148,7 +156,7 @@ export function PhotoFields({
   return (
     <section className="studio-panel">
       <h2>Photos</h2>
-      <p className="studio-hint">The first photo appears on the catalog card.</p>
+      <p className="studio-hint">Choose up to 12 photos. The first is the cover.</p>
       <ol className="studio-media">
         {value.photos.map((photo, index) => (
           <li key={photo.id}>
@@ -214,22 +222,24 @@ export function PhotoFields({
       </ol>
       {value.photos.length < 12 && (
         <label>
-          Upload photo
+          Upload photos
           <input
             type="file"
             accept="image/png,image/jpeg,image/webp"
-            disabled={uploading}
+            multiple
+            disabled={Boolean(progress)}
             onChange={(e) => {
-              const file = e.target.files?.[0];
+              const files = Array.from(e.target.files ?? []);
               e.target.value = '';
-              if (file) void upload(file);
+              void upload(files);
             }}
           />
         </label>
       )}
+      {progress && <p role="status">{progress}</p>}
       {error && (
         <p role="alert">
-          {error} {failedFile && <button onClick={() => void upload(failedFile)}>Retry upload</button>}
+          {error} {remaining.length > 0 && <button onClick={() => void upload(remaining)}>Retry remaining photos</button>}
         </p>
       )}
     </section>
@@ -350,12 +360,23 @@ export function OptionsFields({ value, edit }: FieldsProps) {
   );
 }
 
+const measurementSuggestions = [
+  'Chest', 'Bust', 'Waist', 'Hips', 'Neck circumference', 'Shoulder width',
+  'Sleeve length', 'Upper arm circumference', 'Wrist circumference', 'Armhole depth',
+  'Back waist length', 'Top length', 'Dress length', 'Skirt length',
+  'Trouser length', 'Inseam', 'Rise', 'Thigh circumference', 'Knee circumference',
+];
+
 export function MeasurementFields({ value, edit }: FieldsProps) {
   const [field, setField] = useState('');
   const [error, setError] = useState('');
-  function addField() {
-    const name = field.trim();
-    if (!name || value.requiredMeasurements.some((item) => item.toLowerCase() === name.toLowerCase())) {
+  const selected = new Set(value.requiredMeasurements.map(name => name.toLowerCase()));
+  const suggestions = measurementSuggestions.filter(name => !selected.has(name.toLowerCase()));
+  const atLimit = value.requiredMeasurements.length >= 32;
+  function addField(input: string) {
+    if (atLimit) return;
+    const name = input.trim();
+    if (!name || selected.has(name.toLowerCase())) {
       setError('Enter a new measurement name.');
       return;
     }
@@ -367,7 +388,7 @@ export function MeasurementFields({ value, edit }: FieldsProps) {
     <section className="studio-panel">
       <h2>Required measurements</h2>
       <p className="studio-hint">
-        Add the fields a customer needs for this garment. Leave empty for standard sizing.
+        Choose the measurements this style needs or add your own. Leave empty for standard sizing.
       </p>
       <ul className="studio-tags">
         {value.requiredMeasurements.map((name) => (
@@ -387,23 +408,31 @@ export function MeasurementFields({ value, edit }: FieldsProps) {
           </li>
         ))}
       </ul>
+      <label>
+        Suggested measurements
+        <select value="" disabled={atLimit || suggestions.length === 0} onChange={event => addField(event.target.value)}>
+          <option value="" disabled>{suggestions.length ? 'Select a measurement to add' : 'All suggestions added'}</option>
+          {suggestions.map(name => <option key={name} value={name}>{name}</option>)}
+        </select>
+      </label>
       <div className="studio-inline">
         <label>
-          Measurement name
+          Custom measurement name
           <input
             value={field}
             maxLength={80}
-            placeholder="e.g. Sleeve length"
+            disabled={atLimit}
+            placeholder="e.g. Shoulder to elbow"
             onChange={(e) => setField(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') {
                 e.preventDefault();
-                addField();
+                addField(field);
               }
             }}
           />
         </label>
-        <button disabled={value.requiredMeasurements.length >= 32} onClick={addField}>
+        <button disabled={atLimit || !field.trim()} onClick={() => addField(field)}>
           Add field
         </button>
       </div>
