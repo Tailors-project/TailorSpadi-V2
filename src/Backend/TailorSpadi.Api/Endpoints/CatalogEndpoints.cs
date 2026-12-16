@@ -15,6 +15,9 @@ public static class CatalogEndpoints
 
     public static IEndpointRouteBuilder MapCatalogEndpoints(this IEndpointRouteBuilder endpoints)
     {
+        endpoints.MapGet("/api/discover/styles", (IMediator mediator, CancellationToken ct) =>
+            mediator.Send(new LatestShopStyles(), ct).AsTask()).WithTags("Discovery");
+
         RouteGroupBuilder catalog = endpoints.MapGroup("/api/catalog").WithTags("Catalog");
         catalog.MapGet("/styles", ([AsParameters] CatalogFilter filter, IMediator mediator, CancellationToken ct) =>
             mediator.Send(new ListPublicStyles(filter), ct).AsTask());

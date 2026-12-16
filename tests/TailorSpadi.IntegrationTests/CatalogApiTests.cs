@@ -123,6 +123,27 @@ public sealed class CatalogApiTests(PostgresFixture postgres) : DatabaseTestBase
         Assert.Equal(HttpStatusCode.NoContent, (await App.SendAsync(HttpMethod.Delete, "localhost", $"{manage}/{unused.Id}", bearer: admin.AccessToken)).Status);
     }
 
+    [Fact]
+    public async Task DiscoverySpansShopsAndReadsOnlyTheirPublishedVersions()
+    {
+        const string feed = "/api/discover/styles";
+        Assert.Empty(Read<DiscoveryStyle[]>(await App.GetAsync("localhost", feed)));
+        (string first, string owner) = await CreateShopAsync("First studio");
+        (string second, string other) = await CreateShopAsync("Second studio");
+        var details = StyleDetails.Empty with { Name = "Published tunic", Price = 12000 };
+        var tunic = await PublishAsync(first, owner, details);
+        await SaveAsync(first, owner, tunic, details with { Name = "Private edit" });
+        await App.PostAsync(first, Manage, bearer: owner);
+        var dress = await PublishAsync(second, other, details with { Name = "Linen dress" });
+        var styles = Read<DiscoveryStyle[]>(await App.GetAsync("localhost", feed));
+        Assert.Equal(new[] { dress.Id, tunic.Id }, styles.Select(s => s.Id));
+        Assert.Equal("Published tunic", styles[1].Name);
+        Assert.Equal("First studio", styles[1].ShopName);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(first, feed)).Status);
+        await App.PostAsync(second, $"{Manage}/{dress.Id}/unpublish", new { dress.Version }, other);
+        Assert.Single(Read<DiscoveryStyle[]>(await App.GetAsync("localhost", feed)));
+    }
+
     private async Task<(string Host, string Token)> CreateShopAsync(string name)
     {
         OnboardedTenant shop = await App.OnboardTenantAsync(name);

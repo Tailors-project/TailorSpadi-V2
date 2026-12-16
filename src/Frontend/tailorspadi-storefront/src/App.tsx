@@ -1,3 +1,4 @@
+import { PlatformLanding } from './pages/PlatformLanding';
 import { ShopHome, Catalog } from './pages/Catalog';
 import { contactLink } from './pages/shopApi';
 import { StyleDetail } from './pages/StyleDetail';
@@ -118,35 +119,6 @@ function Shell() {
     </CartProvider>
   );
 }
-function PlatformLanding() {
-  return (
-    <>
-      <header className="site-header py-3">
-        <nav className="container" aria-label="Main navigation">
-          <span className="fs-4 fw-semibold text-white">TailorSpadi</span>
-        </nav>
-      </header>
-      <main className="container py-5">
-        <section className="placeholder-card p-4 p-md-5">
-          <p className="eyebrow">Made to measure. Made for you.</p>
-          <h1 className="display-5 fw-semibold">A home for great tailoring.</h1>
-          <p className="lead mt-3">
-            Tailors run their business on TailorSpadi. Customers find them at their own address.
-          </p>
-          <p className="mb-0">
-            <a className="btn btn-primary me-2" href="/register">
-              Start your business
-            </a>
-            <a className="btn btn-outline-secondary" href="/login">
-              Sign in
-            </a>
-          </p>
-        </section>
-      </main>
-    </>
-  );
-}
-
 export function App() {
   if (isPlatformHost(window.location.hostname)) {
     return <PlatformLanding />;
