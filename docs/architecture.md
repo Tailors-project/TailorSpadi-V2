@@ -49,7 +49,7 @@ foreign key to membership, and a check constraint binds scope to tenant presence
 Audit records reference valid users/tenants. Assigned subdomains cannot be changed
 through EF writes. Direct database administration remains a privileged boundary.
 
-One user may own several businesses and have one unfinished draft. Business details,
+A tailor can create one business and resume its unfinished draft. Business details,
 branding and the selected slug/review step persist. Completion performs one atomic
 SaveChanges for tenant activation, owner membership and audit. Unique constraints
 and bounded retries resolve concurrent suffix allocation and double submission.

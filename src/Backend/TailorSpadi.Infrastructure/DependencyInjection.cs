@@ -21,6 +21,7 @@ public static class DependencyInjection
 
             options.UseNpgsql(connectionString);
         });
+        services.AddScoped<ILocationDirectory, LocationDirectory>();
         services.AddScoped<IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
         services.AddHealthChecks().AddCheck<PostgresHealthCheck>("postgres", tags: ["ready"]);

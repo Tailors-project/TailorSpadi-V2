@@ -32,12 +32,13 @@ public sealed class SaveBusinessInfoValidator : AbstractValidator<SaveBusinessIn
 }
 
 /// <summary>Saves step 1. The first save creates the user's single resumable draft.</summary>
-public sealed class SaveBusinessInfoHandler(OnboardingService onboarding, IAppDbContext db, TimeProvider clock)
+public sealed class SaveBusinessInfoHandler(OnboardingService onboarding, IAppDbContext db, TimeProvider clock, ILocationDirectory locations)
     : ICommandHandler<SaveBusinessInfoCommand, OnboardingState>
 {
     public async ValueTask<OnboardingState> Handle(SaveBusinessInfoCommand command, CancellationToken cancellationToken)
     {
         Guid userId = onboarding.RequireOnboardingUser();
+        await using var transaction = await db.LockOnboardingAsync(userId, cancellationToken);
 
         for (int attempt = 0; ; attempt++)
         {
@@ -58,6 +59,7 @@ public sealed class SaveBusinessInfoHandler(OnboardingService onboarding, IAppDb
             }
 
             BusinessInfo business = command.Business;
+            await locations.ValidateChangeAsync(business.Country, business.State, business.City, draft.Country, draft.State, draft.City, cancellationToken);
             draft.BusinessName = business.BusinessName.Trim();
             draft.Description = business.Description.Trim();
             draft.Phone = business.Phone.Trim();
@@ -73,6 +75,7 @@ public sealed class SaveBusinessInfoHandler(OnboardingService onboarding, IAppDb
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 return await onboarding.BuildStateAsync(draft, cancellationToken);
             }
             catch (Microsoft.EntityFrameworkCore.DbUpdateException exception)

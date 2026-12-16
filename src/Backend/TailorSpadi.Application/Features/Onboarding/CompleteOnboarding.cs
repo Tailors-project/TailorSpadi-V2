@@ -37,6 +37,7 @@ public sealed class CompleteOnboardingHandler(
     public async ValueTask<CompleteResult> Handle(CompleteOnboardingCommand command, CancellationToken cancellationToken)
     {
         Guid userId = onboarding.RequireOnboardingUser();
+        await using var transaction = await db.LockOnboardingAsync(userId, cancellationToken);
 
         for (int attempt = 1; attempt <= MaxAttempts; attempt++)
         {
@@ -55,6 +56,7 @@ public sealed class CompleteOnboardingHandler(
                 throw ProblemException.Conflict("not_available", "This business can no longer be set up.");
             }
 
+            await onboarding.EnsureCanCreateBusinessAsync(userId, cancellationToken);
             EnsureComplete(draft);
 
             string slugBase = SubdomainAllocator.ResolveBase(null, draft.BusinessName);
@@ -76,6 +78,7 @@ public sealed class CompleteOnboardingHandler(
             try
             {
                 await db.SaveChangesAsync(cancellationToken);
+                await transaction.CommitAsync(cancellationToken);
                 tenantCache.Invalidate(subdomain);
                 return ToResult(draft);
             }

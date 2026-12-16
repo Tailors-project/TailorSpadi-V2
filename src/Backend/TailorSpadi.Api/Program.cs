@@ -104,6 +104,7 @@ app.UseRateLimiter();
 app.UseAuthentication();
 app.UseAuthorization();
 
+app.MapGet("/api/locations/nigeria", (ILocationDirectory locations, CancellationToken cancellationToken) => locations.ReadAsync(cancellationToken));
 app.MapSystemInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapAdminAuthEndpoints();

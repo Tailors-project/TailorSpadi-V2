@@ -24,9 +24,20 @@ public sealed class OnboardingService(
         return userId;
     }
 
-    public Task<Tenant?> FindDraftAsync(Guid userId, CancellationToken cancellationToken) =>
-        db.Tenants.FirstOrDefaultAsync(
+    public async Task EnsureCanCreateBusinessAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        if (await db.OwnsBusinessAsync(userId, cancellationToken))
+        {
+            throw ProblemException.Conflict("business_already_exists", "You already own a business.");
+        }
+    }
+
+    public async Task<Tenant?> FindDraftAsync(Guid userId, CancellationToken cancellationToken)
+    {
+        await EnsureCanCreateBusinessAsync(userId, cancellationToken);
+        return await db.Tenants.FirstOrDefaultAsync(
             tenant => tenant.DraftOwnerUserId == userId && tenant.Status == TenantStatus.Onboarding, cancellationToken);
+    }
 
     public async Task<Tenant> RequireDraftAsync(Guid userId, CancellationToken cancellationToken) =>
         await FindDraftAsync(userId, cancellationToken)
@@ -38,7 +49,7 @@ public sealed class OnboardingService(
         {
             return new OnboardingState(
                 false, null, 1,
-                new BusinessInfo(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty),
+                new BusinessInfo(string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty, string.Empty),
                 new BrandingInfo(Tenant.DefaultPrimaryColor, Tenant.DefaultSecondaryColor, null));
         }
 

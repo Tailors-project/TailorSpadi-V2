@@ -48,8 +48,9 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
         var guestAfterMerge = await App.SendAsync(HttpMethod.Get, host, "/api/cart", cookie: cookie);
         Assert.Empty(guestAfterMerge.Json.GetProperty("items").EnumerateArray());
         Assert.NotEqual(guest.SetCookie(cookieName), guestAfterMerge.SetCookie(cookieName));
-        var other = await App.OnboardTenantAsync("Second Studio", owner: tenant.Owner);
+        var other = await App.OnboardTenantAsync("Second Studio");
         string otherHost = other.Subdomain + ".localhost";
+        await App.PostAsync(otherHost, "/api/auth/join", new { email = tenant.Owner.Email, password = tenant.Owner.Password });
         string otherToken = (await App.LoginAsync(otherHost, tenant.Owner)).AccessToken;
         var otherCart = await App.GetAsync(otherHost, "/api/cart", otherToken);
         Assert.Empty(otherCart.Json.GetProperty("items").EnumerateArray());
@@ -118,8 +119,10 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
         var first = await App.OnboardTenantAsync();
         string host = first.Subdomain + ".localhost";
         string owner = (await App.LoginAsync(host, first.Owner)).AccessToken;
-        var second = await App.OnboardTenantAsync("Other Studio", owner: first.Owner);
+        var second = await App.OnboardTenantAsync("Other Studio");
         string secondHost = second.Subdomain + ".localhost";
+        string secondOwner = (await App.LoginAsync(secondHost, second.Owner)).AccessToken;
+        await App.PostAsync(secondHost, "/api/auth/join", new { email = first.Owner.Email, password = first.Owner.Password });
         string secondToken = (await App.LoginAsync(secondHost, first.Owner)).AccessToken;
         var measure = new { name = "My size", unit = "in", values = new { Chest = 38, Waist = 32 } };
         var saved = await App.PostAsync(host, "/api/customer/measurements", measure, owner);
@@ -158,17 +161,17 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(HttpStatusCode.OK, detail.Status);
         Assert.Equal(82, detail.Json.GetProperty("measurements").GetProperty("Waist").GetInt32());
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, detailPath, shopper)).Status);
-        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, detailPath, secondToken)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, detailPath, secondOwner)).Status);
         var members = await App.GetAsync(host, "/api/backoffice/customers?search=" + Uri.EscapeDataString(email), owner);
         var memberId = members.Json[0].GetProperty("id").GetGuid();
         string memberPath = $"/api/backoffice/customers/member/{memberId}";
         var member = await App.GetAsync(host, memberPath, owner);
         Assert.Equal(email, member.Str("email"));
         Assert.Empty(member.Json.GetProperty("measurements").EnumerateObject());
-        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, memberPath, secondToken)).Status);
-        var otherDirectory = await App.GetAsync(secondHost, "/api/backoffice/customers?search=Maya", secondToken);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(secondHost, memberPath, secondOwner)).Status);
+        var otherDirectory = await App.GetAsync(secondHost, "/api/backoffice/customers?search=Maya", secondOwner);
         Assert.Empty(otherDirectory.Json.EnumerateArray());
-        Assert.Equal(HttpStatusCode.NotFound, (await App.PutAsync(secondHost, $"/api/backoffice/customers/{contactId}", walkIn, secondToken)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.PutAsync(secondHost, $"/api/backoffice/customers/{contactId}", walkIn, secondOwner)).Status);
 
         var edited = await App.PutAsync(host, "/api/customer/profile", new { firstName = "Ada", lastName = "Newname", phone = "" }, owner);
         Assert.Equal(first.Owner.Email, edited.Str("email"));

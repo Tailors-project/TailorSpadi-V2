@@ -9,7 +9,7 @@ public sealed record BusinessInfo(
     string Address,
     string City,
     string State,
-    string Country);
+    string Country = "Nigeria");
 
 public sealed record BrandingInfo(string PrimaryColor, string SecondaryColor, string? LogoPreviewDataUrl);
 

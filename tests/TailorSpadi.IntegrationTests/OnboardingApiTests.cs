@@ -138,7 +138,13 @@ public sealed class OnboardingApiTests(PostgresFixture postgres) : DatabaseTestB
         Assert.Equal(1, await CountTenantsAsync());
 
         ApiResult state = await App.GetAsync("localhost", "/api/onboarding", session.AccessToken);
-        Assert.False(state.Json.GetProperty("hasDraft").GetBoolean());
+        Assert.Equal(HttpStatusCode.Conflict, state.Status);
+        Assert.Equal("business_already_exists", state.Code);
+        ApiResult another = await App.PutAsync("localhost", "/api/onboarding/business",
+            Business(owner.Email, "Second business"), session.AccessToken);
+        Assert.Equal(HttpStatusCode.Conflict, another.Status);
+        Assert.Equal("business_already_exists", another.Code);
+        await App.WithDbAsync(async db => Assert.Equal(1, await db.Tenants.CountAsync()));
     }
 
     [Fact]
@@ -155,6 +161,26 @@ public sealed class OnboardingApiTests(PostgresFixture postgres) : DatabaseTestB
 
         Assert.All(results, result => Assert.Equal(HttpStatusCode.OK, result.Status));
         Assert.Equal(1, await CountTenantsAsync());
+    }
+
+    [Fact]
+    public async Task SavingBusinessInfoDuringCompletionCannotStartAnotherDraft()
+    {
+        Account owner = await App.RegisterTailorAsync();
+        Session session = await App.LoginAsync("localhost", owner);
+        ApiResult draft = await App.PutAsync("localhost", "/api/onboarding/business",
+            Business(owner.Email), session.AccessToken);
+        await App.PutAsync("localhost", "/api/onboarding/branding",
+            new { primaryColor = "#112233", secondaryColor = "#AABBCC" }, session.AccessToken);
+
+        var complete = App.PostAsync("localhost", "/api/onboarding/complete",
+            new { draftId = draft.Str("draftId") }, session.AccessToken);
+        var save = App.PutAsync("localhost", "/api/onboarding/business", Business(owner.Email), session.AccessToken);
+        await Task.WhenAll(complete, save);
+
+        Assert.Equal(HttpStatusCode.OK, (await complete).Status);
+        Assert.True((await save).Status is HttpStatusCode.OK or HttpStatusCode.Conflict);
+        await App.WithDbAsync(async db => Assert.Equal(1, await db.Tenants.CountAsync()));
     }
 
     [Fact]

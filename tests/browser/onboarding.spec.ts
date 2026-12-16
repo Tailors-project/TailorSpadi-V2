@@ -24,9 +24,9 @@ test('register, resume onboarding, launch and sign in on the tenant host', async
     await expect(page.getByLabel('Secondary colour', { exact: true })).toHaveValue('#C9A227');
     await page.getByRole('button', { name: 'Continue', exact: true }).click();
     await expect(page.getByLabel('Address name')).toHaveCount(0);
-    await expect(page.getByText('Your store will be at')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Continue', exact: true })).toBeEnabled();
-    await page.getByRole('button', { name: 'Continue', exact: true }).click();
+    await expect(page.getByText('Storefront address', { exact: true })).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Continue to review' })).toBeEnabled();
+    await page.getByRole('button', { name: 'Continue to review' }).click();
     await expect(page.getByText('Review and launch')).toBeVisible();
     await page.reload();
     await expect(page.getByText('Review and launch')).toBeVisible();
@@ -36,7 +36,7 @@ test('register, resume onboarding, launch and sign in on the tenant host', async
     expect(platformCookie?.sameSite).toBe('Strict');
     expect(platformCookie?.domain).toBe(new URL(baseURL!).hostname);
     await page.getByRole('button', { name: 'Launch my business' }).click();
-    await expect(page.getByText('Your TailorSpadi website is ready.')).toBeVisible();
+    await expect(page.getByRole('heading', { name: /is live$/ })).toBeVisible();
     const tenantLogin = await page.locator('a[href$="/login"]').getAttribute('href');
     const tenantUrl = new URL(tenantLogin!);
     expect(tenantUrl.protocol).toBe('https:');

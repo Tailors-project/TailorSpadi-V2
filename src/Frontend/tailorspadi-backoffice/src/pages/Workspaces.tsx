@@ -18,31 +18,37 @@ export function PlatformHome() {
     staleTime: 0,
   });
   const info = me.data ?? session;
+  const canCreateBusiness = info?.canCreateBusiness ?? !info?.businesses.some((business) => business.role === 'TenantOwner');
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
-      <p className="eyebrow">Your craft. Your business.</p>
-      <h1>Hello, {session?.user.firstName}</h1>
-      {info?.hasDraft && <p><Link className="btn btn-primary" to="/onboarding">Continue setting up your business</Link></p>}
-      {info && info.businesses.length === 0 && !info.hasDraft && (
-        <p><Link className="btn btn-primary" to="/onboarding">Set up your business</Link></p>
+    <section className="business-hub" aria-labelledby="business-hub-heading">
+      <header className="hub-heading">
+        <h1 id="business-hub-heading">Hello, {info?.user.firstName}</h1>
+        <button className="hub-signout" onClick={() => void logout()}>Sign out</button>
+      </header>
+      {info?.businesses.map((business) => (
+        <article className="hub-card" key={business.subdomain}>
+          <span className="hub-monogram" aria-hidden="true">{Array.from(business.name.trim())[0]}</span>
+          <div className="hub-identity">
+            <p className="hub-label">{business.role === 'TenantOwner' ? 'Your business' : 'Team workspace'}</p>
+            <h2>{business.name}</h2>
+          </div>
+          <div className="hub-actions">
+            <a className="hub-primary" href={business.backofficeUrl}>Open backoffice <span aria-hidden="true">→</span></a>
+            <a className="hub-secondary" href={business.websiteUrl}>View storefront</a>
+          </div>
+          <p className="hub-note">Use your TailorSpadi email and password to sign in at your backoffice.</p>
+        </article>
+      ))}
+      {info && !canCreateBusiness && !info.businesses.some((business) => business.role === 'TenantOwner') && (
+        <p className="hub-card hub-setup">Your business workspace is currently unavailable.</p>
       )}
-      {info && info.businesses.length > 0 && (
-        <>
-          <h2 className="h5 mt-4">Your businesses</h2>
-          <ul className="list-group mb-3">
-            {info.businesses.map((business) => (
-              <li key={business.subdomain} className="list-group-item d-flex justify-content-between align-items-center">
-                <span>{business.name}</span>
-                <span><a href={business.websiteUrl} className="me-3">Store</a><a href={business.backofficeUrl}>Backoffice</a></span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-secondary">Each business has its own address, so you sign in again when you open its backoffice.</p>
-          <Link to="/onboarding">Add another business</Link>
-        </>
+      {info && canCreateBusiness && (
+        <div className="hub-card hub-setup">
+          <h2>{info.hasDraft ? 'Finish setting up your business' : 'Set up your business'}</h2>
+          <Link className="hub-primary" to="/onboarding">{info.hasDraft ? 'Continue setup' : 'Get started'} <span aria-hidden="true">→</span></Link>
+        </div>
       )}
-      <p className="mt-4 mb-0"><button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button></p>
     </section>
   );
 }

@@ -13,7 +13,8 @@ export function RegisterPage() {
   const { api, login } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, watch, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<RegisterForm>();
+  const { register, handleSubmit, watch, setError: setFieldError, formState: { errors, isSubmitting } } =
+    useForm<RegisterForm>({ mode: 'onTouched' });
   const password = watch('password') ?? '';
   const email = watch('email') ?? '';
 

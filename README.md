@@ -112,8 +112,7 @@ Refresh/logout require an exact accepted Origin and `X-Requested-With: TailorSpa
 Password/security-version changes invalidate old sessions. Reusing a rotated token
 revokes its refresh-token family, including a simultaneous rotation conflict.
 
-Platform owners can own multiple businesses but have one unfinished draft at a
-time. Business information, branding and the selected slug/review step are saved.
+Each tailor can create one business and resume its unfinished draft. Business information, branding and the selected slug/review step are saved.
 Completion atomically allocates the unique subdomain, activates the tenant, creates
 its owner membership and records an audit entry. Repeated completion returns the
 same result. Assigned subdomains cannot be renamed.
@@ -135,6 +134,12 @@ Apply migrations explicitly before starting the new API version. After the two
 identity migrations, `PhaseTwoCatalogAndShopping` adds tenant catalogs, images,
 walk-in records, customer addresses, measurement profiles and carts. Migration
 tests cover an empty database, a populated Phase 1 database and model consistency.
+
+The `NigerianLocations` migration seeds `NigerianStates` and `NigerianCities` from
+`src/Backend/TailorSpadi.Infrastructure/Persistence/SeedData/nigerian-locations.json`.
+The onboarding and delivery-address forms read the same directory. If either table
+is empty, the next directory read seeds it again. To update a populated directory,
+ship the data change in a migration as well as updating the JSON for fresh installs.
 
 Generate a deployment script with:
 

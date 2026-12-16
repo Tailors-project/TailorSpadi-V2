@@ -1,8 +1,8 @@
-import { StyleForm } from 'tailorspadi-shared';
+import { brandTextColor, NigerianLocationFields, StyleForm } from 'tailorspadi-shared';
 import { LogoColours } from './LogoColours';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
+import { Link, Navigate } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   ProblemAlert, TextField, applyServerErrors, phoneProblem, toProblem, useAuth,
@@ -26,15 +26,16 @@ function Progress({ step }: { step: number }) {
 }
 
 export function OnboardingPage() {
-  const { api } = useAuth();
+  const { api, session } = useAuth();
   const queryClient = useQueryClient();
   const [step, setStep] = useState<number | null>(null);
   const [result, setResult] = useState<CompleteResult | null>(null);
 
   const state = useQuery({
-    queryKey: ['onboarding'],
+    queryKey: ['onboarding', session?.user.id],
     queryFn: async () => (await api.get<OnboardingState>('/onboarding')).data,
     staleTime: 0,
+    retry: false,
   });
 
   useEffect(() => {
@@ -43,16 +44,17 @@ export function OnboardingPage() {
     }
   }, [state.data, step]);
 
-  const refresh = (data: OnboardingState) => queryClient.setQueryData(['onboarding'], data);
+  const refresh = (data: OnboardingState) => queryClient.setQueryData(['onboarding', session?.user.id], data);
 
+  if (result) { return <Done result={result} />; }
+  if (state.isError && toProblem(state.error).code === 'business_already_exists') {
+    return <Navigate to="/businesses" replace />;
+  }
   if (state.isError) {
     return <div role="alert"><p>We could not load your setup.</p><button className="btn btn-outline-secondary" onClick={() => void state.refetch()}>Try again</button></div>;
   }
   if (state.isPending || step === null) {
     return <p role="status">Loading...</p>;
-  }
-  if (result) {
-    return <Done result={result} />;
   }
 
   const data = state.data;
@@ -63,7 +65,7 @@ export function OnboardingPage() {
       {step === 1 && <BusinessStep data={data} onSaved={(next) => { refresh(next); setStep(2); }} />}
       {step === 2 && <BrandingStep data={data} onSaved={(next) => { refresh(next); setStep(3); }} onBack={() => setStep(1)} />}
       {step === 3 && <AddressStep data={data} onSaved={(next) => { refresh(next); setStep(4); }} onBack={() => setStep(2)} />}
-      {step === 4 && <ReviewStep data={data} onBack={() => setStep(3)} onDone={(complete) => { void queryClient.invalidateQueries({ queryKey: ['onboarding'] }); setResult(complete); }} />}
+      {step === 4 && <ReviewStep data={data} onEdit={setStep} onDone={setResult} />}
     </StyleForm>
   );
 }
@@ -71,8 +73,11 @@ export function OnboardingPage() {
 function BusinessStep({ data, onSaved }: { data: OnboardingState; onSaved(state: OnboardingState): void }) {
   const { api } = useAuth();
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, setError: setFieldError, formState: { errors, isSubmitting } } =
-    useForm<OnboardingBusiness>({ defaultValues: { ...data.business, country: data.business.country || 'Nigeria' } });
+  const { register, handleSubmit, watch, setValue, setError: setFieldError, formState: { errors, isSubmitting } } =
+    useForm<OnboardingBusiness>({
+      mode: 'onTouched',
+      defaultValues: { ...data.business, country: data.business.country || 'Nigeria' },
+    });
 
   const onSubmit = handleSubmit(async (values) => {
     setError(null);
@@ -98,11 +103,12 @@ function BusinessStep({ data, onSaved }: { data: OnboardingState; onSaved(state:
         hint="Customers can contact your business at this address. It does not change your sign-in email."
         options={{ required: 'Enter a business email', pattern: { value: /^\S+@\S+\.\S+$/, message: 'Enter a valid email' } }} />
       <TextField<OnboardingBusiness> name="address" label="Address" register={register} errors={errors} />
-      <div className="row">
-        <div className="col-md-4"><TextField<OnboardingBusiness> name="city" label="City" register={register} errors={errors} /></div>
-        <div className="col-md-4"><TextField<OnboardingBusiness> name="state" label="State" register={register} errors={errors} /></div>
-        <div className="col-md-4"><TextField<OnboardingBusiness> name="country" label="Country" register={register} errors={errors} options={{ required: 'Enter a country' }} /></div>
-      </div>
+      <NigerianLocationFields api={api} state={watch('state')} city={watch('city')} onChange={(state, city) => {
+        setValue('state', state);
+        setValue('city', city);
+        setValue('country', 'Nigeria');
+      }} />
+      {(errors.state || errors.city) && <p role="alert">{errors.state?.message ?? errors.city?.message}</p>}
       <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Saving...' : 'Continue'}</button>
     </form>
   );
@@ -118,6 +124,9 @@ function BrandingStep({ data, onSaved, onBack }: { data: OnboardingState; onSave
   const { register, handleSubmit, watch, setValue, formState: { errors, isSubmitting } } =
     useForm<BrandingForm>({ defaultValues: { primaryColor: data.branding.primaryColor, secondaryColor: data.branding.secondaryColor } });
   const colors = watch();
+  const primary = COLOR.test(colors.primaryColor) ? colors.primaryColor : '#164A41';
+  const accent = COLOR.test(colors.secondaryColor) ? colors.secondaryColor : '#C9A227';
+  const shopName = data.business.businessName.trim() || 'Your shop';
 
   async function upload(file: File | undefined) {
     if (!file) {
@@ -148,26 +157,33 @@ function BrandingStep({ data, onSaved, onBack }: { data: OnboardingState; onSave
   });
 
   return (
-    <form onSubmit={onSubmit} noValidate>
+    <form className="branding-step" onSubmit={onSubmit} noValidate>
       <h1 className="h3">Make it yours</h1>
-      <div className="p-3 mb-3 rounded" aria-label="Brand colour preview"
-        style={{ backgroundColor: COLOR.test(colors.primaryColor) ? colors.primaryColor : undefined,
-          border: `6px solid ${COLOR.test(colors.secondaryColor) ? colors.secondaryColor : 'transparent'}` }}>
-        <span className="bg-white text-dark px-2 rounded">{data.business.businessName}</span>
-      </div>
+      <figure className="brand-preview">
+        <figcaption>Storefront preview</figcaption>
+        <div className="brand-preview-header" style={{ backgroundColor: primary, color: brandTextColor(primary), borderColor: accent }}>
+          <span className="brand-preview-mark" aria-hidden="true">
+            {logo ? <img src={logo} alt="" /> : Array.from(shopName)[0].toUpperCase()}
+          </span>
+          <strong>{shopName}</strong>
+        </div>
+      </figure>
       <ProblemAlert message={error} />
       <div className="mb-3">
-        <label htmlFor="logo" className="form-label">Logo (PNG, JPEG or WebP, optional)</label>
-        <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" disabled={uploading}
-          onChange={(event) => void upload(event.target.files?.[0])} />
+        <div className="brand-upload">
+          <div><strong>Shop logo <small>(optional)</small></strong><small id="logo-format">PNG, JPEG or WebP</small></div>
+          <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="visually-hidden" aria-describedby="logo-format" disabled={uploading || isSubmitting}
+            onChange={(event) => { void upload(event.target.files?.[0]); event.target.value = ''; }} />
+          <label htmlFor="logo">{uploading ? 'Uploading…' : logo ? 'Replace logo' : 'Choose logo'}</label>
+        </div>
         {logo && <LogoColours key={logo} logo={logo}
           onPick={(name, colour) => setValue(name, colour, { shouldValidate: true, shouldDirty: true })} />}
       </div>
-      <div className="row">
+      <div className="brand-colours">
         {(['primaryColor', 'secondaryColor'] as const).map((name) => {
           const label = name === 'primaryColor' ? 'Primary colour' : 'Secondary colour';
           return (
-            <div className="col-md-6 mb-3" key={name}>
+            <div key={name}>
               <label htmlFor={`field-${name}`} className="form-label">{label}</label>
               <div className="d-flex gap-2">
                 <input type="color" className="form-control form-control-color flex-shrink-0"
@@ -180,39 +196,71 @@ function BrandingStep({ data, onSaved, onBack }: { data: OnboardingState; onSave
                   {...register(name, { required: 'Choose a colour', pattern: { value: COLOR, message: 'Use the form #RRGGBB' } })} />
               </div>
               {errors[name] && <div id={`field-${name}-error`} className="invalid-feedback d-block">{errors[name]?.message}</div>}
+              <small className="brand-colour-hint">{name === 'primaryColor' ? 'Shop header and buttons' : 'Borders and accents'}</small>
             </div>
           );
         })}
       </div>
-      <button type="button" className="btn btn-outline-secondary me-2" onClick={onBack}>Back</button>
-      <button className="btn btn-primary" disabled={isSubmitting || uploading}>Continue</button>
+      <div className="brand-step-actions">
+        <button type="button" className="btn btn-outline-secondary" disabled={isSubmitting || uploading} onClick={onBack}>Back</button>
+        <button className="btn btn-primary" disabled={isSubmitting || uploading}>{isSubmitting ? 'Saving…' : 'Continue'}</button>
+      </div>
     </form>
   );
+}
+
+function useAddressPreview(data: OnboardingState) {
+  const { api } = useAuth();
+  return useQuery({
+    queryKey: ['onboarding-address', data.draftId, data.business.businessName],
+    queryFn: async () => (await api.post<SubdomainPreview>('/onboarding/subdomain/preview', {})).data,
+    staleTime: 0,
+    retry: false,
+  });
+}
+
+function CopyableAddress({ url }: { url: string }) {
+  const [copyFeedback, setCopyFeedback] = useState<{ copied: boolean } | null>(null);
+  useEffect(() => { setCopyFeedback(null); }, [url]);
+  useEffect(() => {
+    if (!copyFeedback?.copied) return;
+    const timer = window.setTimeout(() => setCopyFeedback(null), 3000);
+    return () => window.clearTimeout(timer);
+  }, [copyFeedback]);
+
+  async function copyAddress() {
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyFeedback({ copied: true });
+    } catch {
+      setCopyFeedback({ copied: false });
+    }
+  }
+
+  return <>
+    <div className="shop-address-row">
+      <strong className="shop-address-url" dir="ltr">{url}</strong>
+      <button type="button" className="shop-address-copy" title="Copy storefront address" aria-label="Copy storefront address"
+        onClick={() => void copyAddress()}>
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true">
+          <rect x="8" y="8" width="12" height="13" rx="2" />
+          <path d="M15 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3" />
+        </svg>
+      </button>
+    </div>
+    {copyFeedback && <span role="status">{copyFeedback.copied ? 'Address copied.' : 'Select the address and copy it manually.'}</span>}
+  </>;
 }
 
 function AddressStep({ data, onSaved, onBack }: { data: OnboardingState; onSaved(state: OnboardingState): void; onBack(): void }) {
   const { api } = useAuth();
   const [saving, setSaving] = useState(false);
-  const [preview, setPreview] = useState<SubdomainPreview | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    setPreview(null);
-    const timer = setTimeout(async () => {
-      try {
-        const response = await api.post<SubdomainPreview>('/onboarding/subdomain/preview', {});
-        if (active) { setPreview(response.data); setError(null); }
-      } catch (caught) {
-        if (active) {
-          const problem = toProblem(caught);
-          setPreview(null);
-          setError(problem.errors.slugBase?.[0] ?? problem.title);
-        }
-      }
-    }, 300);
-    return () => { active = false; clearTimeout(timer); };
-  }, [api, data.business.businessName]);
+  const [error, setError] = useState<string | null>(null);
+  const address = useAddressPreview(data);
+  const preview = address.data;
+  const problem = address.isError ? toProblem(address.error) : null;
+  const canContinue = preview?.available && !address.isFetching && !address.isError;
 
   async function saveAddress() {
     setSaving(true);
@@ -228,18 +276,30 @@ function AddressStep({ data, onSaved, onBack }: { data: OnboardingState; onSaved
   }
 
   return (
-    <div>
+    <section className="address-step">
       <h1 className="h3">Your web address</h1>
-      <p>Your address is generated automatically from your business name.</p>
+      <p>Your business name sets the address customers will use to visit your shop.</p>
+      <div className="shop-address-panel" role="status">
+        <span className="shop-address-label">Storefront address</span>
+        {preview && <CopyableAddress url={preview.url} />}
+        {address.isFetching && <span>Checking availability…</span>}
+        {problem && <span>{problem.errors.slugBase?.[0] ?? problem.title}</span>}
+        {!address.isFetching && !problem && preview && <span>{preview.available
+          ? 'Available to use when you launch.' : 'This address is currently unavailable.'}</span>}
+      </div>
+      {(problem || preview?.available === false) && <div className="location-retry mt-2">
+        <button type="button" disabled={address.isFetching} onClick={() => void address.refetch()}>Check again</button>
+      </div>}
       <ProblemAlert message={error} />
-      {preview && <p aria-live="polite">Your store will be at <strong>{preview.url}</strong></p>}
-      <button type="button" className="btn btn-outline-secondary me-2" onClick={onBack}>Back</button>
-      <button className="btn btn-primary" disabled={!preview?.available || saving} onClick={() => void saveAddress()}>{saving ? 'Saving...' : 'Continue'}</button>
-    </div>
+      <div className="brand-step-actions">
+        <button type="button" className="btn btn-outline-secondary" disabled={saving} onClick={onBack}>Back</button>
+        <button className="btn btn-primary" disabled={!canContinue || saving} onClick={() => void saveAddress()}>{saving ? 'Saving…' : 'Continue to review'}</button>
+      </div>
+    </section>
   );
 }
 
-function ReviewStep({ data, onBack, onDone }: { data: OnboardingState; onBack(): void; onDone(result: CompleteResult): void }) {
+function ReviewStep({ data, onEdit, onDone }: { data: OnboardingState; onEdit(step: 1 | 2 | 3): void; onDone(result: CompleteResult): void }) {
   const { api } = useAuth();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -257,47 +317,64 @@ function ReviewStep({ data, onBack, onDone }: { data: OnboardingState; onBack():
     }
   }
 
-  const business = data.business;
+  const { business, branding } = data;
+  const address = useAddressPreview(data);
+  const location = [business.address, business.city, business.state, business.country].filter(Boolean).join(', ');
+  const primary = COLOR.test(branding.primaryColor) ? branding.primaryColor : '#164A41';
   return (
-    <div>
+    <section className="launch-review">
       <h1 className="h3">Review and launch</h1>
       <ProblemAlert message={error} />
-      <dl className="row">
-        <dt className="col-sm-3">Business</dt><dd className="col-sm-9">{business.businessName}</dd>
-        <dt className="col-sm-3">Contact</dt><dd className="col-sm-9">{business.phone} · {business.email}</dd>
-        <dt className="col-sm-3">Location</dt><dd className="col-sm-9">{[business.address, business.city, business.state, business.country].filter(Boolean).join(', ')}</dd>
-        <dt className="col-sm-3">Colours</dt>
-        <dd className="col-sm-9 d-flex flex-wrap gap-4">
-          {(['primaryColor', 'secondaryColor'] as const).map((name) => {
-            const label = name === 'primaryColor' ? 'Primary' : 'Secondary';
-            const color = data.branding[name];
-            return (
-              <span key={name} className="d-inline-flex align-items-center gap-2">
-                <span role="img" aria-label={`${label} colour: ${color}`} title={color}
-                  className="d-inline-block border rounded"
-                  style={{ width: 28, height: 28, backgroundColor: COLOR.test(color) ? color : undefined }} />
-                {label}
-              </span>
-            );
-          })}
-        </dd>
+      <div className="brand-preview">
+        <div className="brand-preview-header" style={{ backgroundColor: primary, color: brandTextColor(primary), borderColor: branding.secondaryColor }}>
+          <span className="brand-preview-mark" aria-hidden="true">{branding.logoPreviewDataUrl
+            ? <img src={branding.logoPreviewDataUrl} alt="" /> : Array.from(business.businessName)[0]}</span>
+          <strong>{business.businessName}</strong>
+        </div>
+        <div className="review-brand-row">
+          <div className="review-palette">{(['primaryColor', 'secondaryColor'] as const).map(name =>
+            <span key={name}><i aria-hidden="true" style={{ backgroundColor: branding[name] }} />
+              {name === 'primaryColor' ? 'Primary' : 'Accent'} <small>{branding[name]}</small></span>)}</div>
+          <button type="button" className="review-edit" disabled={busy} onClick={() => onEdit(2)}>Edit branding</button>
+        </div>
+      </div>
+      <div className="review-section-heading">
+        <h2>Business details</h2>
+        <button type="button" className="review-edit" disabled={busy} onClick={() => onEdit(1)}>Edit details</button>
+      </div>
+      <dl className="review-details">
+        {business.description && <><dt>Description</dt><dd>{business.description}</dd></>}
+        <dt>Phone</dt><dd>{business.phone}</dd>
+        {business.whatsApp && <><dt>WhatsApp</dt><dd>{business.whatsApp}</dd></>}
+        <dt>Email</dt><dd>{business.email}</dd>
+        {location && <><dt>Location</dt><dd>{location}</dd></>}
+        <dt>Web address</dt><dd>{address.data?.url ? <CopyableAddress url={address.data.url} /> : (address.isFetching ? 'Checking address…' :
+          <button type="button" className="review-edit" disabled={busy} onClick={() => onEdit(3)}>Check address</button>)}</dd>
       </dl>
-      <button type="button" className="btn btn-outline-secondary me-2" onClick={onBack}>Back</button>
-      <button className="btn btn-primary" onClick={() => void launch()} disabled={busy}>{busy ? 'Launching...' : 'Launch my business'}</button>
-    </div>
+      <div className="brand-step-actions">
+        <button type="button" className="btn btn-outline-secondary" disabled={busy} onClick={() => onEdit(3)}>Back</button>
+        <button className="btn btn-primary" onClick={() => void launch()} disabled={busy}>{busy ? 'Launching…' : 'Launch my business'}</button>
+      </div>
+    </section>
   );
 }
 
 function Done({ result }: { result: CompleteResult }) {
-  const navigate = useNavigate();
   return (
-    <section className="placeholder-card p-4 p-md-5" role="status">
-      <p className="eyebrow">You are live</p>
-      <h1>{result.businessName} is ready</h1>
-      <p>Your TailorSpadi website is ready.</p>
-      <p>Your store: <a href={result.websiteUrl}>{result.websiteUrl}</a></p>
-      <p>Sign in to manage it at <a href={result.backofficeUrl}>{result.backofficeUrl}</a>. You will sign in again there, because each business has its own address.</p>
-      <button className="btn btn-outline-secondary" onClick={() => navigate('/businesses')}>Back to my businesses</button>
-    </section>
+    <div className="launch-complete">
+      <StyleForm>
+        <h1>{result.businessName} is live</h1>
+        <div className="shop-address-panel">
+          <span className="shop-address-label">Your storefront address</span>
+          <CopyableAddress url={result.websiteUrl} />
+        </div>
+        <div className="launch-links">
+          <a className="btn btn-primary" href={result.backofficeUrl}>Open backoffice</a>
+          <a className="btn btn-outline-secondary" href={result.websiteUrl}>Visit storefront</a>
+        </div>
+        <p className="launch-signin-note">Sign in with your TailorSpadi account to manage your shop.</p>
+        <Link className="launch-workspace-link" to="/businesses">← Back to my workspace</Link>
+      </StyleForm>
+    </div>
   );
 }

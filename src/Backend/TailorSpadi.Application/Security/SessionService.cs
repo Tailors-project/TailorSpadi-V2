@@ -173,7 +173,8 @@ public sealed class SessionService(
             .ToList();
 
         bool hasDraft = await db.Tenants.AsNoTracking().AnyAsync(t => t.DraftOwnerUserId == user.Id, cancellationToken);
-        return new SessionInfo("platform", summary, null, null, businesses, hasDraft);
+        bool ownsBusiness = await db.OwnsBusinessAsync(user.Id, cancellationToken);
+        return new SessionInfo("platform", summary, null, null, businesses, hasDraft && !ownsBusiness, !ownsBusiness);
     }
 
     /// <summary>Revokes every refresh token of the user, optionally keeping one session family alive.</summary>

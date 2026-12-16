@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { toProblem, useAuth } from 'tailorspadi-shared';
+import { NigerianLocationFields, toProblem, useAuth } from 'tailorspadi-shared';
 import { measurementPath, MeasurementEditor, type MeasurementProfile } from './Measurements';
 import { useShopQuery } from './shopApi';
 import { Retry } from './Catalog';
@@ -59,16 +59,13 @@ function ProfileForm({ profile }: { profile: Personal }) {
 function AddressEditor({ address, close }: { address?: Address; close: () => void }) {
   const { api } = useAuth();
   const client = useQueryClient();
-  const { register, handleSubmit, formState } = useForm({
+  const { register, handleSubmit, watch, setValue, formState } = useForm({
     defaultValues: address ?? { label: '', line1: '', city: '', state: '', country: 'Nigeria' },
   });
   const [error, setError] = useState('');
   const fields = [
     ['label', 'Address name'],
     ['line1', 'Street address'],
-    ['city', 'City'],
-    ['state', 'State'],
-    ['country', 'Country'],
   ] as const;
   return (
     <form
@@ -90,6 +87,11 @@ function AddressEditor({ address, close }: { address?: Address; close: () => voi
           <input required {...register(key)} />
         </label>
       ))}
+      <NigerianLocationFields api={api} state={watch('state')} city={watch('city')} required onChange={(state, city) => {
+        setValue('state', state);
+        setValue('city', city);
+        setValue('country', 'Nigeria');
+      }} />
       {error && <p role="alert">{error}</p>}
       <div className="action-row">
         <button disabled={formState.isSubmitting}>Save address</button>
@@ -166,7 +168,7 @@ export function CustomerAccount() {
           </div>
         ))}
         {address ? (
-          <AddressEditor address={address === 'new' ? undefined : address} close={() => setAddress(null)} />
+          <AddressEditor key={address === 'new' ? 'new' : address.id} address={address === 'new' ? undefined : address} close={() => setAddress(null)} />
         ) : (
           <button onClick={() => setAddress('new')}>Add address</button>
         )}

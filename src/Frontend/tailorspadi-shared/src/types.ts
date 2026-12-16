@@ -14,6 +14,7 @@ export interface SessionInfo {
   user: { id: string; email: string; firstName: string; lastName: string; phone: string | null };
   role: Role | null;
   tenant: { name: string; subdomain: string; websiteUrl: string } | null;
+  canCreateBusiness?: boolean;
   businesses: Business[];
   hasDraft: boolean;
 }

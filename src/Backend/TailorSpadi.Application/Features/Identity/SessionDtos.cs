@@ -15,7 +15,8 @@ public sealed record SessionInfo(
     string? Role,
     TenantSummary? Tenant,
     IReadOnlyList<BusinessSummary> Businesses,
-    bool HasDraft);
+    bool HasDraft,
+    bool CanCreateBusiness = false);
 
 public sealed record SessionResponse(string AccessToken, int ExpiresInSeconds, SessionInfo Session);
 

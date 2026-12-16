@@ -1,4 +1,4 @@
-﻿# Module 2 testing guide
+# Module 2 testing guide
 
 Use this checklist to accept identity, onboarding and tenancy. Each case includes
 steps and the expected result. This is a test plan, not a record of a new test run.
@@ -109,14 +109,14 @@ its business details, branding and logo. It requires its own sign-in even though
 Owner A signed in on Platform. Successful tenant sign-in opens **Your workspace**.
 Tokens never appear in the address bar. Catalog and ordering remain placeholders.
 
-### M08 — Multiple businesses and independent ownership
+### M08 — Single business and independent ownership
 
 1. Return to Platform as Owner A and check the business list at `/businesses`.
-2. Start another onboarding flow at `/onboarding` and complete a second business.
+2. Visit `/onboarding` directly and verify that it returns Owner A to the workspace.
 3. Complete Owner B's onboarding in the second profile and record its URL as Tenant B.
 4. Try signing in to Tenant B's `/login` using Owner A's credentials.
 
-**Expected:** Owner A can own multiple businesses and sees the correct list. Owner B's
+**Expected:** Owner A sees the existing business and cannot create another. Owner B's
 business remains separate. Owner A is denied tenant access without membership in B.
 A platform business list must never include another owner's businesses.
 

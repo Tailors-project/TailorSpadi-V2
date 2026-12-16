@@ -29,6 +29,8 @@ public interface IAppDbContext
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<AuditLogEntry> AuditLog { get; }
 
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockOnboardingAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>True when the exception was caused by a unique-constraint violation.</summary>
@@ -41,4 +43,11 @@ public interface IAppDbContext
 
     /// <summary>Immediately revokes a family with one atomic update, safe for concurrent replay detection.</summary>
     Task RevokeRefreshFamilyAsync(Guid familyId, DateTime revokedAtUtc, CancellationToken cancellationToken);
+}
+
+public static class BusinessOwnershipQueries
+{
+    public static Task<bool> OwnsBusinessAsync(this IAppDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.TenantMemberships.IgnoreQueryFilters().AnyAsync(
+            member => member.UserId == userId && member.Role == TenantRole.TenantOwner, cancellationToken);
 }

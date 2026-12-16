@@ -12,3 +12,5 @@ export * from './catalog';
 export * from './GarmentPhoto';
 
 export { StyleForm } from './StyleForm';
+export { brandTextColor } from './branding';
+export { NigerianLocationFields } from './NigerianLocationFields';

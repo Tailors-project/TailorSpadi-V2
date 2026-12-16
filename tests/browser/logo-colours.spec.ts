@@ -24,6 +24,9 @@ test('sample both branding colours from the visible logo on mobile', async ({ pa
   await page.route('**/api/onboarding/branding', route => route.fulfill({ json: { ...state, step: 3 } }));
   await page.goto('/onboarding');
   const image = page.getByRole('img', { name: 'Logo preview' });
+  await expect(page.getByRole('button', { name: 'Use these colours' })).toBeVisible();
+  await expect(image).toBeHidden();
+  await page.getByText('Pick a colour from the logo', { exact: true }).click();
   await image.click({ position: { x: 20, y: 30 } });
   await expect(page.getByLabel('Primary colour', { exact: true })).toHaveValue('#1155AA');
   await page.getByRole('radio', { name: 'Secondary' }).check();

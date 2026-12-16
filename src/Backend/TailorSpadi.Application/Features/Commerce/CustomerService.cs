@@ -7,7 +7,7 @@ using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
-public sealed class CustomerService(IAppDbContext db, CommerceAccess access)
+public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILocationDirectory locations)
 {
     public async Task<CustomerDetails> ProfileAsync(CustomerEdit? edit, CancellationToken ct)
     {
@@ -72,6 +72,7 @@ public sealed class CustomerService(IAppDbContext db, CommerceAccess access)
     {
         Guid owner = access.UserId;
         var address = id.HasValue ? await FindAddressAsync(id.Value, owner, ct) : new CustomerAddress { UserId = owner };
+        await locations.ValidateChangeAsync(input.Country, input.State, input.City, address.Country, address.State, address.City, ct);
         address.Label = CommerceInput.Text(input.Label, 80, "address label");
         address.Line1 = CommerceInput.Text(input.Line1, 240, "street address");
         address.City = CommerceInput.Text(input.City, 100, "city");

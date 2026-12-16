@@ -2,7 +2,7 @@ namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record CustomerDetails(string FirstName, string LastName, string Phone, string Email);
 public sealed record CustomerEdit(string FirstName, string LastName, string? Phone);
-public sealed record AddressInput(string Label, string Line1, string City, string State, string Country);
+public sealed record AddressInput(string Label, string Line1, string City, string State, string Country = "Nigeria");
 public sealed record AddressView(Guid Id, string Label, string Line1, string City, string State, string Country);
 public sealed record MeasurementInput(string Name, string Unit, Dictionary<string, decimal> Values);
 public sealed record MeasurementView(Guid Id, string Name, string Unit, Dictionary<string, decimal> Values);
