@@ -32,11 +32,11 @@ export function CartPage({ review = false }: { review?: boolean }) {
     }
   }
   return (
-    <section>
-      <div className="section-title">
+    <section className={items.length ? undefined : 'cart-empty'}>
+      {items.length > 0 && <div className="section-title">
         <h1>{review ? 'Review your garments' : 'Your cart'}</h1>
         <Link to={review ? '/cart' : '/styles'}>{review ? 'Edit cart' : 'Browse styles'}</Link>
-      </div>
+      </div>}
       {removed && (
         <div className="notice" role="status">
           {removed.styleName} removed.{' '}
@@ -79,8 +79,9 @@ export function CartPage({ review = false }: { review?: boolean }) {
           </aside>
         </div>
       ) : (
-        <div className="empty-state">
-          <h2>{review ? 'No garments ready to review' : 'Your cart is empty'}</h2>
+        <div className="cart-empty-panel">
+          <h1>{review ? 'No garments ready to review' : 'Your cart is empty'}</h1>
+          <p>{review ? 'Open your cart to check item availability and prices.' : 'Browse the collection and add a style you’d like your tailor to make.'}</p>
           <Link className="solid-action" to={review ? '/cart' : '/styles'}>
             {review ? 'Return to cart' : 'Browse styles'}
           </Link>

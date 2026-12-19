@@ -1,7 +1,9 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useLocation, useNavigationType, useSearchParams } from 'react-router-dom';
-import { GarmentPhoto, useTenant, type PublicStyle } from 'tailorspadi-shared';
+import { GarmentPhoto, useAuth, useTenant, type PublicStyle } from 'tailorspadi-shared';
+import { useInfiniteQuery } from '@tanstack/react-query';
 import { contactLink, money, photoUrl, useShopQuery, type Category, type StylePage } from './shopApi';
+import { HeroGallery, type HeroSlide } from './HeroGallery';
 
 export function Retry({ retry }: { retry: () => void }) {
   return (
@@ -74,61 +76,53 @@ export function StyleGrid({ items }: { items: PublicStyle[] }) {
 
 export function ShopHome() {
   const tenant = useTenant();
+  const { api, session } = useAuth();
   const featured = useShopQuery<StylePage>('/catalog/styles?sort=featured&pageSize=6');
-  const needsLatest = !!featured.data && featured.data.items.length === 0;
-  const latest = useShopQuery<StylePage>('/catalog/styles?sort=latest&pageSize=6', needsLatest);
-  const result = needsLatest ? latest : featured;
-  const styles = result.data?.items ?? [];
-  const lead = styles[0];
-  const hero = lead?.details.photos[0];
+  const result = useInfiniteQuery({
+    queryKey: ['shop', session?.user.id ?? 'guest', 'home-collection'],
+    initialPageParam: 1,
+    queryFn: async ({ pageParam, signal }) =>
+      (await api.get<StylePage>('/catalog/styles?sort=latest&pageSize=12&page=' + pageParam, { signal })).data,
+    getNextPageParam: page => page.page * page.pageSize < page.total ? page.page + 1 : undefined,
+  });
+  const styles = result.data?.pages.flatMap(page => page.items) ?? [];
+  const picks = [...(featured.data?.items ?? []), ...(result.data?.pages[0].items ?? [])]
+    .filter((style, index, all) => style.details.photos.length && all.findIndex(item => item.id === style.id) === index)
+    .slice(0, 6);
+  const slides: HeroSlide[] = picks.flatMap(style => {
+    const { name, photos, price, currency } = style.details;
+    return (picks.length === 1 ? photos : photos.slice(0, 1)).map(photo => ({
+      key: style.id + '/' + photo.id, name, alt: photo.alt || name, price: money(price, currency),
+      href: '/styles/' + encodeURIComponent(style.slug), image: photoUrl(style.id, photo.id)!,
+    }));
+  });
   const contact = contactLink(tenant.whatsApp, tenant.phone);
   return (
     <>
-      <section className={'shop-intro' + (hero ? ' with-photo' : '')}>
+      <section className={'shop-intro' + (slides.length ? ' with-photo' : '')}>
         <div className="intro-copy">
-          {tenant.logoUrl && <img className="brand-seal" src={tenant.logoUrl} alt={tenant.name + ' logo'} />}
-          <h1>{tenant.name}</h1>
+          <h1>{result.data && !styles.length ? 'Our collection is coming soon' : 'Explore the collection'}</h1>
           {tenant.description && <p>{tenant.description}</p>}
-          {result.data &&
-            (styles.length ? (
-              <Link className="solid-action" to="/styles">
-                Browse styles
-              </Link>
-            ) : (
-              <>
-                <h2>Our collection is coming soon</h2>
-                {contact && (
-                  <a className="solid-action" href={contact}>
-                    Contact the tailor
-                  </a>
-                )}
-              </>
-            ))}
+          {result.data && <div className="intro-actions">
+            {styles.length > 0 && <Link className="solid-action" to="/styles">Browse styles</Link>}
+            {contact && <a className={styles.length ? 'intro-contact' : 'solid-action'} href={contact}>Contact the tailor</a>}
+          </div>}
         </div>
-        {hero && (
-          <Link
-            className="hero-photo"
-            to={'/styles/' + lead.slug}
-            aria-label={'Explore ' + lead.details.name}
-          >
-            <img
-              src={photoUrl(lead.id, hero.id)}
-              alt={hero.alt || lead.details.name}
-              style={{ objectPosition: hero.cropX + '% ' + hero.cropY + '%' }}
-            />
-            <span>{lead.details.name}</span>
-          </Link>
-        )}
+        {slides.length > 0 && <HeroGallery slides={slides} />}
       </section>
       {result.isPending && <p role="status">Loading collection…</p>}
-      {result.isError && <Retry retry={() => void result.refetch()} />}
+      {result.isError && !result.data && <Retry retry={() => void result.refetch()} />}
       {styles.length > 0 && (
         <section className="collection">
           <div className="section-title">
-            <h2>{needsLatest ? 'Latest styles' : 'Featured styles'}</h2>
-            <Link to="/styles">View all styles</Link>
+            <h2>Shop collection</h2>
+            <Link className="collection-link" to="/styles">View all styles <span aria-hidden="true">→</span></Link>
           </div>
           <StyleGrid items={styles} />
+          {result.hasNextPage && <button className="mt-3" disabled={result.isFetchingNextPage}
+            onClick={() => void result.fetchNextPage()}>
+            {result.isFetchingNextPage ? 'Loading styles…' : result.isFetchNextPageError ? 'Try loading more styles again' : 'Load more styles'}
+          </button>}
         </section>
       )}
 

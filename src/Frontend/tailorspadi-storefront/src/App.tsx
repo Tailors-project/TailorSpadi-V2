@@ -40,8 +40,8 @@ function Header() {
         </div>
         <div className="header-links">
           <NavLink to={session ? '/customer' : '/customer/login'}>{session ? 'My account' : 'Sign in'}</NavLink>
-          <NavLink className="cart-link" to="/cart">
-            Cart{cart.data ? ' (' + cart.data.quantity + ')' : ''}
+          <NavLink className="cart-link" to="/cart" aria-label={cart.data ? `Cart (${cart.data.quantity})` : 'Cart'}>
+            Cart {cart.data && <span className="cart-count" aria-hidden="true">{cart.data.quantity}</span>}
           </NavLink>
         </div>
       </nav>
