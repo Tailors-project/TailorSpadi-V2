@@ -183,7 +183,12 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await page.goto(shop);
     await expect(page.locator('.shop-header')).toHaveCSS('background-color', 'rgb(48, 47, 42)');
     await expect(page.locator('.shop-header')).toHaveCSS('border-bottom-color', 'rgb(217, 189, 142)');
-    await expect(page.getByRole('heading', { name: businessName })).toBeVisible();
+    const navigation = page.getByRole('navigation', { name: 'Main navigation' });
+    await expect(navigation.getByRole('link', { name: businessName, exact: true })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Explore the collection', level: 1 })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Shop collection' })).toBeVisible();
+    await expect(page.getByRole('figure', { name: 'Featured styles' })).toBeVisible();
+    await expect(page.locator('.collection .garment-card')).toHaveCount(2);
     await page.getByRole('link', { name: 'Browse styles', exact: true }).click();
     const cards = page.locator('.garment-card');
     await expect(cards).toHaveCount(2);
