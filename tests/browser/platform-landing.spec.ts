@@ -32,10 +32,12 @@ test('an empty feed shows full starter portraits and respects reduced motion', a
   await page.route('**/api/discover/styles', route => route.fulfill({ json: [] }));
   await page.goto('/');
   await expect(page.locator('.discovery-grid article')).toHaveCount(3);
-  await expect(page.locator('.hero-gallery img')).toHaveCSS('object-fit', 'contain');
+  await expect(page.locator('.hero-portrait img')).toHaveCSS('object-fit', 'contain');
   await expect(page.locator('.discovery-card img').first()).toHaveCSS('object-fit', 'contain');
   await expect(page.getByRole('button', { name: 'Play rotation' })).toBeVisible();
   await page.getByRole('button', { name: 'Next featured style' }).click();
   await expect(page.locator('.hero-gallery figcaption')).toContainText('Ivory Senator Set');
+  await page.getByRole('button', { name: 'Show Copper Aso Oke Ensemble' }).click();
+  await expect(page.locator('.hero-gallery figcaption')).toContainText('Copper Aso Oke Ensemble');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

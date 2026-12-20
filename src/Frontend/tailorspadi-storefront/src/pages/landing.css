@@ -1,6 +1,5 @@
 .platform-landing {
   --forest: #164a41;
-  --gold: #e2bc54;
   background: #faf8f1;
   color: #183c34;
   min-height: 100vh;
@@ -14,19 +13,42 @@
 .platform-header a, .platform-actions a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }
 .platform-header .platform-wordmark { margin-right: auto; color: var(--forest); font: bold clamp(1.3rem, 3vw, 2rem)/1 Georgia, serif; }
 .platform-login { padding-inline: 1.1rem; border: 1px solid #7c9189; border-radius: 2rem; }
-.platform-hero { display: grid; grid-template-columns: 1.08fr 1fr; background: var(--forest); color: #fffaf0; margin-top: 1.5rem; border-radius: .75rem; overflow: hidden; }
-.platform-hero-copy { align-self: center; padding: clamp(2rem, 5vw, 5rem); }
+.platform-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.12fr);
+  align-items: center;
+  gap: clamp(1rem, 3vw, 3rem);
+  padding-block: clamp(2rem, 4vw, 4rem);
+  border-bottom: 1px solid #c7cbbb;
+}
+.platform-hero-copy { padding-block: 1rem; }
 .platform-hero h1, .platform-collection h2, .discovery-card h3 { font-family: Georgia, serif; font-weight: 400; }
-.platform-hero h1 { font-size: clamp(2.8rem, 5.7vw, 5.5rem); line-height: 1.02; letter-spacing: -.045em; max-width: 12ch; }
-.platform-hero-copy p { max-width: 38ch; margin: 1.25rem 0 1.6rem; color: #e6eee8; }
+.platform-hero h1 {
+  font-size: clamp(2.6rem, 5.8vw, 4.9rem);
+  line-height: 1;
+  letter-spacing: -.035em;
+}
+.platform-hero h1 em {
+  display: block;
+  font-size: .8em;
+  color: #87521f;
+  line-height: 1.24;
+}
+.platform-hero-copy p {
+  max-width: 40ch;
+  margin: 1.4rem 0 1.8rem;
+  color: #45594e;
+  font-size: clamp(1rem, 1.4vw, 1.15rem);
+  line-height: 1.6;
+}
 .platform-actions { flex-wrap: wrap; gap: .5rem 1.25rem; }
-.platform-actions a:first-child { background: var(--gold); color: #173b32; padding: .6rem 1.2rem; border-radius: 2rem; }
+.platform-actions a:first-child { background: var(--forest); color: white; padding: .6rem 1.2rem; border-radius: 2rem; }
 .platform-actions a:last-child { padding: .6rem 1rem; border: 1px solid #86a79b; border-radius: 2rem; }
 .platform-actions span { margin-left: .5rem; }
-.platform-actions a:focus-visible { outline-color: #fffaf0; }
+.platform-actions a:focus-visible { outline-color: var(--forest); }
 @media (hover: hover) {
-  .platform-actions a:first-child:hover { background: #f1ce70; }
-  .platform-actions a:last-child:hover { background: #27594e; border-color: #c9dccf; }
+  .platform-actions a:first-child:hover { background: #226658; }
+  .platform-actions a:last-child:hover { background: #ede8d7; border-color: var(--forest); }
 }
 @media (hover: hover) and (prefers-reduced-motion: no-preference) {
   .platform-actions a { transition: background-color .18s ease, border-color .18s ease; }
@@ -62,8 +84,13 @@
 @media (max-width: 650px) {
   .platform-width { width: calc(100% - 1.5rem); }
   .platform-hero { grid-template-columns: 1fr; }
-  .platform-hero-copy { padding: 2rem 1.3rem; }
-  .platform-hero .hero-portrait { min-height: 18rem; }
+  .platform-hero-copy { padding: 0; }
+  .platform-hero h1 { font-size: clamp(2.5rem, 11vw, 4rem); }
+  .platform-hero-copy p { margin-block: 1rem; }
+  .platform-actions { gap: .5rem; }
+  .platform-actions a { justify-content: center; flex-grow: 1; }
+  .platform-header nav { min-height: 4rem; gap: .5rem; font-size: .875rem; }
+  .platform-header .platform-wordmark { font-size: 1.2rem; }
   .discovery-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1.6rem .7rem; }
   .platform-login { padding-inline: .7rem; }
 }

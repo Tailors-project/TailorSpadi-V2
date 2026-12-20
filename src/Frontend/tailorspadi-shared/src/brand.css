@@ -35,3 +35,12 @@
 .location-retry button:hover:enabled { background: #dceae1; border-color: #507b69; }
 .location-retry button:focus-visible { outline: 3px solid #346859; outline-offset: 3px; }
 .location-retry button:disabled { cursor: wait; }
+
+:where(.style-form, .placeholder-card, .site-header) :is(a, button, input, textarea, select):focus-visible {
+  outline: 3px solid #123e36;
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+@media (max-width: 36rem) {
+  main.container.py-5:has(.style-form, .placeholder-card) { padding-block: 1.25rem !important; }
+}

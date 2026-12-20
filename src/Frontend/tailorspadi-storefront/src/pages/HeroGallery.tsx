@@ -40,15 +40,27 @@ export function HeroGallery({ slides }: { slides: HeroSlide[] }) {
     setPlaying(false);
     setSelectedKey(slides[(position + step + slides.length) % slides.length].key);
   }
+  function preview(step: number) {
+    if (slides.length < 3) return null;
+    const adjacent = slides[(position + step + slides.length) % slides.length];
+    return <button type="button" className="hero-preview" aria-label={'Show ' + adjacent.name}
+      onClick={() => navigate(step)}>
+      <DiscoveryPhoto src={adjacent.image} alt="" />
+    </button>;
+  }
   return (
     <figure className="hero-gallery" aria-label="Featured styles" onPointerEnter={event => { if (event.pointerType === 'mouse') setHovered(true); }}
       onPointerLeave={() => setHovered(false)} onFocusCapture={event => {
         if (!event.currentTarget.contains(event.relatedTarget) && event.target.matches(':focus-visible')) setPlaying(false);
       }}>
-      <div className="hero-portrait">
-        {slide.href ? <a href={slide.href} aria-label={'View ' + slide.name + (slide.shop ? ' at ' + slide.shop : '')}>
-          <DiscoveryPhoto key={slide.key} src={slide.image} alt={slide.alt} priority />
-        </a> : <DiscoveryPhoto key={slide.key} src={slide.image} alt={slide.alt} priority />}
+      <div className="hero-strip">
+        {preview(-1)}
+        <div className="hero-portrait">
+          {slide.href ? <a href={slide.href} aria-label={'View ' + slide.name + (slide.shop ? ' at ' + slide.shop : '')}>
+            <DiscoveryPhoto key={slide.key} src={slide.image} alt={slide.alt} priority />
+          </a> : <DiscoveryPhoto key={slide.key} src={slide.image} alt={slide.alt} priority />}
+        </div>
+        {preview(1)}
       </div>
       <figcaption>
         <div className="hero-slide-name" aria-live={playing ? 'off' : 'polite'}>

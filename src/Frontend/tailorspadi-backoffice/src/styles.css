@@ -154,3 +154,19 @@ main { max-width: 960px; }
 @media (max-width: 420px) {
   .hub-actions { display: grid; }
 }
+
+.setup-progress {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: .75rem .5rem;
+  list-style: none;
+  padding: 0;
+  margin: 0 0 1.75rem;
+  font-size: .875rem;
+  color: #53665e;
+}
+.setup-progress li { border-top: 3px solid #dce4de; padding-top: .35rem; }
+.setup-progress [aria-current] { color: #164a41; font-weight: 700; border-color: currentColor; }
+@media (min-width: 34rem) and (max-width: 49.99rem), (min-width: 64rem) {
+  .setup-progress { grid-template-columns: 1fr 1fr 1.35fr .9fr; }
+}

@@ -21,7 +21,7 @@
   overflow-wrap: anywhere;
 }
 .studio h1 {
-  font-size: 2.35rem;
+  font-size: clamp(2rem, 3vw, 2.65rem);
   font-weight: 650;
   line-height: 1.14;
   letter-spacing: -0.035em;
@@ -178,8 +178,8 @@
   text-decoration: none; font: 600 .94rem/1.25 'Segoe UI', sans-serif;
   border: 0; border-radius: .4rem;
 }
-.studio-sidebar .studio-links .active { background: var(--tenant-secondary); color: var(--tenant-on-secondary); }
-.studio-sidebar .studio-links :is(a,button):hover { color: inherit; background: color-mix(in srgb, currentColor 14%, transparent); text-decoration: underline; }
+.studio-sidebar .studio-links .active { box-shadow: inset 4px 0 currentColor; background: var(--tenant-secondary); color: var(--tenant-on-secondary); }
+.studio-sidebar .studio-links :is(a,button):not(.active):hover { color: inherit; background: color-mix(in srgb, currentColor 14%, transparent); text-decoration: underline; }
 .studio-sidebar :focus-visible { outline-color: currentColor; outline-offset: -3px; }
 .studio-utilities { display: grid; gap: .25rem; margin-top: auto; padding-top: 1rem; border-top: 1px solid color-mix(in srgb, currentColor 28%, transparent); }
 .studio-sidebar button.studio-menu { display: none; }
@@ -306,7 +306,7 @@
   border-radius: 0.35rem;
   padding: 0.22rem 0.5rem;
   display: inline-block;
-  font-size: 0.79rem;
+  font-size: .875rem;
   font-weight: 650;
 }
 .studio .status-draft {
@@ -610,7 +610,8 @@
   .studio-style-row .studio-price {
     font-size: 0.9rem;
   }
-  .studio-filterbar label:first-child {
+  .studio-filterbar label:is(:first-child, :nth-child(2)) {
+    max-width: none;
     flex-basis: 100%;
   }
   .studio h1 {
@@ -646,3 +647,44 @@
 .customer-details dd { margin: .2rem 0 .85rem; overflow-wrap: anywhere; }
 .customer-details dd:last-child { margin-bottom: 0; }
 .customer-details dl > div + div { margin-top: .85rem; }
+
+.workspace-home { max-width: 52rem; margin-inline: auto; }
+.workspace-home header p { margin-bottom: .4rem; color: var(--accent); font-weight: 600; }
+.workspace-tasks {
+  margin-block: 2rem;
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: .85rem;
+}
+.tenant-business .workspace-tasks a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: .2rem 1rem;
+  padding: clamp(1rem, 2vw, 1.5rem);
+  text-decoration: none;
+  color: var(--ink);
+}
+.workspace-tasks a + a { border-top: 1px solid var(--line); }
+.workspace-tasks a:is(:hover, :focus-visible) { background: var(--wash); }
+.workspace-tasks strong { font-size: 1.15rem; }
+.workspace-tasks span, .workspace-logo small { color: var(--muted); }
+.workspace-tasks a::after {
+  content: '';
+  grid-area: 1 / 2 / 3;
+  width: .65rem;
+  height: .65rem;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+}
+.workspace-logo {
+  display: flex;
+  align-items: center;
+  gap: .75rem 1.25rem;
+  flex-wrap: wrap;
+}
+.workspace-logo h2 { width: 100%; margin: 0; }
+.workspace-logo img { width: 6rem; height: 6rem; object-fit: contain; background: white; border-radius: .75rem; }
+.workspace-logo div { flex: 1 1 20rem; min-width: 0; }
+.workspace-logo small { display: block; margin-top: .45rem; }

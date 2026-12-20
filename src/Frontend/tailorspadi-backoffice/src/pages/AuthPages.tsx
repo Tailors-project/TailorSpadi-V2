@@ -89,9 +89,9 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
         <TextField<LoginForm> name="email" label="Email" type="email" autoComplete="username" register={register} errors={errors} options={{ required: 'Enter your email' }} />
         <TextField<LoginForm> name="password" label="Password" type="password" autoComplete="current-password" register={register} errors={errors} options={{ required: 'Enter your password' }} />
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
-        <p className="mt-3 mb-0">
+        <p className="auth-links">
           <Link to="/forgot-password">Forgot your password?</Link>
-          {!tenantName && <> · <Link to="/register">Create an account</Link></>}
+          {!tenantName && <Link to="/register">Create an account</Link>}
         </p>
       </form>
     </StyleForm>

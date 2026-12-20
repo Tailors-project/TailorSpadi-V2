@@ -56,8 +56,10 @@ function AdminPage() {
       <h1>TailorSpadi Administration</h1>
       {me.data && <p className="lead mt-3">Signed in as {me.data.user.email}.</p>}
       {me.isError && <p role="alert">{toProblem(me.error).title}</p>}
-      <p><Link to="/admin/categories">Manage style categories</Link></p>
-      <p><Link to="/admin/style-gallery">Manage style gallery</Link></p>
+      <nav className="admin-tasks" aria-label="Management">
+        <Link to="/admin/categories">Manage style categories</Link>
+        <Link to="/admin/style-gallery">Manage style gallery</Link>
+      </nav>
       <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
     </section>
   );

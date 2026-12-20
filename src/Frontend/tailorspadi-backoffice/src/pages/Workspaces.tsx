@@ -76,21 +76,38 @@ function WorkspaceHome() {
   }
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
-      <h1>Your workspace</h1>
-      <p className="lead">{tenant.name}</p>
-      {isOwner && <div className="studio-actions mb-4">
-        <Link to="/backoffice/styles" className="studio-primary">Open catalog</Link>
-        <Link to="/backoffice/customers">Manage customers</Link>
-      </div>}
-      {tenant.logoUrl && <img src={tenant.logoUrl} alt={`${tenant.name} logo`} style={{ maxHeight: 96, maxWidth: 192 }} className="mb-3 d-block" />}
-      {isOwner && (
-        <div className="mb-3">
-          <ProblemAlert message={error} />
-          <label htmlFor="logo" className="form-label">Replace logo</label>
-          <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" onChange={(event) => void replaceLogo(event.target.files?.[0])} />
-        </div>
-      )}
+    <section className="workspace-home">
+      <header>
+        <p>{tenant.name}</p>
+        <h1>Your workspace</h1>
+      </header>
+      {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
+        <Link to="/backoffice/styles">
+          <strong>Open catalog</strong>
+          <span>Manage styles, photos and pricing</span>
+        </Link>
+        <Link to="/backoffice/categories">
+          <strong>Manage categories</strong>
+          <span>Organize your collection</span>
+        </Link>
+        <Link to="/backoffice/customers">
+          <strong>Manage customers</strong>
+          <span>Find shop members and walk-ins</span>
+        </Link>
+      </nav>}
+      {(tenant.logoUrl || isOwner) && <section className="workspace-logo">
+        <h2>Shop logo</h2>
+        {tenant.logoUrl && <img src={tenant.logoUrl} alt={tenant.name + ' logo'} />}
+        {isOwner && (
+          <div>
+            <ProblemAlert message={error} />
+            <label htmlFor="logo" className="form-label">{tenant.logoUrl ? 'Replace logo' : 'Upload logo'}</label>
+            <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control"
+              aria-describedby="logo-help" onChange={(event) => void replaceLogo(event.target.files?.[0])} />
+            <small id="logo-help">PNG, JPEG or WebP. Selecting a file updates your logo immediately.</small>
+          </div>
+        )}
+      </section>}
     </section>
   );
 }

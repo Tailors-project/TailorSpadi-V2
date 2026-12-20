@@ -51,7 +51,7 @@ function ProfileForm({ profile }: { profile: Personal }) {
         <input type="tel" {...register('phone')} />
       </label>
       <p>{profile.email}</p>
-      <button disabled={formState.isSubmitting}>Save contact details</button>
+      <button className="solid-action" disabled={formState.isSubmitting}>Save contact details</button>
       <span role="status">{message}</span>
     </form>
   );
@@ -94,7 +94,7 @@ function AddressEditor({ address, close }: { address?: Address; close: () => voi
       }} />
       {error && <p role="alert">{error}</p>}
       <div className="action-row">
-        <button disabled={formState.isSubmitting}>Save address</button>
+        <button className="solid-action" disabled={formState.isSubmitting}>Save address</button>
         <button type="button" onClick={close}>
           Cancel
         </button>
@@ -142,8 +142,8 @@ export function CustomerAccount() {
             <span>
               {Object.keys(p.values).length} measurements · {p.unit}
             </span>
-            <button onClick={() => setEditor(p)}>Edit</button>
-            <button onClick={() => void remove(measurementPath + '/' + p.id, p.name)}>Remove</button>
+            <button aria-label={'Edit ' + p.name} onClick={() => setEditor(p)}>Edit</button>
+            <button aria-label={'Remove ' + p.name} onClick={() => void remove(measurementPath + '/' + p.id, p.name)}>Remove</button>
           </div>
         ))}
         {editor ? (
@@ -163,8 +163,8 @@ export function CustomerAccount() {
           <div className="account-row" key={a.id}>
             <strong>{a.label}</strong>
             <span>{[a.line1, a.city, a.state, a.country].filter(Boolean).join(', ')}</span>
-            <button onClick={() => setAddress(a)}>Edit</button>
-            <button onClick={() => void remove('/customer/addresses/' + a.id, a.label)}>Remove</button>
+            <button aria-label={'Edit ' + a.label} onClick={() => setAddress(a)}>Edit</button>
+            <button aria-label={'Remove ' + a.label} onClick={() => void remove('/customer/addresses/' + a.id, a.label)}>Remove</button>
           </div>
         ))}
         {address ? (

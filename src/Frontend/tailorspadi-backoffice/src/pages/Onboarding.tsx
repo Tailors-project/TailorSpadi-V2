@@ -15,9 +15,9 @@ const COLOR = /^#[0-9A-Fa-f]{6}$/;
 
 function Progress({ step }: { step: number }) {
   return (
-    <ol className="list-inline mb-4" aria-label="Progress">
+    <ol className="setup-progress" aria-label="Progress">
       {STEPS.map((label, index) => (
-        <li key={label} className={`list-inline-item ${index + 1 === step ? 'fw-bold' : 'text-secondary'}`} aria-current={index + 1 === step ? 'step' : undefined}>
+        <li key={label} aria-current={index + 1 === step ? 'step' : undefined}>
           {index + 1}. {label}
         </li>
       ))}

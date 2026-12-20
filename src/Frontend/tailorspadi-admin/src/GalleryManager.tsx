@@ -1,4 +1,4 @@
-﻿import { useEffect, useState, type FormEvent } from 'react';
+﻿import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { toProblem, useAuth } from 'tailorspadi-shared';
@@ -7,6 +7,7 @@ interface Slide { id: string; name: string; alt: string; position: number; image
 
 export function GalleryManager() {
   const { api } = useAuth();
+  const opener = useRef<HTMLButtonElement>(null);
   const gallery = useQuery({
     queryKey: ['platform-gallery'],
     queryFn: async () => (await api.get<Slide[]>('/style-gallery')).data,
@@ -81,12 +82,12 @@ export function GalleryManager() {
               <input className="form-control" type="file" name="file" accept="image/png,image/jpeg,image/webp" required
                 onChange={e => setFile(e.target.files?.[0] ?? null)} /></label>}
             {(preview || editing) && <img className="gallery-preview" alt="Selected outfit" src={preview || editing?.image} />}
-            <label className="form-label w-100">Style name<input className="form-control" name="name" required maxLength={100} defaultValue={editing?.name} /></label>
+            <label className="form-label w-100">Style name<input className="form-control" name="name" autoFocus={!!editing} required maxLength={100} defaultValue={editing?.name} /></label>
             <label className="form-label w-100">Photo description<textarea className="form-control" name="alt" required maxLength={300} defaultValue={editing?.alt} /></label>
             <label className="form-label w-100">Display position<input className="form-control" name="position" type="number" min={1} max={2147483647}
               required defaultValue={editing?.position ?? ((gallery.data?.at(-1)?.position ?? 0) + 1)} /></label>
             <button className="btn btn-success" disabled={gallery.isPending}>{editing ? 'Save changes' : 'Upload and publish'}</button>
-            {editing && <button type="button" className="btn btn-link" onClick={() => select(null)}>Cancel</button>}
+            {editing && <button type="button" className="btn btn-link" onClick={() => { select(null); opener.current?.focus(); }}>Cancel</button>}
           </fieldset>
         </form>
       </div>
@@ -98,8 +99,8 @@ export function GalleryManager() {
         <ul className="list-unstyled">{gallery.data?.map(slide => <li key={slide.id} className="gallery-row">
           <img src={slide.image} alt={slide.alt} />
           <div><strong>{slide.name}</strong><div>Position {slide.position}</div>
-            <button disabled={busy} className="btn btn-link p-0 me-3" onClick={() => select(slide)}>Edit</button>
-            <button disabled={busy} className="btn btn-link p-0" onClick={() => void remove(slide)}>Remove</button>
+            <button disabled={busy} className="btn btn-link p-0 me-3" aria-label={'Edit ' + slide.name} onClick={event => { opener.current = event.currentTarget; select(slide); }}>Edit</button>
+            <button disabled={busy} className="btn btn-link gallery-remove p-0" aria-label={'Remove ' + slide.name} onClick={() => void remove(slide)}>Remove</button>
           </div>
         </li>)}</ul>
       </div>

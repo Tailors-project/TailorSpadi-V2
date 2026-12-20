@@ -86,7 +86,7 @@ export function PlatformLanding() {
       <main className="platform-width">
         <section className="platform-hero">
           <div className="platform-hero-copy">
-            <h1>Discover made-to-measure style.</h1>
+            <h1>Discover <em>made-to-measure</em> style.</h1>
             <p>Browse the latest looks from independent tailors and visit their shops to make a style your own.</p>
             <div className="platform-actions"><a href="#discover">Explore styles</a><a href="/register">Start your business <span aria-hidden="true">&rarr;</span></a></div>
           </div>
