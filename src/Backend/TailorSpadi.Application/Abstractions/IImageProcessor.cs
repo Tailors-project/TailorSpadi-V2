@@ -11,4 +11,7 @@ public interface IImageProcessor
     /// and returns a re-encoded copy without metadata. Throws <see cref="InvalidImageException"/> otherwise.
     /// </summary>
     ProcessedImage ProcessLogo(byte[] content);
+
+    /// <summary>Re-encodes a garment photo for storefront display at a larger resolution than a logo.</summary>
+    ProcessedImage ProcessGarmentPhoto(byte[] content);
 }

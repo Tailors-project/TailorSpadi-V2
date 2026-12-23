@@ -1,4 +1,4 @@
-# Architecture and Module 2 decisions
+# Architecture and implementation decisions
 
 TailorSpadi is a layered modular monolith: one API, one PostgreSQL database and
 three React applications. Domain has no framework dependencies. Application holds
@@ -49,7 +49,7 @@ foreign key to membership, and a check constraint binds scope to tenant presence
 Audit records reference valid users/tenants. Assigned subdomains cannot be changed
 through EF writes. Direct database administration remains a privileged boundary.
 
-One user may own several businesses and have one unfinished draft. Business details,
+A tailor can create one business and resume its unfinished draft. Business details,
 branding and the selected slug/review step persist. Completion performs one atomic
 SaveChanges for tenant activation, owner membership and audit. Unique constraints
 and bounded retries resolve concurrent suffix allocation and double submission.
@@ -77,6 +77,23 @@ helpers retain Africa/Lagos presentation; backend instants use TimeProvider and 
 
 Compose is a local HTTPS setup. Production additionally needs real DNS/certificates,
 secret management, storage/backups, monitoring, a real email adapter and reviewed
-proxy/host configuration. Redis, brokers, workers, event sourcing, separate read
-stores and microservices are not required for this module. Catalog, measurements,
-orders, payments, branches, invitations and management dashboards remain deferred.
+proxy/host configuration. Orders, payments, staff invitations and management
+dashboards are later modules.
+
+## Catalog, customers and shopping
+
+A style belongs to one tenant. Saving a draft updates its private snapshot.
+Publishing updates the public snapshot and searchable fields together. A version
+check prevents a stale editor from overwriting a newer save or discard. Public
+photo reads require the image to belong to the published snapshot. Management
+endpoints require the business permission and the current tenant.
+
+Signed-in customers own their address book and reusable measurement profiles.
+Walk-in records belong to the shop. A cart line references its chosen profile,
+and the review response includes only the fields required by the garment.
+The customer can review selections before Module 6 introduces order submission.
+
+Guest carts use an opaque host-only cookie and a server-side record. On sign-in,
+the API merges a guest cart into the signed-in customer's cart for the same shop.
+The merge is retry-safe. Current public prices and availability determine which
+lines contribute to the total. A changed price requires explicit acceptance.

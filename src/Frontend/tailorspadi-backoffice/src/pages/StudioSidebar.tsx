@@ -1,0 +1,54 @@
+import { useEffect, useRef, useState } from 'react';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { useAuth, useTenant } from 'tailorspadi-shared';
+import { shopHref } from '../catalog/catalog';
+
+const pages = [
+  { label: 'Workspace', path: '/backoffice', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { label: 'Catalog', path: '/backoffice/styles', icon: 'M4 4h6c2 0 2 1 2 2 0-1 1-2 3-2h5v15h-6l-2 1-2-1H4z M12 6v14' },
+  { label: 'Categories', path: '/backoffice/categories', icon: 'M3 4h8l10 10-7 7L3 10z M7 7h.1' },
+  { label: 'Customers', path: '/backoffice/customers', icon: 'M16 20v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M17 4a4 4 0 0 1 0 7 M18 14a5 5 0 0 1 3 5' },
+];
+
+function Icon({ path }: { path: string }) {
+  return <svg aria-hidden="true" width="19" height="19" viewBox="0 0 24 24" fill="none"
+    stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
+}
+
+export function StudioSidebar() {
+  const tenant = useTenant();
+  const { session, logout } = useAuth();
+  const [open, setOpen] = useState(false);
+  const toggle = useRef<HTMLButtonElement>(null);
+  const { pathname } = useLocation();
+  const previousPath = useRef(pathname);
+  useEffect(() => {
+    if (previousPath.current === pathname) return;
+    previousPath.current = pathname;
+    setOpen(false);
+    document.getElementById('workspace-content')?.focus();
+  }, [pathname]);
+
+  return <aside className="studio-sidebar site-header" onKeyDown={event => {
+    if (event.key === 'Escape' && open) { setOpen(false); toggle.current?.focus(); }
+  }}>
+    <div className="studio-sidebar-top">
+      <Link className="studio-brand" to="/backoffice">
+        {tenant.logoUrl ? <img src={tenant.logoUrl} alt="" /> : <span aria-hidden="true">{tenant.name.charAt(0)}</span>}
+        <strong>{tenant.name}</strong>
+      </Link>
+      <button className="studio-menu" ref={toggle} type="button" aria-expanded={open} aria-controls="studio-links"
+        onClick={() => setOpen(!open)}><Icon path="M3 6h18 M3 12h18 M3 18h18" /> Menu</button>
+    </div>
+    <nav id="studio-links" className={'studio-links' + (open ? ' is-open' : '')} aria-label="Workspace navigation">
+      {pages.filter((_, i) => i === 0 || session?.role === 'TenantOwner').map(page =>
+        <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
+          <Icon path={page.icon} />{page.label}
+        </NavLink>)}
+      <div className="studio-utilities">
+        <a href={shopHref('/')}><Icon path="M14 3h7v7 M21 3l-11 11 M10 5H4v15h15v-6" />View shop</a>
+        <button type="button" onClick={() => void logout()}><Icon path="M9 4H4v16h5 M10 12h11 M17 8l4 4-4 4" />Sign out</button>
+      </div>
+    </nav>
+  </aside>;
+}

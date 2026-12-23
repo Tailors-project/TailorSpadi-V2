@@ -105,6 +105,11 @@ public sealed class ModuleTwoCompletionTests(PostgresFixture postgres) : Databas
         caller.Scope = AuthScope.Admin;
         await handler.Handle(new(tenant.TenantId, TenantStatus.Suspended), default);
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, "/api/tenant/current")).Status);
+        ApiResult platformLogin = await App.PostAsync("localhost", "/api/auth/login",
+            new { email = tenant.Owner.Email, password = tenant.Owner.Password });
+        var platformSession = platformLogin.Json.GetProperty("session");
+        Assert.Empty(platformSession.GetProperty("businesses").EnumerateArray());
+        Assert.False(platformSession.GetProperty("canCreateBusiness").GetBoolean());
         await handler.Handle(new(tenant.TenantId, TenantStatus.Active), default);
         Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, "/api/tenant/current")).Status);
         Assert.Equal(HttpStatusCode.Unauthorized,

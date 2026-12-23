@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using TailorSpadi.Domain.Catalog;
+using TailorSpadi.Domain.Commerce;
 using TailorSpadi.Domain.Identity;
 using TailorSpadi.Domain.Tenancy;
 
@@ -12,20 +14,40 @@ namespace TailorSpadi.Application.Abstractions;
 public interface IAppDbContext
 {
     DbSet<User> Users { get; }
+    DbSet<CatalogStyle> CatalogStyles { get; }
+    DbSet<CatalogImage> CatalogImages { get; }
+    DbSet<GalleryStyle> GalleryStyles { get; }
+    DbSet<CatalogCategory> CatalogCategories { get; }
+    DbSet<PlatformCategory> PlatformCategories { get; }
+    DbSet<ShoppingCart> Carts { get; }
+    DbSet<WalkInCustomer> WalkInCustomers { get; }
+    DbSet<CustomerAddress> CustomerAddresses { get; }
+    DbSet<MeasurementProfile> MeasurementProfiles { get; }
     DbSet<Tenant> Tenants { get; }
     DbSet<TenantMembership> TenantMemberships { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<AuditLogEntry> AuditLog { get; }
 
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockOnboardingAsync(Guid userId, CancellationToken cancellationToken);
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken = default);
 
     /// <summary>True when the exception was caused by a unique-constraint violation.</summary>
     bool IsUniqueViolation(Exception exception);
+
+    bool IsForeignKeyViolation(Exception exception);
 
     /// <summary>Forgets all tracked changes so a failed unit of work can be retried from a clean state.</summary>
     void DiscardChanges();
 
     /// <summary>Immediately revokes a family with one atomic update, safe for concurrent replay detection.</summary>
     Task RevokeRefreshFamilyAsync(Guid familyId, DateTime revokedAtUtc, CancellationToken cancellationToken);
+}
+
+public static class BusinessOwnershipQueries
+{
+    public static Task<bool> OwnsBusinessAsync(this IAppDbContext db, Guid userId, CancellationToken cancellationToken) =>
+        db.TenantMemberships.IgnoreQueryFilters().AnyAsync(
+            member => member.UserId == userId && member.Role == TenantRole.TenantOwner, cancellationToken);
 }

@@ -1,6 +1,8 @@
+@import 'tailorspadi-shared/src/brand.css';
+
 :root { font-family: system-ui, sans-serif; color: #203b35; background: #f6f7f3; }
 body { margin: 0; background: #f6f7f3; color: #203b35; }
-.site-header { background: #164a41; }
+.site-header { background: var(--tailorspadi-primary); border-bottom: 4px solid var(--tailorspadi-secondary); }
 .site-header a { color: #fff; text-decoration: none; }
 .site-header a:hover, .site-header a:focus-visible { text-decoration: underline; }
 main { max-width: 960px; }

@@ -43,7 +43,7 @@ public sealed record BusinessRequest(
         Address ?? string.Empty,
         City ?? string.Empty,
         State ?? string.Empty,
-        Country ?? string.Empty);
+        Country ?? "Nigeria");
 }
 
 public sealed record BrandingRequest(string? PrimaryColor, string? SecondaryColor);

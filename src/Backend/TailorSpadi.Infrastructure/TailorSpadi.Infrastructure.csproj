@@ -1,5 +1,6 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <ItemGroup>
+    <EmbeddedResource Include="Persistence/SeedData/nigerian-locations.json" LogicalName="nigerian-locations.json" />
     <FrameworkReference Include="Microsoft.AspNetCore.App" />
     <ProjectReference Include="../TailorSpadi.Application/TailorSpadi.Application.csproj" />
     <ProjectReference Include="../TailorSpadi.Domain/TailorSpadi.Domain.csproj" />

@@ -29,8 +29,53 @@ beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
 
 describe('onboarding', () => {
+  const locations = [
+    { state: 'Lagos', cities: ['Ikeja', 'Lagos'] },
+    { state: 'Oyo', cities: ['Ibadan'] },
+  ];
+  function loadBusinessStep() {
+    api.get.mockImplementation(async (path) => ({
+      data: path === '/locations/nigeria' ? locations : { ...draft, step: 1 },
+    }));
+  }
+
+  it('shows cities for the current state and saves Nigeria as the country', async () => {
+    loadBusinessStep();
+    api.put.mockResolvedValue({ data: { ...draft, step: 2 } });
+    show();
+    await screen.findByText('Oyo', { selector: 'option' }, { timeout: 5000 });
+    expect(screen.queryByLabelText('Country')).toBeNull();
+    const state = screen.getByRole('combobox', { name: /^State/ });
+    const city = screen.getByRole('combobox', { name: /^City/ }) as HTMLSelectElement;
+    fireEvent.change(state, { target: { value: 'Lagos' } });
+    fireEvent.change(city, { target: { value: 'Ikeja' } });
+    fireEvent.change(state, { target: { value: 'Oyo' } });
+    expect(city.value).toBe('');
+    expect(screen.queryByRole('option', { name: 'Ikeja' })).toBeNull();
+    fireEvent.change(city, { target: { value: 'Ibadan' } });
+    fireEvent.click(screen.getByText('Continue'));
+    await waitFor(() => expect(api.put).toHaveBeenCalledWith('/onboarding/business',
+      expect.objectContaining({ state: 'Oyo', city: 'Ibadan', country: 'Nigeria' })));
+  });
+
+  it.each([
+    ['Phone', '08033297067'],
+    ['WhatsApp (optional)', ''],
+  ])('flags letters in %s on blur and clears the error on correction', async (label, correction) => {
+    loadBusinessStep();
+    show();
+    const field = await screen.findByLabelText(label);
+    fireEvent.change(field, { target: { value: '08033297067e' } });
+    fireEvent.blur(field);
+    await waitFor(() => expect(field.getAttribute('aria-invalid')).toBe('true'));
+    fireEvent.click(screen.getByText('Continue'));
+    expect(api.put).not.toHaveBeenCalled();
+    fireEvent.change(field, { target: { value: correction } });
+    await waitFor(() => expect(field.hasAttribute('aria-invalid')).toBe(false));
+  });
+
   it.each(['222222222222222222222222', '-------', '12+3456789'])('blocks invalid WhatsApp number %s before saving', async (whatsApp) => {
-    api.get.mockResolvedValue({ data: { ...draft, step: 1 } });
+    loadBusinessStep();
     show();
     fireEvent.change(await screen.findByLabelText('WhatsApp (optional)'), { target: { value: whatsApp } });
     fireEvent.click(screen.getByText('Continue'));
@@ -39,7 +84,7 @@ describe('onboarding', () => {
   });
 
   it.each(['', '+234 (901) 234-5678'])('allows optional or valid WhatsApp number %s', async (whatsApp) => {
-    api.get.mockResolvedValue({ data: { ...draft, step: 1 } });
+    loadBusinessStep();
     api.put.mockResolvedValue({ data: { ...draft, step: 2 } });
     show();
     fireEvent.change(await screen.findByLabelText('WhatsApp (optional)'), { target: { value: whatsApp } });
@@ -61,7 +106,7 @@ describe('onboarding', () => {
     show();
     fireEvent.click(await screen.findByText('Launch my business'));
     await waitFor(() => expect(api.post).toHaveBeenCalledWith('/onboarding/complete', { draftId: 'draft-1' }));
-    await screen.findByText('Your TailorSpadi website is ready.');
+    await screen.findByRole('heading', { name: 'Ada Fashion is live' });
   });
 
   it('saves the address before showing review', async () => {
@@ -69,16 +114,28 @@ describe('onboarding', () => {
     api.post.mockResolvedValue({ data: { slugBase: 'ada-custom', suggestedSubdomain: 'ada-fashion', url: 'https://ada-fashion.localhost/', available: true } });
     api.put.mockResolvedValue({ data: draft });
     show();
-    await screen.findByText(/Your store will be at/);
+    await screen.findByText('Available to use when you launch.');
     expect(screen.queryByLabelText('Address name')).toBeNull();
     expect(screen.getByText('https://ada-fashion.localhost/')).toBeTruthy();
-    fireEvent.click(screen.getByText('Continue'));
+    fireEvent.click(screen.getByText('Continue to review'));
     await screen.findByText('Review and launch');
     expect(api.put).toHaveBeenCalledWith('/onboarding/subdomain', {});
   });
 });
 
 describe('registration', () => {
+  it('flags a phone with letters on blur and clears the error as the tailor corrects it', async () => {
+    show(<RegisterPage />);
+    const phone = screen.getByLabelText('Phone');
+    fireEvent.change(phone, { target: { value: '+234803329706w' } });
+    fireEvent.blur(phone);
+    await screen.findByText(/Enter a valid phone number/);
+    expect(phone.getAttribute('aria-invalid')).toBe('true');
+    fireEvent.change(phone, { target: { value: '+234803329706' } });
+    await waitFor(() => expect(phone.hasAttribute('aria-invalid')).toBe(false));
+    expect(api.post).not.toHaveBeenCalled();
+  });
+
   it('validates empty fields before contacting the API', async () => {
     show(<RegisterPage />);
     fireEvent.click(screen.getByText('Create account'));

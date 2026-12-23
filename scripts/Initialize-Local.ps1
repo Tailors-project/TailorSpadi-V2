@@ -48,7 +48,12 @@ dotnet user-secrets set 'Auth:SigningKey' $settings['AUTH_SIGNING_KEY'] --projec
 if ($LASTEXITCODE -ne 0) { throw 'Could not save the development signing key.' }
 dotnet user-secrets set 'Auth:CookieSecure' 'true' --project $apiProject | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not save the development cookie setting.' }
-$storageRoot = Join-Path $env:LOCALAPPDATA 'TailorSpadi/storage'
+$storageRoot = $env:LOCAL_UPLOAD_ROOT
+if (-not $storageRoot) { $storageRoot = $settings['LOCAL_UPLOAD_ROOT'] }
+if (-not $storageRoot) { $storageRoot = Join-Path $env:LOCALAPPDATA 'TailorSpadi/storage' }
+$storageRoot = $storageRoot.Trim('"').Trim("'")
+if (-not [System.IO.Path]::IsPathRooted($storageRoot)) { throw 'Set LOCAL_UPLOAD_ROOT to an absolute path.' }
+[System.IO.Directory]::CreateDirectory($storageRoot) | Out-Null
 dotnet user-secrets set 'Storage:Root' $storageRoot --project $apiProject | Out-Null
 if ($LASTEXITCODE -ne 0) { throw 'Could not save the local storage directory.' }
 Write-Host 'Local .env and API user secrets are configured. No credentials were printed.'

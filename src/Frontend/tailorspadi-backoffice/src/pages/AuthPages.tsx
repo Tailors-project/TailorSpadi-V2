@@ -1,3 +1,4 @@
+import { StyleForm } from 'tailorspadi-shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
@@ -12,7 +13,8 @@ export function RegisterPage() {
   const { api, login } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
-  const { register, handleSubmit, watch, setError: setFieldError, formState: { errors, isSubmitting } } = useForm<RegisterForm>();
+  const { register, handleSubmit, watch, setError: setFieldError, formState: { errors, isSubmitting } } =
+    useForm<RegisterForm>({ mode: 'onTouched' });
   const password = watch('password') ?? '';
   const email = watch('email') ?? '';
 
@@ -33,7 +35,7 @@ export function RegisterPage() {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <p className="eyebrow">Your craft. Your business.</p>
       <h1>Create your account</h1>
       <form onSubmit={onSubmit} noValidate className="mt-3">
@@ -53,7 +55,7 @@ export function RegisterPage() {
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Creating...' : 'Create account'}</button>
         <p className="mt-3 mb-0">Already have an account? <Link to="/login">Sign in</Link></p>
       </form>
-    </section>
+    </StyleForm>
   );
 }
 
@@ -79,7 +81,7 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <h1>{tenantName ? `Sign in to ${tenantName}` : 'Welcome back'}</h1>
       {tenantName && <p className="text-secondary">Use the email address you registered your account with.</p>}
       <form onSubmit={onSubmit} noValidate className="mt-3">
@@ -87,12 +89,12 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
         <TextField<LoginForm> name="email" label="Email" type="email" autoComplete="username" register={register} errors={errors} options={{ required: 'Enter your email' }} />
         <TextField<LoginForm> name="password" label="Password" type="password" autoComplete="current-password" register={register} errors={errors} options={{ required: 'Enter your password' }} />
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
-        <p className="mt-3 mb-0">
+        <p className="auth-links">
           <Link to="/forgot-password">Forgot your password?</Link>
-          {!tenantName && <> · <Link to="/register">Create an account</Link></>}
+          {!tenantName && <Link to="/register">Create an account</Link>}
         </p>
       </form>
-    </section>
+    </StyleForm>
   );
 }
 
@@ -113,7 +115,7 @@ export function ForgotPasswordPage() {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <h1>Reset your password</h1>
       {sent ? (
         <p role="status">If an account exists for that email, we have sent a reset link. It expires in 30 minutes.</p>
@@ -125,7 +127,7 @@ export function ForgotPasswordPage() {
         </form>
       )}
       <p className="mt-3 mb-0"><Link to="/login">Back to sign in</Link></p>
-    </section>
+    </StyleForm>
   );
 }
 
@@ -158,7 +160,7 @@ export function ResetPasswordPage() {
   });
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
+    <StyleForm>
       <h1>Choose a new password</h1>
       {done ? <p role="status">Your password has been changed. Redirecting to sign in...</p> : (
         <form onSubmit={onSubmit} noValidate className="mt-3">
@@ -171,6 +173,6 @@ export function ResetPasswordPage() {
           <button className="btn btn-primary" disabled={isSubmitting || token === ''}>Change password</button>
         </form>
       )}
-    </section>
+    </StyleForm>
   );
 }

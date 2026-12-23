@@ -8,3 +8,9 @@ export * from './AuthProvider';
 export * from './guards';
 export * from './forms';
 export * from './tenant';
+export * from './catalog';
+export * from './GarmentPhoto';
+
+export { StyleForm } from './StyleForm';
+export { brandTextColor } from './branding';
+export { NigerianLocationFields } from './NigerianLocationFields';

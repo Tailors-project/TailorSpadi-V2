@@ -1,7 +1,13 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { Link, Route, Routes } from 'react-router-dom';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
+import { CatalogList, NewStyle } from '../catalog/CatalogList';
+import { Categories } from '../catalog/Categories';
+import { StyleEditor } from '../catalog/StyleEditor';
+import { StudioSidebar } from './StudioSidebar';
+import { CustomerDetail, Customers } from './Customers';
+import '../studio.css';
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
 export function PlatformHome() {
@@ -12,41 +18,47 @@ export function PlatformHome() {
     staleTime: 0,
   });
   const info = me.data ?? session;
+  const canCreateBusiness = info?.canCreateBusiness ?? !info?.businesses.some((business) => business.role === 'TenantOwner');
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
-      <p className="eyebrow">Your craft. Your business.</p>
-      <h1>Hello, {session?.user.firstName}</h1>
-      {info?.hasDraft && <p><Link className="btn btn-primary" to="/onboarding">Continue setting up your business</Link></p>}
-      {info && info.businesses.length === 0 && !info.hasDraft && (
-        <p><Link className="btn btn-primary" to="/onboarding">Set up your business</Link></p>
+    <section className="business-hub" aria-labelledby="business-hub-heading">
+      <header className="hub-heading">
+        <h1 id="business-hub-heading">Hello, {info?.user.firstName}</h1>
+        <button className="hub-signout" onClick={() => void logout()}>Sign out</button>
+      </header>
+      {info?.businesses.map((business) => (
+        <article className="hub-card" key={business.subdomain}>
+          <span className="hub-monogram" aria-hidden="true">{Array.from(business.name.trim())[0]}</span>
+          <div className="hub-identity">
+            <p className="hub-label">{business.role === 'TenantOwner' ? 'Your business' : 'Team workspace'}</p>
+            <h2>{business.name}</h2>
+          </div>
+          <div className="hub-actions">
+            <a className="hub-primary" href={business.backofficeUrl}>Open backoffice <span aria-hidden="true">→</span></a>
+            <a className="hub-secondary" href={business.websiteUrl}>View storefront</a>
+          </div>
+          <p className="hub-note">Use your TailorSpadi email and password to sign in at your backoffice.</p>
+        </article>
+      ))}
+      {info && !canCreateBusiness && !info.businesses.some((business) => business.role === 'TenantOwner') && (
+        <p className="hub-card hub-setup">Your business workspace is currently unavailable.</p>
       )}
-      {info && info.businesses.length > 0 && (
-        <>
-          <h2 className="h5 mt-4">Your businesses</h2>
-          <ul className="list-group mb-3">
-            {info.businesses.map((business) => (
-              <li key={business.subdomain} className="list-group-item d-flex justify-content-between align-items-center">
-                <span>{business.name}</span>
-                <span><a href={business.websiteUrl} className="me-3">Store</a><a href={business.backofficeUrl}>Backoffice</a></span>
-              </li>
-            ))}
-          </ul>
-          <p className="text-secondary">Each business has its own address, so you sign in again when you open its backoffice.</p>
-          <Link to="/onboarding">Add another business</Link>
-        </>
+      {info && canCreateBusiness && (
+        <div className="hub-card hub-setup">
+          <h2>{info.hasDraft ? 'Finish setting up your business' : 'Set up your business'}</h2>
+          <Link className="hub-primary" to="/onboarding">{info.hasDraft ? 'Continue setup' : 'Get started'} <span aria-hidden="true">→</span></Link>
+        </div>
       )}
-      <p className="mt-4 mb-0"><button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button></p>
     </section>
   );
 }
 
 /** Tenant host backoffice landing for owners, managers and staff. */
-export function TenantBackoffice() {
-  const { api, session, logout } = useAuth();
+function WorkspaceHome() {
+  const { api, session } = useAuth();
   const tenant = useTenant();
   const [error, setError] = useState<string | null>(null);
-  const [logoUrl, setLogoUrl] = useState(tenant.logoUrl);
+  const queryClient = useQueryClient();
   const isOwner = session?.role === 'TenantOwner';
 
   async function replaceLogo(file: File | undefined) {
@@ -56,7 +68,7 @@ export function TenantBackoffice() {
       const form = new FormData();
       form.append('file', file);
       const response = await api.post<{ logoUrl: string }>('/tenant/logo', form, { headers: { 'Content-Type': undefined } });
-      setLogoUrl(`${response.data.logoUrl}${response.data.logoUrl.includes('?') ? '&' : '?'}v=${Date.now()}`);
+      queryClient.setQueryData(['tenant-current'], { ...tenant, logoUrl: response.data.logoUrl });
     } catch (caught) {
       const problem = toProblem(caught);
       setError(problem.code === 'invalid_image' ? 'Use a PNG, JPEG or WebP image.' : problem.title);
@@ -64,19 +76,62 @@ export function TenantBackoffice() {
   }
 
   return (
-    <section className="placeholder-card p-4 p-md-5">
-      <p className="eyebrow">{tenant.name}</p>
-      <h1>Your workspace</h1>
-      <p className="lead">Orders, customers, and your team's work will come together here.</p>
-      {logoUrl && <img src={logoUrl} alt={`${tenant.name} logo`} style={{ maxHeight: 96, maxWidth: 192 }} className="mb-3 d-block" />}
-      {isOwner && (
-        <div className="mb-3">
-          <ProblemAlert message={error} />
-          <label htmlFor="logo" className="form-label">Replace logo</label>
-          <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control" onChange={(event) => void replaceLogo(event.target.files?.[0])} />
-        </div>
-      )}
-      <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
+    <section className="workspace-home">
+      <header>
+        <p>{tenant.name}</p>
+        <h1>Your workspace</h1>
+      </header>
+      {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
+        <Link to="/backoffice/styles">
+          <strong>Open catalog</strong>
+          <span>Manage styles, photos and pricing</span>
+        </Link>
+        <Link to="/backoffice/categories">
+          <strong>Manage categories</strong>
+          <span>Organize your collection</span>
+        </Link>
+        <Link to="/backoffice/customers">
+          <strong>Manage customers</strong>
+          <span>Find shop members and walk-ins</span>
+        </Link>
+      </nav>}
+      {(tenant.logoUrl || isOwner) && <section className="workspace-logo">
+        <h2>Shop logo</h2>
+        {tenant.logoUrl && <img src={tenant.logoUrl} alt={tenant.name + ' logo'} />}
+        {isOwner && (
+          <div>
+            <ProblemAlert message={error} />
+            <label htmlFor="logo" className="form-label">{tenant.logoUrl ? 'Replace logo' : 'Upload logo'}</label>
+            <input id="logo" type="file" accept="image/png,image/jpeg,image/webp" className="form-control"
+              aria-describedby="logo-help" onChange={(event) => void replaceLogo(event.target.files?.[0])} />
+            <small id="logo-help">PNG, JPEG or WebP. Selecting a file updates your logo immediately.</small>
+          </div>
+        )}
+      </section>}
     </section>
   );
+}
+
+export function TenantBackoffice() {
+  const { session } = useAuth();
+  const owner = session?.role === 'TenantOwner';
+  return <div className="studio">
+    <a className="studio-skip" href="#workspace-content">Skip to workspace</a>
+    <StudioSidebar />
+    <main className="studio-content" id="workspace-content" tabIndex={-1}>
+    <Routes>
+      <Route index element={<WorkspaceHome />} />
+      {owner && <>
+        <Route path="styles" element={<CatalogList />} />
+        <Route path="styles/create" element={<NewStyle />} />
+        <Route path="styles/:id/edit" element={<StyleEditor />} />
+        <Route path="styles/:id" element={<StyleEditor />} />
+        <Route path="categories" element={<Categories />} />
+        <Route path="customers" element={<Customers />} />
+        <Route path="customers/:kind/:id" element={<CustomerDetail />} />
+      </>}
+      <Route path="*" element={<section><h1>Page unavailable</h1><Link to="/backoffice">Return to workspace</Link></section>} />
+    </Routes>
+    </main>
+  </div>;
 }

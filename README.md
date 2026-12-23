@@ -1,9 +1,27 @@
 # TailorSpadi
 
-Module 2 implements global identity, tailor/customer registration, business onboarding,
-hostname-based tenancy and logo storage. It builds on the .NET 10 API, PostgreSQL 17
-and three React applications from Module 1. Orders, catalog, measurements, payments,
-staff invitations and management dashboards are deferred.
+TailorSpadi gives each tailoring business a storefront and a private backoffice.
+Owners can onboard a business, manage draft and published styles, and keep walk-in
+customer records. Shoppers can browse styles, save measurements and addresses, and
+prepare a shop-specific cart. The app uses a .NET 10 API, PostgreSQL 17 and three
+React applications. The next module adds order placement and production tracking.
+
+## Try the catalog and cart
+
+New shops start with TailorSpadi’s deep green (`#164A41`) and gold (`#C9A227`).
+A tailor can choose different colors during onboarding. The storefront and
+backoffice use the palette saved for the business at the current shop address.
+
+1. Complete business onboarding, sign in on the assigned tenant host, and open
+   `/backoffice/styles`. Create a style, add a photo, price, options and any
+   required measurements, preview it, then publish it.
+2. On the tenant storefront, open `/styles`, choose an available style and add
+   it to the cart. On a phone the catalog displays two styles per row.
+3. Open `/cart`, sign in to select or create a measurement profile, and continue
+   to garment review. The server calculates the total from published prices,
+   flags unavailable selections and keeps each shop's cart separate.
+
+Run the database update in the setup instructions before starting the Phase 2 API.
 
 ## Local setup (Windows / PowerShell)
 
@@ -94,8 +112,7 @@ Refresh/logout require an exact accepted Origin and `X-Requested-With: TailorSpa
 Password/security-version changes invalidate old sessions. Reusing a rotated token
 revokes its refresh-token family, including a simultaneous rotation conflict.
 
-Platform owners can own multiple businesses but have one unfinished draft at a
-time. Business information, branding and the selected slug/review step are saved.
+Each tailor can create one business and resume its unfinished draft. Business information, branding and the selected slug/review step are saved.
 Completion atomically allocates the unique subdomain, activates the tenant, creates
 its owner membership and records an audit entry. Repeated completion returns the
 same result. Assigned subdomains cannot be renamed.
@@ -106,18 +123,23 @@ joining another business requires authentication. Admin receives a separate logi
 and a protected placeholder, not a management dashboard.
 
 Logo uploads accept decoded PNG/JPEG/WebP within byte/pixel limits and are re-encoded
-to PNG. Keys are server-generated. Local debugging stores files under
-`%LOCALAPPDATA%/TailorSpadi/storage`; Docker uses the `api-storage` volume. Failed
+to PNG. Keys are server-generated. On Windows, both local debugging and Docker store uploads under
+`%LOCALAPPDATA%/TailorSpadi/storage`. Docker mounts that directory at `/app/storage`. Failed
 writes remove temporary files; failed database saves remove the new logo. Replaced
 files are deleted with bounded retries, and persistent storage failures are surfaced.
 
 ## Database migrations and deployment
 
-Committed migrations include `InitialIdentityAndTenancy` and
-`EnforceIdentityRelationships`. The application never migrates or creates tables at
-startup. Apply migrations explicitly before starting the new API version. The second
-migration adds audit foreign keys and ensures tenant refresh sessions reference an
-existing membership. A migration test checks an empty database and model consistency.
+Apply migrations explicitly before starting the new API version. After the two
+identity migrations, `PhaseTwoCatalogAndShopping` adds tenant catalogs, images,
+walk-in records, customer addresses, measurement profiles and carts. Migration
+tests cover an empty database, a populated Phase 1 database and model consistency.
+
+The `NigerianLocations` migration seeds `NigerianStates` and `NigerianCities` from
+`src/Backend/TailorSpadi.Infrastructure/Persistence/SeedData/nigerian-locations.json`.
+The onboarding and delivery-address forms read the same directory. If either table
+is empty, the next directory read seeds it again. To update a populated directory,
+ship the data change in a migration as well as updating the JSON for fresh installs.
 
 Generate a deployment script with:
 
@@ -134,9 +156,8 @@ local certificate for any other domain. The API accepts forwarded protocol/addre
 only from the configured proxy. `AUTH_SIGNING_KEY` must be a strong random secret;
 startup rejects weak/missing keys and insecure production refresh-cookie settings.
 
-Administrator provisioning is disabled by default. Explicitly configure
-`Auth:AdminSeed:Enabled`, `Email` and a strong `Password` through secret configuration
-for the initial provision, then disable it. Existing accounts are never overwritten.
+For first-time platform admin access, follow [Create the first local platform admin](#create-the-first-local-platform-admin).
+
 Real email delivery is deferred to Module 7. In Development, `Email:ShowInConsole`
 prints the recipient, subject and full message to the API console and, in Debug
 builds, Visual Studio's Output window (select Debug). No SMTP server is needed.
@@ -156,6 +177,32 @@ reset link from the API output into the browser. Unknown emails intentionally pr
 no message. Links expire after 30 minutes and can be used once. Return to the normal
 local configuration with `docker compose up -d --wait`; it uses Production mode.
 
+## Create the first local platform admin
+
+1. Complete the [local setup](#local-setup-windows--powershell) so PostgreSQL is running and the migrations are applied. Open PowerShell in the repository root.
+2. Run the block below. Enter an unused email address and a strong, unique password when prompted. PowerShell hides the password as you type. If the email already belongs to a tailor or customer, the seed skips that account.
+
+   ```powershell
+   $env:Auth__AdminSeed__Email = (Read-Host 'Admin email').Trim()
+   $password = Read-Host 'Admin password' -AsSecureString
+
+   try {
+       $env:Auth__AdminSeed__Password = [System.Net.NetworkCredential]::new('', $password).Password
+       docker compose run --rm --no-deps `
+           -e Auth__AdminSeed__Enabled=true `
+           -e Auth__AdminSeed__Email `
+           -e Auth__AdminSeed__Password `
+           api
+   }
+   finally {
+       Remove-Item Env:Auth__AdminSeed__Email, Env:Auth__AdminSeed__Password -ErrorAction SilentlyContinue
+       $password.Dispose()
+   }
+   ```
+
+3. Wait for **Platform administrator account created.**, then press **Ctrl+C** to stop the temporary API. The regular API stays running with seeding disabled. If the log says the account already exists, the seed preserved its role and password.
+4. Open [local admin sign-in](https://tailorspadi.localhost:8443/admin/login), sign in with the credentials you entered, and select **Manage style gallery**.
+
 ## Verification
 
 ```powershell
@@ -173,11 +220,35 @@ npm run test:e2e
 ```
 
 Database tests use disposable PostgreSQL containers and apply the real migrations.
-The Playwright test uses installed Microsoft Edge and the trusted HTTPS gateway;
-it removes its uniquely named account/business afterwards. It requires Docker
-access for that cleanup. `E2E_BASE_URL` can override the local base URL.
+The Playwright journeys use installed Microsoft Edge and the trusted HTTPS gateway.
+They cover onboarding, private draft preview, publication, guest shopping,
+measurement selection and cross-device cart review. They create uniquely named
+accounts and businesses and use Docker access for cleanup. `E2E_BASE_URL` can
+override the local base URL.
 
 See [architecture](docs/architecture.md), [API contract](docs/module-2-api.md),
 [coding standards](docs/coding-standards.md), [Module 2 requirements](docs/module-2-guidelines.md)
 and [verification results](docs/verification.md).
 For manual acceptance steps and automated checks, use the [Module 2 testing guide](docs/module-2-testing-guide.md).
+
+### Image storage
+
+The local provider stores catalog photos, gallery uploads and logos in one host directory. To choose another directory, set `LOCAL_UPLOAD_ROOT` to an absolute path in `.env`, rerun `./scripts/Initialize-Local.ps1` and recreate the API container. On hosts without `LOCALAPPDATA`, Compose defaults to `./TailorSpadi/storage`. Shoppers and tailors receive TailorSpadi image URLs with either provider. The API checks access and returns the image bytes.
+
+When upgrading an existing installation from the `api-storage` named volume, stop the API before recreating its container. Copy its old `/app/storage/.` contents to a staging directory with `docker compose cp`, then merge missing files into the host directory using their original relative paths. Compare SHA-256 hashes before treating matching paths as duplicates. Resolve any different contents at the same path before switching. Keep the old volume as a backup. Start the API with `docker compose up -d --no-deps api` and restart the gateway to refresh its upstream connection.
+
+The production API defaults to Cloudinary and requires its three credentials at startup. Windows development and the base local Compose stack use disk storage. To run Compose with Cloudinary, set `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` in the deployment environment or your ignored `.env` file, then run:
+
+```sh
+docker compose -f compose.yaml -f compose.cloudinary.yaml up -d --build
+```
+
+For a production deployment outside Compose, supply `Storage__Cloudinary__CloudName`, `Storage__Cloudinary__ApiKey`, and `Storage__Cloudinary__ApiSecret` to the API. The provider is selected by `appsettings.Production.json`. Use a separate Cloudinary product environment for staging and explicitly select `Storage__Provider=Cloudinary` when using the ASP.NET Core `Staging` environment. Only the backend needs credentials.
+
+For an existing catalog, pause uploads during the switch and copy existing files to Cloudinary before enabling the provider. Upload each file as an **authenticated image** with its relative storage path minus the extension as the public ID. Preserve the original format (WebP for photos, PNG for logos). Verify a published photo, a draft preview and a logo through the app before reopening uploads. Switching providers selects where the API reads and writes all images. It does not copy existing files.
+
+### Updating the form style gallery
+
+The business, customer and admin sign-in forms share a gallery with registration, password recovery and business onboarding. Desktop shows the gallery on the left. On small screens the form comes first.
+
+Sign in at `/admin/login`, open **Manage style gallery**, select a photo, enter its name, description and display position, and choose **Upload and publish**. New pages load the updated gallery immediately. Open forms refresh the gallery every 15 seconds and when returning to the tab. Platform admins can edit captions, change display order or remove a style. The gallery is shared across shops. Its metadata is stored in PostgreSQL and uploaded photos use the configured local or Cloudinary image provider. Apply the `PlatformStyleGallery` migration before deploying the updated API.
