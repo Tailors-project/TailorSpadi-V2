@@ -2,7 +2,15 @@ namespace TailorSpadi.Domain.Commerce;
 
 public sealed record OrderChange(Guid RequestId, Guid Actor, bool Management, DateTime AtUtc, string Action,
     int? Garment, string Reason, decimal Amount = 0, DateOnly? Date = null, DateOnly? PreviousDate = null,
-    Guid? Proposal = null, decimal DiscountBasis = 0);
+    Guid? Proposal = null, decimal DiscountBasis = 0, MeasurementSnapshot? Previous = null, Guid? AlterationId = null);
+
+public sealed record MeasurementSnapshot(string Wearer, string Unit, string[] Required, Dictionary<string, decimal> Values, string? Guide);
+
+public sealed record Alteration(Guid Id, int Garment, string Work, string[] Photos, string Status,
+    DateOnly? Due = null, decimal Charge = 0, bool ExternalAgreement = false)
+{
+    public bool Active => Status is "Requested" or "Awaiting approval" or "In progress";
+}
 
 public sealed class OrderChanges
 {
@@ -11,7 +19,29 @@ public sealed class OrderChanges
     public HashSet<int> OnHold { get; init; } = [];
     public Dictionary<int, string> Instructions { get; init; } = [];
 
-    public bool Blocked(int index) => Cancelled.Contains(index) || OnHold.Contains(index);
+    public const string Ready = "Ready for collection";
+    public const string Delivered = "Collected or delivered";
+    public static IReadOnlyList<string> Stages { get; } =
+        ["Awaiting production", "Cutting", "Sewing", "Fitting", "Finishing", "Quality check", Ready, Delivered];
+
+    public Dictionary<int, string> Production { get; init; } = [];
+    public List<Alteration> Alterations { get; init; } = [];
+    public bool Urgent { get; set; }
+
+    public string Stage(int index) => Production.GetValueOrDefault(index, Stages[0]);
+    public bool Fulfilled(int index) => Stage(index) == Delivered;
+    public bool Blocked(int index) => Cancelled.Contains(index) || OnHold.Contains(index) || Fulfilled(index);
+
+    public string Progress(int quantity)
+    {
+        var active = Enumerable.Range(0, quantity).Where(index => !Cancelled.Contains(index)).Select(Stage).Distinct().ToArray();
+        return active.Length switch
+        {
+            0 => "Cancelled",
+            1 => active[0] == Delivered ? "Fulfilled" : active[0],
+            _ => active.Contains(Delivered) ? "Partially fulfilled" : "In production"
+        };
+    }
 
     public IEnumerable<OrderChange> PendingOffers()
     {

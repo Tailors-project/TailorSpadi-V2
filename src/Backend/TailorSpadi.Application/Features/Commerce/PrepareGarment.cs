@@ -12,7 +12,8 @@ public sealed record FabricDetails(string? Type, string? Colour, decimal? Quanti
 public sealed record Preparation(string Wearer, string[] RequiredMeasurements, Dictionary<string, decimal> Measurements,
     string Unit, string FabricProvider, DateTime? ReceivedAtUtc, Guid? ReceivedBy, FabricDetails? Fabric, string? MeasurementGuide);
 public sealed record PreparationInput(int Revision, string Wearer, string[] RequiredMeasurements,
-    Dictionary<string, decimal> Measurements, string Unit, string FabricProvider, bool Receive, FabricDetails? Fabric, string? MeasurementGuide);
+    Dictionary<string, decimal> Measurements, string Unit, string FabricProvider, bool Receive, FabricDetails? Fabric, string? MeasurementGuide,
+    string? CorrectionReason = null);
 public sealed record PrepareGarment(Guid OrderId, int Index, PreparationInput Input) : ICommand<OrderView>;
 
 public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, IImageProcessor images)
@@ -61,6 +62,24 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             input.Unit, provider, previous?.ReceivedAtUtc ?? (input.Receive ? now : null),
             previous?.ReceivedBy ?? (input.Receive ? access.UserId : null), Fabric(input.Fabric, previous?.Fabric),
             CommerceInput.Text(input.MeasurementGuide, 1000, "measurement instructions", false));
+        if (garment.Started)
+        {
+            var current = records[request.Index];
+            if (previous is null || current.FabricProvider != previous.FabricProvider || WorkshopHandler.Missing(current))
+            {
+                throw ProblemException.BadRequest("locked_garment", "Keep the fabric provider and complete all required measurements.");
+            }
+
+            if (previous.Wearer != current.Wearer || previous.Unit != current.Unit || previous.MeasurementGuide != current.MeasurementGuide
+                || !previous.RequiredMeasurements.SequenceEqual(fields) || !previous.Measurements.OrderBy(pair => pair.Key).SequenceEqual(values.OrderBy(pair => pair.Key)))
+            {
+                var snapshot = new MeasurementSnapshot(previous.Wearer, previous.Unit, previous.RequiredMeasurements,
+                    previous.Measurements, previous.MeasurementGuide);
+                changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, "Measurements corrected", request.Index,
+                    CommerceInput.Text(input.CorrectionReason, 500, "correction reason"), Previous: snapshot));
+            }
+        }
+
         order.PreparationJson = JsonSerializer.Serialize(records);
         changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now,
             input.Receive && previous?.ReceivedAtUtc is null ? "Fabric received" : "Garment updated", request.Index, ""));

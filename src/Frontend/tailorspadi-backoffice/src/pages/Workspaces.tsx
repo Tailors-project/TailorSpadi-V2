@@ -3,11 +3,13 @@ import { Link, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
-import { Categories } from '../catalog/Categories';
+
 import { StyleEditor } from '../catalog/StyleEditor';
 import { StudioSidebar } from './StudioSidebar';
 import '../studio.css';
 
+const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
+const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
 const MeasurementSettingsPage = lazy(() => import('./MeasurementSettingsPage'));
@@ -66,6 +68,13 @@ function WorkspaceHome() {
   const queryClient = useQueryClient();
   const isOwner = session?.role === 'TenantOwner';
 
+  const workshop = useQuery({
+    queryKey: ['orders', session?.user.id, 'workshop', ''],
+    queryFn: async ({ signal }) => (await api.get<{ urgentOrders: number; reminders: Record<string, number> }>(
+      '/backoffice/orders/workshop', { signal })).data,
+    enabled: isOwner, staleTime: 0,
+  });
+
   async function replaceLogo(file: File | undefined) {
     if (!file) { return; }
     setError(null);
@@ -94,6 +103,11 @@ function WorkspaceHome() {
         <Link to="/backoffice/orders">
           <strong>Orders</strong>
           <span>Review requests and create walk-in orders</span>
+        </Link>
+        <Link to="/backoffice/workshop">
+          <strong>Workshop</strong>
+          {workshop.data ? <span>{workshop.data.urgentOrders} urgent orders · {workshop.data.reminders.Overdue ?? 0} overdue · {workshop.data.reminders.Today ?? 0} due today</span>
+            : <span>Track production and alterations</span>}
         </Link>
         <Link to="/backoffice/styles">
           <strong>Open catalog</strong>
@@ -147,7 +161,8 @@ export function TenantBackoffice() {
         <Route path="styles/create" element={<NewStyle />} />
         <Route path="styles/:id/edit" element={<StyleEditor />} />
         <Route path="styles/:id" element={<StyleEditor />} />
-        <Route path="categories" element={<Categories />} />
+        <Route path="categories" element={<Suspense fallback={<p role="status">Loading categories…</p>}><Categories /></Suspense>} />
+        <Route path="workshop" element={<Suspense fallback={<p role="status">Loading workshop…</p>}><Workshop /></Suspense>} />
         <Route path="customers" element={<Suspense fallback={<p role="status">Loading customers...</p>}><Customers /></Suspense>} />
         <Route path="customers/:kind/:id" element={<Suspense fallback={<p role="status">Loading customer...</p>}><CustomerDetail /></Suspense>} />
       </>}

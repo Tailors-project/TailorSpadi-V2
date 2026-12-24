@@ -1,10 +1,10 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Modules 6D–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Modules 6E–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
-The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Production stages, document generation, payment records and fulfillment belong to later slices. Submission, review and subsequent changes appear in order history.
+The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Document generation, payment records and detailed delivery workflows belong to later slices. Submission, review and subsequent changes appear in order history.
 
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CartJourneyTests` against disposable PostgreSQL. The tests cover duplicate submission, stale prices, changes to reviewed measurement fields or values, unavailable cart lines, stable garment numbers, customer privacy, shop isolation and competing reviews.
 - Run `npm test` to check the forms, including recovery from a cart conflict without losing the requested date.
@@ -23,6 +23,13 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Open **Order actions**. Pending customers can cancel immediately. On accepted orders request cancellation for one garment, withdraw, then submit again and approve as manager. Check that unrelated garments stay editable. Review the original dates and reasons in history.
 - Test fixed and percentage discounts against the garment subtotal. Online charges and instruction changes require customer approval. For walk-ins record external agreement. Use **Repeat order** to prepare a new draft with fresh measurements, dates and pricing. Online catalog copies go to the cart, custom designs need fresh quotes, and manager copies use the walk-in form.
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CustomWorkTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts`. Payment settlement warnings, delivery restrictions and notifications depend on the later modules that introduce those records.
+
+## Module 6D checks
+
+- Use **Workshop** to review active and archived garments. Mark an order urgent and confirm the workspace count. The shop uses Lagos calendar dates. Upcoming covers days two through seven. Ready garments leave production reminders and stay active until handover.
+- Select several garments, skip to ready and confirm the result for each. Test a hold, missing measurements, an undecided provider and combined receipt. Move work back with a reason and verify measurement corrections retain prior values in the shop history.
+- Confirm handover of ready garments. Check that an alteration appears as separate active work. Decline a paid proposal and verify the original total and fulfillment remain intact.
+- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~WorkshopTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts --timeout=360000`.
 
 ## Payment records
 

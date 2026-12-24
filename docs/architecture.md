@@ -157,3 +157,18 @@ A repeat uses approved instructions and validates current catalog terms before
 adding a fresh draft. A manager copy is a private walk-in draft and requires
 customer selection or confirmation. Neither route copies financial history,
 dates or measurements.
+
+### Workshop
+
+The workshop uses stable garment positions and the order revision. Stage
+changes check each target separately and commit successful changes together
+with any fabric receipts. An older revision cannot overwrite another update.
+An entry in the production map locks measurements even after a return to
+the initial stage. The shop can review earlier measurements after a correction.
+
+The workshop queue streams tenant orders and retains one page of summaries.
+Search and reminder counts scan matching order snapshots, including their
+embedded images. A dedicated indexed projection would reduce read costs for
+large shops. Fulfilled garments remain in the archive while their active
+alterations appear separately in the queue. Each alteration has a server-issued
+identifier, a separate amount and its own approval state.

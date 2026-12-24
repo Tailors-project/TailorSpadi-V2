@@ -16,12 +16,14 @@ export interface Fabric {
   disposition?: string;
 }
 
-export default function GarmentPreparation({ orderId, revision, index, original, current, settings, close, online }: {
-  online: boolean; orderId: string; revision: number; index: number; original: Item; current: Preparation;
+export default function GarmentPreparation({ orderId, revision, index, original, current, settings, close, online, started }: {
+  started: boolean; online: boolean; orderId: string; revision: number; index: number; original: Item; current: Preparation;
   settings?: MeasurementSettings; close: () => void;
 }) {
   const { api } = useAuth();
   const client = useQueryClient();
+  const [correct, setCorrect] = useState(false);
+  const [correctionReason, setCorrectionReason] = useState('');
   const [wearer, setWearer] = useState(current.wearer);
   const [provider, setProvider] = useState(current.fabricProvider);
   const [receive, setReceive] = useState(false);
@@ -51,6 +53,10 @@ export default function GarmentPreparation({ orderId, revision, index, original,
   });
   function submit() {
     setError('');
+    if (started && !correct) {
+      save.mutate({ ...current, revision, fabric, receive: false });
+      return;
+    }
     const measurements: Record<string, number> = Object.create(null);
     const storedUnit = rows.every(row => !row.value || row.unit === current.unit) ? current.unit ?? unit : unit;
     const names = new Set<string>();
@@ -64,7 +70,8 @@ export default function GarmentPreparation({ orderId, revision, index, original,
       measurements[name] = convertLength(value, row.unit, storedUnit);
     }
     if (!confirmLengths(measurements, storedUnit)) return;
-    save.mutate({ revision, wearer, fabricProvider: provider, receive, measurementGuide: guide,
+    if (started && !correctionReason.trim()) return setError('Give a reason for the correction.');
+    save.mutate({ revision, wearer, correctionReason, fabricProvider: provider, receive, measurementGuide: guide,
       requiredMeasurements: rows.filter(row => row.required).map(row => row.name), measurements, unit: storedUnit, fabric });
   }
 
@@ -81,9 +88,11 @@ export default function GarmentPreparation({ orderId, revision, index, original,
 
   return <fieldset className="preparation" disabled={save.isPending}>
     <legend>Garment details</legend>
-    <label>Wearer’s full name<input maxLength={160} value={wearer} onChange={e => setWearer(e.target.value)} /></label>
+    {started && <label className="studio-check"><input type="checkbox" checked={correct} onChange={e => setCorrect(e.target.checked)} />Correct locked measurements</label>}
+    {started && correct && <label>Correction reason (visible to customer)<textarea maxLength={500} value={correctionReason} onChange={e => setCorrectionReason(e.target.value)} /></label>}
+    <label>Wearer’s full name<input disabled={started && !correct} maxLength={160} value={wearer} onChange={e => setWearer(e.target.value)} /></label>
     <label>Fabric provider
-      <select value={provider} disabled={!!current.receivedAtUtc || original.fabricPrice != null ||
+      <select value={provider} disabled={started || !!current.receivedAtUtc || original.fabricPrice != null ||
         (online && original.fabricProvider !== 'undecided')}
         onChange={e => { setProvider(e.target.value); setReceive(false); }}>
         <option value="undecided">Decide later</option><option value="customer">Customer</option><option value="tailor">Tailor</option>
@@ -122,6 +131,7 @@ export default function GarmentPreparation({ orderId, revision, index, original,
         <button type="button" onClick={() => setFabric({ ...fabric, photos: fabric.photos?.filter((_, j) => i !== j) })}>Remove photo {i + 1}</button>
       </div>)}
     </details>
+    {(!started || correct) && <>
     <h3>Measurements</h3>
     <p>Changes apply only to this garment. Leave a length blank to provide it later.</p>
     <TemplatePicker settings={settings} apply={template => {
@@ -154,6 +164,7 @@ export default function GarmentPreparation({ orderId, revision, index, original,
       </div>;
     })}
     <button type="button" onClick={() => setRows([...rows, { name: '', value: '', unit, required: true }])}>Add measurement</button>
+    </>}
     {(error || save.isError) && <p role="alert">{error || toProblem(save.error).title}</p>}
     <div className="order-heading">
       <button type="button" className="studio-primary" disabled={reading} onClick={submit}>Save garment</button>

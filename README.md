@@ -34,6 +34,14 @@ backoffice use the palette saved for the business at the current shop address.
 6. For an in-person order, save a walk-in under **Customers**, then select
    **New order** from their record. Enter a name, agreed price and completion
    date per garment. Saving accepts the order immediately.
+7. Open **Workshop** in the backoffice. Choose a reminder group or search
+   by customer, phone, wearer or garment number. Select an order, choose
+   garments and update their stage. Confirm fabric receipt when prompted.
+   Each selection shows its own result. A blocked garment stays in place.
+8. Mark ready garments **Collected or delivered** only after handover.
+   Customers can then request alterations from **My orders**. Review the
+   request in the workshop. Paid online work defaults to customer approval.
+   Alteration charges stay separate from the original order.
 
 Apply the `ShopOrders` migration using the database update command below before
 starting the updated API. The migration adds an empty table and indexes. It leaves

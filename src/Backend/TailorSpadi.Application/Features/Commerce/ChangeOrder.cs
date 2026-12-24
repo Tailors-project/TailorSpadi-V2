@@ -9,10 +9,11 @@ using TailorSpadi.Domain.Commerce;
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record ChangeInput(Guid RequestId, int Revision, string Action, int? Garment = null,
-    string? Reason = null, decimal Amount = 0, DateOnly? Date = null, Guid? Proposal = null, bool Confirmed = false);
+    string? Reason = null, decimal Amount = 0, DateOnly? Date = null, Guid? Proposal = null, bool Confirmed = false,
+    Guid? AlterationId = null, string[]? Photos = null);
 public sealed record ChangeOrder(bool Management, Guid Id, ChangeInput Input) : ICommand<OrderView>;
 
-public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time)
+public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time, IImageProcessor images)
     : ICommandHandler<ChangeOrder, OrderView>
 {
     public async ValueTask<OrderView> Handle(ChangeOrder request, CancellationToken ct)
@@ -61,7 +62,24 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
             }
 
             var today = DateOnly.FromDateTime(time.ToLocalTime(now).DateTime);
-            Amend(order, changes, change, input, prices, today);
+            if (input.Action is "Request alteration" or "Accept alteration" or "Approve alteration" or "Decline alteration" or "Complete alteration")
+            {
+                Alter(order, changes, change, input, today);
+            }
+            else if (changes.Progress(order.Quantity) == "Fulfilled"
+                && !(manager && input.Action is ("Mark urgent" or "Clear urgency") && changes.Alterations.Any(row => row.Active)))
+            {
+                throw Invalid();
+            }
+            else if (manager && input.Action is ("Mark urgent" or "Clear urgency"))
+            {
+                changes.Urgent = input.Action == "Mark urgent";
+                changes.Events.Add(change);
+            }
+            else
+            {
+                Amend(order, changes, change, input, prices, today);
+            }
         }
 
         decimal subtotal = changes.Subtotal(prices);
@@ -80,11 +98,72 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
         return OrderRequestsHandler.View(order, manager);
     }
 
+    private void Alter(ShopOrder order, OrderChanges changes, OrderChange change, ChangeInput input, DateOnly today)
+    {
+        if (input.Garment is not int index || !changes.Fulfilled(index))
+        {
+            throw Invalid();
+        }
+
+        bool manager = change.Management;
+        var existing = changes.Alterations.SingleOrDefault(row => row.Garment == index && row.Id == input.AlterationId);
+        if (input.AlterationId.HasValue && existing is null)
+        {
+            throw Invalid();
+        }
+
+        Alteration result;
+        switch (input.Action)
+        {
+            case "Request alteration" when !manager && existing is null && change.Reason.Length > 0:
+                result = new(Guid.NewGuid(), index, change.Reason, OrderPhotos.Read(images, input.Photos), "Requested");
+                break;
+            case "Accept alteration" when manager && (existing is null || existing.Status == "Requested"):
+                if (input.Date is null || input.Date < today || input.Amount is < 0 or >= 1_000_000_000_000m
+                    || decimal.Round(input.Amount, 2) != input.Amount || existing is null && change.Reason.Length == 0
+                    || input.Amount > 0 && order.WalkInId.HasValue && !input.Confirmed)
+                {
+                    throw Invalid();
+                }
+
+                bool external = input.Amount > 0 && input.Confirmed;
+                result = new(existing?.Id ?? Guid.NewGuid(), index, existing?.Work ?? change.Reason, existing?.Photos ?? [],
+                    input.Amount == 0 || external ? "In progress" : "Awaiting approval", input.Date, input.Amount, external);
+                change = change with { Amount = input.Amount, Date = input.Date };
+                break;
+            case "Approve alteration" when !manager && existing?.Status == "Awaiting approval":
+                result = existing with { Status = "In progress" };
+                break;
+            case "Decline alteration" when existing != null && (manager && existing.Status == "Requested" && change.Reason.Length > 0
+                || !manager && existing.Status == "Awaiting approval"):
+                result = existing with { Status = "Declined" };
+                break;
+            case "Complete alteration" when manager && existing?.Status == "In progress":
+                result = existing with { Status = "Completed" };
+                break;
+            default:
+                throw Invalid();
+        }
+
+        if (existing != null)
+        {
+            changes.Alterations.Remove(existing);
+        }
+
+        changes.Alterations.Add(result);
+        changes.Events.Add(change with { AlterationId = result.Id });
+    }
+
     private static void Cancel(ShopOrder order, OrderChanges changes, OrderChange change, bool confirmed)
     {
         int[] targets = change.Garment is int index ? [index] : Enumerable.Range(0, order.Quantity)
             .Where(i => !changes.Cancelled.Contains(i)).ToArray();
         bool manager = change.Management;
+        if (targets.Any(changes.Fulfilled))
+        {
+            throw Invalid();
+        }
+
         bool pending = order.Status == OrderStatus.Pending;
         bool held = targets.All(changes.OnHold.Contains);
         switch (change.Action)

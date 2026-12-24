@@ -16,4 +16,5 @@ export { StyleForm } from './StyleForm';
 export { brandTextColor } from './branding';
 export { NigerianLocationFields } from './NigerianLocationFields';
 export { DesignPhotos } from './DesignPhotos';
-export { Orders, shopToday, type OrderSummary, type Item as OrderItem } from './Orders';
+export { stages } from './stages';
+export { Orders, dateLabel, shopToday, type OrderSummary, type Item as OrderItem } from './Orders';

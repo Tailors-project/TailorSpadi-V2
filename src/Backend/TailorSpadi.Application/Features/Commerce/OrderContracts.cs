@@ -1,3 +1,5 @@
+using TailorSpadi.Domain.Commerce;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record CheckoutInput(Guid RequestId, long Revision, string ReviewToken, DateOnly? PreferredDate);
@@ -18,9 +20,9 @@ public sealed record OrderLine(Guid? StyleId, string Name, int Quantity, decimal
 public sealed record OrderSummary(Guid Id, string Number, string CustomerName, string Status, int Quantity,
     decimal Total, string Currency, DateTime SubmittedAtUtc);
 public sealed record GarmentView(string Number, int ItemIndex, DateOnly? CompletionDate, Preparation? Preparation,
-    bool Cancelled, bool OnHold, string? Instructions);
+    bool Cancelled, bool OnHold, string? Instructions, string Stage, bool Started, bool Fulfilled);
 public sealed record OrderEvent(string Status, DateTime AtUtc, string? By = null, int? Garment = null,
-    string? Reason = null, decimal Amount = 0, DateOnly? Date = null, DateOnly? PreviousDate = null, Guid? OfferId = null);
+    string? Reason = null, decimal Amount = 0, DateOnly? Date = null, DateOnly? PreviousDate = null, Guid? OfferId = null, MeasurementSnapshot? Previous = null);
 public sealed record OrderView(OrderSummary Order, string Phone, string Email, bool WalkIn, DateOnly? PreferredDate,
     OrderLine[] Items, List<GarmentView> Garments, List<OrderEvent> History, string? DeclineReason, int Revision,
-    decimal Subtotal, decimal Discount, decimal Charges, Guid? WalkInId);
+    decimal Subtotal, decimal Discount, decimal Charges, Guid? WalkInId, string Progress, bool Urgent, List<Alteration> Alterations);

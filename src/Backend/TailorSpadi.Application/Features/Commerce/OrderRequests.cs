@@ -267,7 +267,8 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
                 garments.Add(new($"{order.Number}-{index + 1:D2}", line,
                     order.CompletionDates.Length == 0 ? null : order.CompletionDates[index], preparation,
-                    changes.Cancelled.Contains(index), changes.OnHold.Contains(index), changes.Instructions.GetValueOrDefault(index)));
+                    changes.Cancelled.Contains(index), changes.OnHold.Contains(index), changes.Instructions.GetValueOrDefault(index),
+                    changes.Stage(index), changes.Production.ContainsKey(index), changes.Fulfilled(index)));
             }
         }
 
@@ -278,14 +279,16 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         }
 
         var pending = changes.PendingOffers().Select(row => row.RequestId).ToHashSet();
-        history.AddRange(changes.Events.Select(row => new OrderEvent(row.Action, row.AtUtc,
+        history.AddRange(changes.Events.Where(row => management || row.Action is not ("Mark urgent" or "Clear urgency"))
+            .Select(row => new OrderEvent(row.Action, row.AtUtc,
             row.Management ? "Tailor" : "Customer", row.Garment, row.Reason, row.Amount, row.Date, row.PreviousDate,
-            pending.Contains(row.RequestId) ? row.RequestId : null)));
+            pending.Contains(row.RequestId) ? row.RequestId : null, management ? row.Previous : null)));
         decimal subtotal = garments.Where(row => !row.Cancelled).Sum(row => lines[row.ItemIndex].Price);
         return new(Summary(order), order.Phone, order.Email, order.WalkInId.HasValue, order.PreferredDate,
             lines, garments, history, order.DeclineReason, order.Revision,
             subtotal, changes.DiscountFor(subtotal), order.Status == OrderStatus.Cancelled ? 0 : changes.Charges(),
-            management ? order.WalkInId : null);
+            management ? order.WalkInId : null, order.Status == OrderStatus.Accepted ? changes.Progress(order.Quantity) : order.Status.ToString(),
+            management && changes.Urgent, changes.Alterations);
     }
 
     private static ProblemException CartChanged() =>

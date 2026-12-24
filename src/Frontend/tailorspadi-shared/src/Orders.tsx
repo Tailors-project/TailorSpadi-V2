@@ -1,7 +1,7 @@
 import { convertLength, fabricLabel, useMeasurementSettings, type Unit } from './measurements';
 import type { Fabric } from './GarmentPreparation';
 import { lazy, Suspense, useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
@@ -48,6 +48,10 @@ export interface Item extends Preparation {
 }
 
 export interface OrderDetails {
+  progress: string;
+  urgent: boolean;
+  alterations: { id: string; garment: number; work: string; photos: string[]; status: string;
+    due?: string; charge: number; active: boolean; externalAgreement: boolean }[];
   subtotal: number;
   charges: number;
   discount: number;
@@ -60,9 +64,9 @@ export interface OrderDetails {
   items: Item[];
   revision: number;
   garments: { number: string; itemIndex: number; completionDate: string | null; preparation?: Preparation;
-    cancelled: boolean; onHold: boolean; instructions?: string }[];
+    stage: string; started: boolean; fulfilled: boolean; cancelled: boolean; onHold: boolean; instructions?: string }[];
   history: { status: string; atUtc: string; by?: string; reason?: string; garment?: number;
-    date?: string; previousDate?: string; amount: number; offerId?: string }[];
+    date?: string; previousDate?: string; amount: number; offerId?: string; previous?: { wearer: string; unit: string; values: Record<string, number>; required: string[]; guide?: string } }[];
   declineReason: string | null;
 }
 
@@ -108,6 +112,7 @@ function OrderList({ path, management }: { path: string; management: boolean }) 
       </div>
       <div className="order-heading">
         <Link className="page-action" to={path + '/designs'}>Custom designs and quotes</Link>
+        {management && <Link className="page-action" to="/backoffice/workshop">Workshop</Link>}
         {!management && <Link className="solid-action" to={path + '/designs/new'}>Request a design</Link>}
       </div>
       {query.isPending && <p role="status">Loading orders...</p>}
@@ -153,13 +158,15 @@ function OrderDetail({ path, id, management }: { path: string; id: string; manag
 }
 
 function OrderRecord({ details, management }: { details: OrderDetails; management: boolean }) {
+  const { state } = useLocation();
   const { order, items, preferredDate, garments, history, revision } = details;
   const { api } = useAuth();
   const client = useQueryClient();
   const settings = useMeasurementSettings(management).data;
   const [selected, setEditing] = useState<number | null>(null);
   const editing = selected !== null && order.status === 'Accepted' && !garments[selected]?.cancelled &&
-    !garments[selected]?.onHold ? selected : null;
+    !garments[selected]?.fulfilled && !garments[selected]?.onHold ? selected : null;
+  const [outcomes, setOutcomes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState('');
   const pending = order.status === 'Pending';
   const reviewing = management && pending;
@@ -188,11 +195,15 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         {details.phone && <a href={'tel:' + details.phone}>{details.phone}</a>}
         {details.email && <a href={'mailto:' + details.email}>{details.email}</a>}
       </div>}
+      {order.status === 'Accepted' && <div className="order-heading">
+        <strong>{details.urgent && 'Urgent · '}{details.progress}</strong>
+        {management && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
+      </div>}
       {preferredDate && <p>Preferred completion · {dateLabel(preferredDate)}</p>}
       {details.declineReason && <p className="order-panel">Reason for declining · {details.declineReason}</p>}
       {pending && !management && <p>Your tailor will review the order and confirm completion dates.</p>}
       <form onSubmit={event => { event.preventDefault(); if (reviewing) review.mutate(); }}>
-        {garments.map(({ number: label, itemIndex, completionDate, preparation, cancelled, onHold, instructions }, index) => {
+        {garments.map(({ number: label, itemIndex, completionDate, preparation, cancelled, onHold, instructions, stage, started, fulfilled }, index) => {
           const item = items[itemIndex];
           const current = preparation ?? { ...item, wearer: item.wearer || order.customerName };
           const unit = settings?.unit ?? current.unit ?? 'in';
@@ -200,7 +211,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
             !Object.keys(current.measurements).some(name => name.toLowerCase() === field.toLowerCase()));
           return (
             <section key={label} className="order-panel">
-              <small>{label}</small>
+              <div className="order-heading">
+                <small>{label}</small>
+                {!cancelled && completionDate && <span className="order-status">{stage}</span>}
+              </div>
               <div className="order-heading"><h2>{item.name}</h2><strong>{price(item.price)}</strong></div>
               {Object.entries(item.options).map(([key, value]) => <p key={key}>{key} · {value}</p>)}
               {cancelled && <p className="order-status" data-status="Cancelled">Garment cancelled</p>}
@@ -218,9 +232,9 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
               {!cancelled && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
-              {management && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
+              {management && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
-                  <GarmentPreparation online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
+                  <GarmentPreparation started={started} online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
                     original={item} current={current} settings={settings} close={() => setEditing(null)} />
                 </Suspense> :
                 <button type="button" disabled={editing !== null} onClick={() => setEditing(index)}>Edit measurements and fabric</button>)}
@@ -253,9 +267,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
           </div>
         </div>}
       </form>
+      <div aria-live="polite">{outcomes.map(message => <p key={message}>{message}</p>)}</div>
       {changeError && <p role="alert">{changeError}</p>}
       {editing === null && !review.isPending && <Suspense fallback={<p role="status">Loading order actions…</p>}>
-        <OrderChanges report={setChangeError} key={revision} details={details} management={management} />
+        <OrderChanges outcomes={setOutcomes} report={message => { setChangeError(message); setOutcomes([]); }} key={revision} details={details} management={management} />
       </Suspense>}
     </>
   );

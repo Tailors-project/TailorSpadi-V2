@@ -5,7 +5,12 @@ import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { price, shopToday, dateLabel, type Item, type OrderDetails } from './Orders';
 
-interface Command {
+import Production from './Production';
+import Alterations from './Alterations';
+
+export interface Command {
+  alterationId?: string;
+  photos?: string[];
   action: string;
   garment?: number;
   reason?: string;
@@ -15,7 +20,7 @@ interface Command {
   confirmed?: boolean;
 }
 
-export default function OrderChanges({ details, management, report }: { details: OrderDetails; management: boolean; report: (message: string) => void }) {
+export default function OrderChanges({ details, management, report, outcomes }: { outcomes: (messages: string[]) => void; details: OrderDetails; management: boolean; report: (message: string) => void }) {
   const { api } = useAuth();
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -25,7 +30,7 @@ export default function OrderChanges({ details, management, report }: { details:
   const [action, setAction] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const pending = order.status === 'Pending';
-  const accepted = order.status === 'Accepted';
+  const accepted = order.status === 'Accepted' && details.progress !== 'Fulfilled';
   const held = garments.some(row => row.onHold);
   const change = useMutation({
     mutationFn: (input: Command) => api.post(path + '/changes', { ...input, revision, requestId }),
@@ -62,7 +67,7 @@ export default function OrderChanges({ details, management, report }: { details:
     actions.push('Cancel');
   }
   if (accepted && !management) {
-    if (garments.some(row => !row.cancelled && !row.onHold)) actions.push('Request cancellation');
+    if (garments.some(row => !row.cancelled && !row.fulfilled && !row.onHold)) actions.push('Request cancellation');
     if (held) actions.push('Withdraw');
   }
 
@@ -70,11 +75,17 @@ export default function OrderChanges({ details, management, report }: { details:
   const specific = ['Reschedule', 'Set instructions', 'Propose instructions'].includes(action);
   const money = ['Discount', 'Percentage discount', 'Add charge', 'Propose charge'].includes(action);
   const targets = garments.map((row, index) => ({ ...row, index })).filter(row =>
-    !row.cancelled && (action === 'Cancel' || row.onHold === cancellationDecision));
+    !row.cancelled && !row.fulfilled && (action === 'Cancel' || row.onHold === cancellationDecision));
   const whole = !specific && targets.length === garments.filter(row => !row.cancelled).length;
   const offers = history.filter(event => event.offerId && (event.garment == null ||
-    !(garments[event.garment].cancelled || garments[event.garment].onHold)));
+    !(garments[event.garment].fulfilled || garments[event.garment].cancelled || garments[event.garment].onHold)));
   return <>
+    {accepted && management && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}
+    {management && !accepted && details.alterations.some(row => row.active) &&
+      <button disabled={change.isPending} onClick={() => change.mutate({ action: details.urgent ? 'Clear urgency' : 'Mark urgent' })}>
+        {details.urgent ? 'Clear urgency' : 'Mark urgent'}
+      </button>}
+    {garments.some(row => row.fulfilled) && <Alterations details={details} management={management} busy={change.isPending} change={change.mutate} />}
     {accepted && offers.map(event => <section className="order-panel" key={event.offerId}>
       <h2>{event.garment == null ? 'Extra charge · ' + price(event.amount) : 'New instructions · ' + garments[event.garment].number}</h2>
       <p>{event.reason}</p>
@@ -139,6 +150,9 @@ export default function OrderChanges({ details, management, report }: { details:
         {event.amount > 0 && <span> · {event.status === 'Percentage discount' ? event.amount + '%' : price(event.amount)}</span>}
         {event.date && <p>{event.previousDate && dateLabel(event.previousDate) + ' → '}{dateLabel(event.date)}</p>}
         {event.reason && <p>{event.reason}</p>}
+        {event.previous && <p>Before correction · {event.previous.wearer} · {Object.entries(event.previous.values)
+          .map(([name, value]) => name + ' ' + value + ' ' + event.previous!.unit).join(', ')}
+          {event.previous.required.length > 0 && ' · Required ' + event.previous.required.join(', ')} {event.previous.guide}</p>}
       </div>)}
     </details>
     <details className="order-panel">
