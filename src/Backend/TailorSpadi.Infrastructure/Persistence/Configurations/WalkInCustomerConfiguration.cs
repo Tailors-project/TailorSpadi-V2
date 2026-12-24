@@ -10,6 +10,8 @@ public sealed class WalkInCustomerConfiguration : IEntityTypeConfiguration<WalkI
     public void Configure(EntityTypeBuilder<WalkInCustomer> builder)
     {
         builder.ToTable("WalkInCustomers");
+        builder.Property(row => row.WearersJson).IsConcurrencyToken();
+        builder.Property(row => row.ConfirmedAtUtc).IsConcurrencyToken();
         builder.HasKey(customer => customer.Id);
         builder.Property(customer => customer.Name).HasMaxLength(160);
         builder.Property(customer => customer.Phone).HasMaxLength(30);

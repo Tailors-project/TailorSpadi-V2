@@ -29,6 +29,17 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+it('preserves original centimetres after repeated display changes and a label edit', async () => {
+  api.put.mockResolvedValue({ data: first });
+  renderPage(<MeasurementEditor profile={first} onCancel={vi.fn()} onSave={vi.fn()} />);
+  for (const unit of ['in', 'cm', 'in']) fireEvent.change(screen.getByLabelText('Measurement unit'), { target: { value: unit } });
+  fireEvent.change(screen.getByLabelText('Profile name'), { target: { value: 'Formal' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save profile' }));
+  await waitFor(() => expect(api.put).toHaveBeenCalledWith(measurementPath + '/a', expect.objectContaining({
+    name: 'Formal', unit: 'cm', values: { chest: 95 },
+  })));
+});
+
 it('loads the selected profile when switching directly between editors', async () => {
   api.put.mockResolvedValue({ data: second });
   renderPage(<CustomerAccount />);

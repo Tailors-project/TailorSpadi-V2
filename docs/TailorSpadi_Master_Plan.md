@@ -2,7 +2,7 @@
 
 TailorSpadi gives a tailoring business a branded online shop and a private workspace. A customer can choose a style and supply measurements online, or a tailor can record the same details for a walk-in. Both paths lead to one order that the team can track from cutting to pickup or delivery.
 
-**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6A adds order placement, snapshots, walk-in entry and owner decisions. Production tracking and subsequent modules remain planned. [Local setup and walkthrough](../README.md)
+**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6A adds order placement, snapshots, walk-in entry and owner decisions. Module 6B adds reusable wearer profiles, measurement history, private shop templates and garment fabric records. Production tracking and subsequent modules remain planned. [Local setup and walkthrough](../README.md)
 
 ## Phase 1 — Establish the platform
 
@@ -75,7 +75,7 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ## Phase 3 — Make, track and fulfill garments
 
-[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Module 6A covers submission and acceptance. The remaining work is planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
+[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Modules 6A and 6B cover submission, acceptance, wearers, measurements and fabric. Modules 6C–7D remain planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
 
 | Module | Deliverable | Completion check |
 | --- | --- | --- |

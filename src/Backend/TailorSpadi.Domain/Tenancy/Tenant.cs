@@ -6,6 +6,7 @@ public sealed class Tenant
     public const int FinalOnboardingStep = 4;
 
     public Guid Id { get; set; }
+    public string? MeasurementSettingsJson { get; set; }
     public string BusinessName { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
 

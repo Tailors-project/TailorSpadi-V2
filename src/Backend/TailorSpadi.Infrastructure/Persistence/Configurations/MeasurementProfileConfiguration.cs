@@ -10,6 +10,7 @@ public sealed class MeasurementProfileConfiguration : IEntityTypeConfiguration<M
     public void Configure(EntityTypeBuilder<MeasurementProfile> builder)
     {
         builder.ToTable("MeasurementProfiles");
+        builder.Property(row => row.ConfirmedAtUtc).IsConcurrencyToken();
         builder.HasKey(profile => profile.Id);
         builder.Property(profile => profile.Name).HasMaxLength(80);
         builder.Property(profile => profile.Unit).HasMaxLength(2);

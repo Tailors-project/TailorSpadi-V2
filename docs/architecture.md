@@ -112,7 +112,26 @@ endpoints require the business permission and the current tenant.
 Signed-in customers own their address book and reusable measurement profiles.
 Walk-in records belong to the shop. A cart line references its chosen profile,
 and the review response includes only the fields required by the garment.
-The customer can review selections before Module 6 introduces order submission.
+Customers can review selections before submitting an order. A deferred cart line
+keeps the profile reference for the wearer's name but shares no measurement values.
+
+### Wearers and fabric
+
+Customer profiles remain private to the signed-in user. Extra walk-in profiles
+live with their shop-owned contact. Measurements retain previous values and
+units when edited. An undated legacy record prompts review instead of assuming
+a recent confirmation. Shop settings start with editable templates and inches.
+The first settings save persists the review decision, including an empty list
+when all templates have been removed.
+
+The immutable submission stays separate from current preparation data indexed
+by garment position. Each preparation write checks the accepted status and
+order revision. The original receipt actor and UTC time survive subsequent
+edits. Customer responses exclude the actor and private fabric details. The
+gateway permits up to 5 MiB on the garment route for three base64 photos,
+each limited to 1 MB before re-encoding as a small WebP. Photos are stored
+with the preparation record. Review storage and response size for large batch
+orders before expanding photo limits.
 
 Guest carts use an opaque host-only cookie and a server-side record. On sign-in,
 the API merges a guest cart into the signed-in customer's cart for the same shop.

@@ -1,3 +1,4 @@
+import { History, measurementDue } from 'tailorspadi-shared';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -148,12 +149,14 @@ export function CustomerAccount() {
         {measurements.data?.length === 0 && !editor && <p>No saved measurement profiles yet.</p>}
         {measurements.data?.map((p) => (
           <div className="account-row" key={p.id}>
-            <strong>{p.name}</strong>
+            <strong>{[p.wearer, p.name].filter(Boolean).join(' · ')}</strong>
             <span>
               {Object.keys(p.values).length} measurements · {p.unit}
             </span>
-            <button aria-label={'Edit ' + p.name} onClick={() => setEditor(p)}>Edit</button>
-            <button aria-label={'Remove ' + p.name} onClick={() => void remove(measurementPath + '/' + p.id, p.name)}>Remove</button>
+            <button aria-label={'Edit ' + (p.name || p.wearer)} onClick={() => setEditor(p)}>Edit</button>
+            {measurementDue(p.confirmedAtUtc) && <p>Review and save to confirm your measurements.</p>}
+            <History versions={p.history} unit={p.unit} />
+            <button aria-label={'Remove ' + (p.name || p.wearer)} onClick={() => void remove(measurementPath + '/' + p.id, p.name || p.wearer || 'profile')}>Remove</button>
           </div>
         ))}
         {editor ? (

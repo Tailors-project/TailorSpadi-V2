@@ -11,6 +11,7 @@ public sealed class ShopOrderConfiguration : IEntityTypeConfiguration<ShopOrder>
     {
         builder.ToTable("ShopOrders", table => table.HasCheckConstraint("CK_ShopOrders_Customer",
             "(\"UserId\" IS NULL) <> (\"WalkInId\" IS NULL)"));
+        builder.Property(row => row.PreparationVersion).IsConcurrencyToken();
         builder.HasKey(order => order.Id);
         builder.HasOne<Tenant>().WithMany().HasForeignKey(order => order.TenantId).OnDelete(DeleteBehavior.Cascade);
         builder.HasIndex(order => new { order.TenantId, order.Number }).IsUnique();

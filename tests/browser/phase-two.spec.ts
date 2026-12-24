@@ -187,7 +187,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await page.getByRole('button', { name: 'Create profile' }).click();
     await page.getByLabel('Profile name').fill('My shirts');
     await page.getByLabel('Measurement unit').selectOption('in');
-    await page.getByLabel('Length (in)', { exact: true }).fill('38');
+    await page.getByRole('textbox', { name: 'Length (in) · Chest' }).fill('38');
     await page.getByRole('button', { name: 'Save profile' }).click();
     await expect(page.getByText(/Chest.*38 in/)).toBeVisible();
     await page.getByLabel('Instructions for this garment').fill('Add a chest pocket');

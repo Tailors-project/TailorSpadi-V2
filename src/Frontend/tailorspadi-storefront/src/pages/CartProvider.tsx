@@ -17,6 +17,12 @@ export interface CartLine {
   isAvailable: boolean;
   priceChanged: boolean;
   missingMeasurements: string[];
+  defer?: boolean;
+  wearer?: string | null;
+  confirmedAtUtc?: string | null;
+  fabricProvider?: string;
+  fabricPrice?: number | null;
+  measurementGuide?: string | null;
   requiredMeasurements: string[];
   measurements: Record<string, number>;
   unit: string | null;

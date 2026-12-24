@@ -1,6 +1,6 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Modules 6B–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Modules 6C–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
@@ -9,6 +9,13 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CartJourneyTests` against disposable PostgreSQL. The tests cover duplicate submission, stale prices, changes to reviewed measurement fields or values, unavailable cart lines, stable garment numbers, customer privacy, shop isolation and competing reviews.
 - Run `npm test` to check the forms, including recovery from a cart conflict without losing the requested date.
 - Run `npm run test:e2e -- tests/browser/orders.spec.ts` on the local HTTPS stack after migration. Two browser sessions submit a two-garment order, apply one completion date to both garments, verify customer visibility, create a walk-in order and decline another online order. This test uses temporary accounts and removes them on completion.
+
+## Module 6B verification
+
+- Open **Measurements** in the shop workspace. Review the preferred unit and starter templates, save a change and reload. Deleted templates stay deleted. Existing styles keep their unconfirmed fabric terms until the shop publishes a choice. New drafts default to customer supply.
+- Save multiple wearers on a walk-in or customer account. Use **Customize one** to assign different profiles to identical garments. Check the original unit after switching display units, and check history after changing a value. Profiles with no known date or at least one year since confirmation offer a review.
+- In an accepted order, open **Edit measurements and fabric**. Complete one garment, receive customer fabric, and check that other garments and saved profiles are untouched. The customer can see the receipt time. Only managers can see the receipt actor, photos, notes and leftovers through the management API.
+- Run the 6A checks above. The browser journey also saves a fraction, verifies a fabric photo through the gateway and reloads saved shop templates. Workshop transitions and combined receipt with production start belong to 6D.
 
 ## Payment records
 

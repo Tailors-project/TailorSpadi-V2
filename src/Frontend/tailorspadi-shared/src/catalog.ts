@@ -28,6 +28,9 @@ export interface StyleDetails {
   photos: StylePhoto[];
   options: StyleOption[];
   requiredMeasurements: string[];
+  fabricProvider?: string;
+  fabricPrice?: number | null;
+  measurementGuide?: string | null;
 }
 
 export interface PublicStyle {

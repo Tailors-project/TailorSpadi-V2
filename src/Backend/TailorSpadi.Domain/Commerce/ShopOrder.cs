@@ -23,7 +23,9 @@ public sealed class ShopOrder : ITenantOwned
     public DateTime SubmittedAtUtc { get; init; }
     public string ItemsJson { get; init; } = "[]";
     public OrderStatus Status { get; private set; }
-    public int Revision => ReviewedAtUtc.HasValue ? 2 : 1;
+    public string PreparationJson { get; set; } = "{}";
+    public int PreparationVersion { get; set; }
+    public int Revision => (ReviewedAtUtc.HasValue ? 2 : 1) + PreparationVersion;
     public Guid? ReviewedBy { get; private set; }
     public DateTime? ReviewedAtUtc { get; private set; }
     public string? DeclineReason { get; private set; }

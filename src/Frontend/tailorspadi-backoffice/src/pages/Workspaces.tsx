@@ -1,14 +1,16 @@
 import { lazy, Suspense, useState } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
+import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { Categories } from '../catalog/Categories';
 import { StyleEditor } from '../catalog/StyleEditor';
 import { StudioSidebar } from './StudioSidebar';
-import { CustomerDetail, Customers } from './Customers';
 import '../studio.css';
 
+const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
+const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
+const MeasurementSettingsPage = lazy(() => import('./MeasurementSettingsPage'));
 const WalkInOrder = lazy(() => import('./WalkInOrder'));
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
@@ -57,6 +59,7 @@ export function PlatformHome() {
 
 /** Tenant host backoffice landing for owners, managers and staff. */
 function WorkspaceHome() {
+  const settings = useMeasurementSettings();
   const { api, session } = useAuth();
   const tenant = useTenant();
   const [error, setError] = useState<string | null>(null);
@@ -84,6 +87,10 @@ function WorkspaceHome() {
         <h1>Your workspace</h1>
       </header>
       {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
+        {settings.data?.reviewNeeded && <Link to="/backoffice/measurements">
+          <strong>Review measurement settings</strong>
+          <span>Check your units, starter templates and existing fabric arrangements.</span>
+        </Link>}
         <Link to="/backoffice/orders">
           <strong>Orders</strong>
           <span>Review requests and create walk-in orders</span>
@@ -128,6 +135,7 @@ export function TenantBackoffice() {
     <Routes>
       <Route index element={<WorkspaceHome />} />
       {owner && <>
+        <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={
           <Suspense fallback={<p role="status">Loading walk-in form...</p>}>
             <WalkInOrder />
@@ -139,8 +147,8 @@ export function TenantBackoffice() {
         <Route path="styles/:id/edit" element={<StyleEditor />} />
         <Route path="styles/:id" element={<StyleEditor />} />
         <Route path="categories" element={<Categories />} />
-        <Route path="customers" element={<Customers />} />
-        <Route path="customers/:kind/:id" element={<CustomerDetail />} />
+        <Route path="customers" element={<Suspense fallback={<p role="status">Loading customers...</p>}><Customers /></Suspense>} />
+        <Route path="customers/:kind/:id" element={<Suspense fallback={<p role="status">Loading customer...</p>}><CustomerDetail /></Suspense>} />
       </>}
       <Route path="*" element={<section><h1>Page unavailable</h1><Link className="page-action page-back" to="/backoffice">Return to workspace</Link></section>} />
     </Routes>

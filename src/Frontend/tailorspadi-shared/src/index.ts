@@ -3,6 +3,7 @@ export * from './hosts';
 export * from './password';
 export * from './phone';
 export * from './session';
+export * from './measurements';
 export * from './http';
 export * from './AuthProvider';
 export * from './guards';

@@ -18,6 +18,9 @@ public sealed class SkiaImageProcessor(IOptions<StorageOptions> options) : IImag
     public ProcessedImage ProcessGarmentPhoto(byte[] content) =>
         Process(content, options.Value.GarmentPhotoMaxEdge, SKEncodedImageFormat.Webp, 86, "image/webp", ".webp");
 
+    public ProcessedImage ProcessFabricPhoto(byte[] content) =>
+        Process(content, 480, SKEncodedImageFormat.Webp, 80, "image/webp", ".webp");
+
     private ProcessedImage Process(byte[] content, int maxEdge, SKEncodedImageFormat format, int quality, string contentType, string extension)
     {
         StorageOptions limits = options.Value;

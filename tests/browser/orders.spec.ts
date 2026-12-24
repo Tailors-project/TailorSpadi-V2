@@ -55,7 +55,32 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await studio.screenshot({ path: 'artifacts/order-review.png', fullPage: true });
     await studio.getByRole('button', { name: 'Accept order' }).click();
     await expect(studio.getByText('Accepted', { exact: true })).toBeVisible();
+    await studio.getByRole('button', { name: 'Edit measurements and fabric' }).first().click();
+    await studio.getByLabel('Wearer’s full name').fill('Tola Okafor');
+    await studio.getByRole('textbox', { name: 'Chest (in)', exact: true }).fill('34 1/8');
+    await studio.getByLabel('Record fabric received now').check();
+    await studio.getByText('Add fabric details').click();
+    await studio.getByLabel('Fabric type').fill('Linen');
+    await studio.getByLabel('Private fabric notes').fill('Private shelf 2');
+    // Exercise the gateway limit with a valid image padded to just under the 1 MB photo limit.
+    const sample = await studio.screenshot({ clip: { x: 0, y: 0, width: 32, height: 32 } });
+    await studio.getByLabel('Fabric photos').setInputFiles({
+      name: 'fabric.png', mimeType: 'image/png', buffer: Buffer.concat([sample, Buffer.alloc(820000)]),
+    });
+    await expect(studio.getByAltText('Fabric sample 1')).toBeVisible();
+    await expectFitsViewport(studio);
+    await studio.screenshot({ path: 'artifacts/garment-preparation.png', fullPage: true });
+    await studio.getByRole('button', { name: 'Save garment' }).click();
+    await expect(studio.getByText(/Fabric received ·/)).toHaveCount(1);
+    await studio.getByRole('button', { name: 'Edit measurements and fabric' }).first().click();
+    await studio.getByText('Add fabric details').click();
+    await expect(studio.getByAltText('Fabric sample 1')).toHaveAttribute('src', /^data:image\/webp/);
+    await expect(studio.getByLabel('Private fabric notes')).toHaveValue('Private shelf 2');
+    await studio.getByRole('button', { name: 'Cancel', exact: true }).click();
     await page.reload();
+    await expect(page.getByText(/Tola Okafor/)).toBeVisible();
+    await expect(page.getByText('Chest · 34.125 in')).toBeVisible();
+    await expect(page.getByText('Measurements pending · Chest')).toHaveCount(1);
     await expect(page.getByText('Due 13 Jun 2099')).toHaveCount(2);
     await page.getByRole('link', { name: 'All orders' }).click();
     await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
@@ -75,6 +100,34 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expect(studio.getByText('Chest · 38 in')).toBeVisible();
     await expectFitsViewport(studio);
 
+    await studio.goto(shop + '/backoffice/customers');
+    await studio.getByRole('link', { name: 'View Bola' }).click();
+    await studio.getByRole('button', { name: 'Add wearer' }).click();
+    await studio.getByLabel('Wearer’s full name').fill('Bisi Ade');
+    await studio.getByRole('button', { name: 'Add measurement' }).click();
+    await studio.getByLabel('Measurement 1', { exact: true }).fill('Waist');
+    await studio.getByRole('textbox', { name: 'Value (in) · Waist' }).fill('28');
+    await studio.getByRole('button', { name: 'Add ½ in to Waist' }).click();
+    await studio.getByRole('button', { name: 'Save wearer' }).click();
+    await expect(studio.getByRole('heading', { name: 'Bisi Ade' })).toBeVisible();
+    await studio.getByRole('link', { name: 'New order' }).click();
+    const wearers = studio.getByRole('combobox', { name: 'Wearer', exact: true });
+    await expect(wearers).toBeVisible();
+    await expect(wearers.getByRole('option', { name: 'Bisi Ade' })).toHaveCount(1);
+    await wearers.selectOption({ label: 'Bisi Ade' }, { timeout: 10000 });
+    await expect(studio.getByText('Waist · 28.5 in')).toBeVisible();
+    await wearers.selectOption({ index: 0 });
+    await studio.goto(shop + '/backoffice/measurements');
+    await studio.getByRole('button', { name: 'Add template' }).click();
+    await studio.getByLabel('Template name').last().fill('Kaftan');
+    await studio.getByLabel('Measurements, separated by commas').last().fill('Chest, Back length');
+    await studio.getByRole('button', { name: 'Save settings' }).click();
+    await expect(studio.getByText('Settings saved.')).toBeVisible();
+    await expectFitsViewport(studio);
+    await studio.reload();
+    await expect(studio.getByLabel('Template name').last()).toHaveValue('Kaftan');
+    await studio.goto(shop + '/backoffice/orders');
+
     await page.goto(shop + '/styles');
     await page.getByRole('heading', { name: 'Linen shirt' }).click();
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
@@ -82,7 +135,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await page.getByRole('link', { name: 'Continue with 1 available item' }).click();
     await page.getByRole('button', { name: 'Place order' }).click();
     await expect(page.getByText('Pending approval', { exact: true })).toBeVisible();
-    await studio.getByRole('link', { name: 'All orders' }).click();
+    await studio.reload();
     await studio.getByRole('link', { name: /Ada Okafor.*Pending approval/ }).click();
     await studio.getByRole('button', { name: 'Decline order' }).click();
     await studio.getByLabel('Reason shown to the customer').fill('Fully booked this month');

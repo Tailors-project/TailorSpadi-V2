@@ -99,6 +99,13 @@ public static class CommerceEndpoints
     {
         var shop = app.MapGroup("/api/customer/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantUser);
         var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.ManageBusiness);
+        settings.MapGet("", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetMeasurementSettings(), ct)));
+        settings.MapPut("", async (MeasurementSettings input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveMeasurementSettings(input), ct)));
+        business.MapPut("/{id:guid}/garments/{index:int}", async (Guid id, int index, PreparationInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new PrepareGarment(id, index, input), ct)));
         MapOrderQueries(shop, false);
         MapOrderQueries(business, true);
         shop.MapPost("", async (CheckoutInput input, IMediator mediator, CancellationToken ct) =>
@@ -126,6 +133,10 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
         directory.MapGet("/{kind}/{id:guid}", async (string kind, Guid id, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetShopCustomer(kind, id), ct)));
+        directory.MapPost("/{id:guid}/wearers", async (Guid id, MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkInWearer(id, null, input), ct)));
+        directory.MapPut("/{id:guid}/wearers/{wearer:guid}", async (Guid id, Guid wearer, MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkInWearer(id, wearer, input), ct)));
         directory.MapPost("", async (WalkInInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new SaveWalkIn(null, input), ct)));
         directory.MapPut("/{id:guid}", async (Guid id, WalkInInput input, IMediator mediator, CancellationToken ct) =>

@@ -1,4 +1,6 @@
-import { useState } from 'react';
+import { convertLength, fabricLabel, useMeasurementSettings, type Unit } from './measurements';
+import type { Fabric } from './GarmentPreparation';
+import { lazy, Suspense, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -15,16 +17,29 @@ export interface OrderSummary {
   submittedAtUtc: string;
 }
 
-interface Item {
+const GarmentPreparation = lazy(() => import('./GarmentPreparation'));
+
+export interface Preparation {
+  wearer: string;
+  fabricProvider: string;
+  measurementGuide?: string;
+  requiredMeasurements: string[];
+  measurements: Record<string, number>;
+  unit: Unit | null;
+  receivedAtUtc?: string;
+  fabric?: Fabric;
+}
+
+export interface Item extends Preparation {
+  styleId?: string;
+  fabricPrice?: number;
   name: string;
   quantity: number;
   price: number;
   productionDays: number | null;
   instructions: string;
   options: Record<string, string>;
-  requiredMeasurements: string[];
-  measurements: Record<string, number>;
-  unit: string | null;
+
 }
 
 interface OrderDetails {
@@ -35,7 +50,7 @@ interface OrderDetails {
   preferredDate: string | null;
   items: Item[];
   revision: number;
-  garments: { number: string; itemIndex: number; completionDate: string | null }[];
+  garments: { number: string; itemIndex: number; completionDate: string | null; preparation?: Preparation }[];
   history: { status: string; atUtc: string }[];
   declineReason: string | null;
 }
@@ -125,6 +140,8 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
   const { order, items, preferredDate, garments, history, revision } = details;
   const { api } = useAuth();
   const client = useQueryClient();
+  const settings = useMeasurementSettings(management).data;
+  const [editing, setEditing] = useState<number | null>(null);
   const pending = order.status === 'Pending';
   const reviewing = management && pending;
   const [declining, setDeclining] = useState(false);
@@ -156,19 +173,33 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
       {details.declineReason && <p className="order-panel">Reason for declining · {details.declineReason}</p>}
       {pending && !management && <p>Your tailor will review the order and confirm completion dates.</p>}
       <form onSubmit={event => { event.preventDefault(); if (reviewing) review.mutate(); }}>
-        {garments.map(({ number: label, itemIndex, completionDate }, index) => {
+        {garments.map(({ number: label, itemIndex, completionDate, preparation }, index) => {
           const item = items[itemIndex];
-          const missing = item.requiredMeasurements.filter(field => item.measurements[field] === undefined);
+          const current = preparation ?? { ...item, wearer: item.wearer || order.customerName };
+          const unit = settings?.unit ?? current.unit ?? 'in';
+          const missing = current.requiredMeasurements.filter(field =>
+            !Object.keys(current.measurements).some(name => name.toLowerCase() === field.toLowerCase()));
           return (
             <section key={label} className="order-panel">
               <small>{label}</small>
               <div className="order-heading"><h2>{item.name}</h2><strong>{price(item.price)}</strong></div>
               {Object.entries(item.options).map(([key, value]) => <p key={key}>{key} · {value}</p>)}
               {item.instructions && <p>{item.instructions}</p>}
-              {Object.entries(item.measurements).map(([key, value]) =>
-                <span className="order-measure" key={key}>{key} · {value} {item.unit}</span>)}
+              <p>For {current.wearer} · {fabricLabel(current.fabricProvider)}</p>
+              {item.fabricPrice != null && <p>Sewing {price(item.price - item.fabricPrice)} · Fabric {price(item.fabricPrice)}</p>}
+              {current.receivedAtUtc ? <p>Fabric received · {new Date(current.receivedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</p>
+                : current.fabricProvider === 'customer' && <p>Awaiting customer fabric</p>}
+              {current.measurementGuide && <p>{current.measurementGuide}</p>}
+              {Object.entries(current.measurements).map(([key, value]) =>
+                <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
               {missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
+              {management && order.status === 'Accepted' && (editing === index ?
+                <Suspense fallback={<p role="status">Loading garment...</p>}>
+                  <GarmentPreparation key={revision} orderId={order.id} revision={revision} index={index}
+                    original={item} current={current} settings={settings} close={() => setEditing(null)} />
+                </Suspense> :
+                <button type="button" disabled={editing !== null} onClick={() => setEditing(index)}>Edit measurements and fabric</button>)}
               {reviewing && !declining && <>
                 <label>Completion date for garment {index + 1}
                   <input required type="date" min={today} value={dates[index]} disabled={review.isPending}

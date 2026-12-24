@@ -1,15 +1,18 @@
 import { useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
+import { convertLength, measurementDue, useMeasurementSettings, TemplatePicker, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
 import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 import type { Customer } from './Customers';
 
 function garment(date = '') {
-  return { key: crypto.randomUUID(), name: '', price: '', completionDate: date, instructions: '' };
+  return { key: crypto.randomUUID(), name: '', price: '', completionDate: date, instructions: '', wearerId: '', fields: '', fabricProvider: 'undecided',
+    fabricPrice: '', defer: false, measurementGuide: '' };
 }
 
 export default function WalkInOrder() {
+  const settings = useMeasurementSettings().data;
+  const unit = settings?.unit ?? 'in';
   const { api, session } = useAuth();
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -18,7 +21,7 @@ export default function WalkInOrder() {
   const [search, setSearch] = useState('');
   const [walkInId, setWalkInId] = useState(params.get('customer') ?? '');
   const [items, setItems] = useState(() => [garment()]);
-  const release = useUnsavedChanges(items.some(item => !!(item.name || item.price || item.completionDate || item.instructions)));
+  const release = useUnsavedChanges(items.some(item => !!(item.name || item.price || item.completionDate || item.instructions || item.wearerId || item.fields || item.fabricProvider !== 'undecided' || item.defer || item.measurementGuide)));
   const customers = useQuery({
     queryKey: ['backoffice', 'customers', 'walk-in', session?.user.id, walkInId, search],
     queryFn: async ({ signal }) => {
@@ -32,8 +35,12 @@ export default function WalkInOrder() {
   });
   const create = useMutation({
     mutationFn: async () => (await api.post<OrderSummary>('/backoffice/orders', {
-      requestId, walkInId, garments: items.map(({ name, completionDate, instructions, price }) =>
-        ({ name, completionDate, instructions, price: Number(price) })),
+      requestId, walkInId, garments: items.map(item => ({
+        name: item.name, completionDate: item.completionDate, instructions: item.instructions, price: Number(item.price),
+        wearerId: item.wearerId || null, requiredMeasurements: item.fields.split(',').map(name => name.trim()).filter(Boolean),
+        fabricProvider: item.fabricProvider, fabricPrice: item.fabricPrice ? Number(item.fabricPrice) : null,
+        defer: item.defer, measurementGuide: item.measurementGuide,
+      })),
     })).data,
     onSuccess: order => {
       release();
@@ -50,7 +57,7 @@ export default function WalkInOrder() {
         <h2>Customer</h2>
         {walkInId ? <div className="order-heading">
           {selected && <strong>{selected.name} {selected.phone}</strong>}
-          <button disabled={create.isPending} onClick={() => setWalkInId('')}>Change customer</button>
+          <button disabled={create.isPending} onClick={() => { setWalkInId(''); setItems(items.map(item => ({ ...item, wearerId: '', defer: false }))); }}>Change customer</button>
         </div> : <>
           <label>Search walk-ins<input type="search" value={search} placeholder="Name or phone" maxLength={160}
             onChange={e => setSearch(e.target.value)} /></label>
@@ -61,8 +68,7 @@ export default function WalkInOrder() {
         </>}
         {customers.isLoading && <p role="status">Loading customers...</p>}
         {customers.isError && <p role="alert">{toProblem(customers.error).title} <button onClick={() => void customers.refetch()}>Retry</button></p>}
-        {selected && Object.entries(selected.measurements).map(([field, value]) =>
-          <span className="order-measure" key={field}>{field} · {value} {selected.unit}</span>)}
+
       </section>
       <form onSubmit={e => { e.preventDefault(); if (selected) create.mutate(); }}>
         <fieldset disabled={create.isPending}>
@@ -70,6 +76,9 @@ export default function WalkInOrder() {
             function update(change: Partial<typeof item>) {
               setItems(items.map(row => row.key === item.key ? { ...row, ...change } : row));
             }
+            const wearer = selected && selected.wearers?.find(row => row.id === item.wearerId);
+            const values = selected ? (wearer && wearer.values) || selected.measurements : {};
+            const source = selected && ((wearer && wearer.unit) || selected.unit);
             return <section className="order-panel" key={item.key} aria-labelledby={item.key}>
               <div className="order-heading">
                 <h2 id={item.key}>Garment {index + 1}</h2>
@@ -89,6 +98,38 @@ export default function WalkInOrder() {
                 onClick={() => setItems(items.map(row => ({ ...row, completionDate: item.completionDate })))}>
                 Apply date to all garments
               </button>}
+              {selected && <>
+                <label>Wearer
+                  <select value={item.wearerId} onChange={e => update({ wearerId: e.target.value, defer: false })}>
+                    <option value="">{selected.name}</option>
+                    {selected.wearers?.map(row => <option key={row.id} value={row.id}>{row.wearer} {row.name}</option>)}
+                  </select>
+                </label>
+                <Link className="page-action" to={'/backoffice/customers/walk-in/' + selected.id}>Manage wearers</Link>
+                {!item.defer && Object.entries(values).map(([field, value]) =>
+                  <span className="order-measure" key={field}>{field} · {convertLength(value, source || unit, unit)} {unit}</span>)}
+                {!item.defer && Object.keys(values).length > 0 && measurementDue(wearer ? wearer.confirmedAtUtc : selected.confirmedAtUtc) &&
+                  <p>Review or update these measurements in Manage wearers, or provide them later.</p>}
+                <label className="studio-check"><input type="checkbox" checked={item.defer} onChange={e => update({ defer: e.target.checked })} />
+                  Provide measurements later</label>
+              </>}
+              <label>Fabric provider
+                <select value={item.fabricProvider} onChange={e => update({ fabricProvider: e.target.value, fabricPrice: '' })}>
+                  <option value="undecided">Decide later</option><option value="customer">Customer</option><option value="tailor">Tailor</option>
+                </select>
+              </label>
+              {item.fabricProvider === 'tailor' && <label>Fabric portion (₦, optional)
+                <input type="number" min="0" step=".01" max={item.price} value={item.fabricPrice} onChange={e => update({ fabricPrice: e.target.value })} />
+              </label>}
+              <details><summary>Measurement requirements</summary>
+                <TemplatePicker settings={settings} apply={template => update({ fields: template.fields.join(', '), measurementGuide: template.guide ?? '' })} />
+                <label>Required fields, separated by commas
+                  <input value={item.fields} placeholder="Chest, Waist" onChange={e => update({ fields: e.target.value })} />
+                </label>
+                <label>Measurement instructions (optional)
+                  <textarea maxLength={1000} value={item.measurementGuide} onChange={e => update({ measurementGuide: e.target.value })} />
+                </label>
+              </details>
               <label>Sewing instructions (optional)<textarea maxLength={1000} value={item.instructions}
                 onChange={e => update({ instructions: e.target.value })} /></label>
             </section>;

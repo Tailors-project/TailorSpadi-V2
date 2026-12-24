@@ -66,6 +66,7 @@ public sealed class CartService(IAppDbContext db, CommerceAccess access)
         {
             Quantity = input.Quantity,
             ProfileId = input.ProfileId,
+            Defer = input.ProfileId.HasValue && (input.Defer ?? (line.ProfileId == input.ProfileId && line.Defer)),
             Instructions = CommerceInput.Text(input.Instructions, 1000, "instructions", required: false),
             Options = options,
             AcceptedPrice = price

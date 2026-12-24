@@ -236,6 +236,80 @@ public sealed class CartJourneyTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal("Fully booked", Read<OrderView>(await App.GetAsync(host, $"{orders}/{order.Id}", buyer)).DeclineReason);
     }
 
+    [Fact]
+    public async Task WearersSettingsAndFabricRemainPrivateAndPreservePreviousValues()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        string buyer = (await App.LoginAsync(host, await App.RegisterCustomerAsync(host))).AccessToken;
+        const string settings = "/api/backoffice/measurement-settings";
+        const string customers = "/api/backoffice/customers";
+        const string orders = "/api/backoffice/orders";
+        const string profiles = "/api/customer/measurements";
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, settings, buyer)).Status);
+        var defaults = Read<MeasurementSettings>(await App.GetAsync(host, settings, owner));
+        Assert.Equal("in", defaults.Unit);
+        Assert.True(defaults.ReviewNeeded);
+        Assert.NotEmpty(defaults.Templates);
+        var update = defaults with { Unit = "cm", Templates = [new("Shirt", ["Chest"], null), new("Top", ["chest"], null)] };
+        var saved = Read<MeasurementSettings>(await App.PutAsync(host, settings, update, owner));
+        Assert.False(saved.ReviewNeeded);
+        Assert.Single(saved.Fields);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PutAsync(host, settings, update, owner)).Status);
+        var values = new MeasurementInput("", "in", new() { ["Chest"] = 31.125m }, "Ada Obi");
+        var profile = Read<MeasurementView>(await App.PostAsync(host, profiles, values, buyer));
+        var confirmed = Read<MeasurementView>(await App.PutAsync(host, $"{profiles}/{profile.Id}",
+            values with { Confirm = true, ExpectedConfirmation = profile.ConfirmedAtUtc }, buyer));
+        Assert.Empty(confirmed.History);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PutAsync(host, $"{profiles}/{profile.Id}",
+            values with { ExpectUndated = true }, buyer)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PutAsync(host, $"{profiles}/{profile.Id}", values with { Confirm = true }, buyer)).Status);
+        var shirt = await PublishAsync(host, owner, StyleDetails.Empty with { Name = "Family shirt", Price = 6500, RequiredMeasurements = ["Chest"] });
+        var cart = Read<CartView>(await App.PostAsync(host, Items,
+            new { styleId = shirt.Id, quantity = 1, profileId = profile.Id }, buyer, cookieGuard: true));
+        var line = Assert.Single(cart.Items);
+        Assert.Equal(31.125m, line.Measurements["Chest"]);
+        var deferred = Read<CartView>(await App.SendAsync(HttpMethod.Put, host, $"{Items}/{line.Id}",
+            new { quantity = 1, profileId = profile.Id, defer = true, expectedRevision = cart.Revision }, buyer, cookieGuard: true));
+        var family = Assert.Single(deferred.Items);
+        Assert.Equal("Ada Obi", family.Wearer);
+        Assert.True(family.Defer);
+        Assert.Empty(family.Measurements);
+        var changed = Read<MeasurementView>(await App.PutAsync(host, $"{profiles}/{profile.Id}",
+            values with { Unit = "cm", Values = new() { ["Chest"] = 90 } }, buyer));
+        Assert.Equal(31.125m, Assert.Single(changed.History).Values["Chest"]);
+        Assert.Equal("in", changed.History[0].Unit);
+        Assert.NotNull(changed.ConfirmedAtUtc);
+        var customer = Read<CustomerEntry>(await App.PostAsync(host, customers, new { name = "Bola", unit = "cm" }, owner));
+        string path = $"{customers}/{customer.Id}/wearers";
+        var wearer = Read<MeasurementView>(await App.PostAsync(host, path, values, owner));
+        var due = new DateOnly(2099, 5, 6);
+        var request = new WalkInOrderInput(Guid.NewGuid(), customer.Id,
+            [new("Shirt", 5000, due, null, wearer.Id, ["Chest", "Sleeve"], "customer")]);
+        var order = Read<OrderSummary>(await App.PostAsync(host, orders, request, owner));
+        await App.PutAsync(host, $"{path}/{wearer.Id}", values with { Wearer = "New Name", Values = [] }, owner);
+        var detail = Read<OrderView>(await App.GetAsync(host, $"{orders}/{order.Id}", owner));
+        Assert.Equal("Ada Obi", detail.Items[0].Wearer);
+        Assert.Equal(31.125m, detail.Items[0].Measurements["Chest"]);
+        string garment = $"{orders}/{order.Id}/garments/0";
+        var receipt = new PreparationInput(detail.Revision, "Ada Obi", ["Chest"], values.Values, "in", "customer", true,
+            new("Linen", "Blue", 3, "yards", null, 1, "stored", []), null);
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PutAsync(host, garment, receipt with { FabricProvider = "tailor" }, owner)).Status);
+        var result = Read<OrderView>(await App.PutAsync(host, garment, receipt, owner));
+        var preparation = Assert.Single(result.Garments).Preparation!;
+        Assert.NotNull(preparation.ReceivedAtUtc);
+        Assert.NotNull(preparation.ReceivedBy);
+        Assert.Equal("stored", preparation.Fabric!.Disposition);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PutAsync(host, garment, receipt, owner)).Status);
+        var other = await App.OnboardTenantAsync("Second Studio");
+        string otherHost = other.Subdomain + ".localhost";
+        string otherOwner = (await App.LoginAsync(otherHost, other.Owner)).AccessToken;
+        Assert.Equal("in", Read<MeasurementSettings>(await App.GetAsync(otherHost, settings, otherOwner)).Unit);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync(otherHost, path, values, otherOwner)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.PutAsync(otherHost, garment, receipt, otherOwner)).Status);
+    }
+
     private async Task<ManagedStyle> PublishAsync(string host, string owner, StyleDetails details, ManagedStyle? style = null)
     {
         style ??= Read<ManagedStyle>(await App.PostAsync(host, Manage, bearer: owner));

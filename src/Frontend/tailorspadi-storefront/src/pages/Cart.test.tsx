@@ -61,6 +61,8 @@ it('clears a garment profile and skips the missing fields editor when assignment
     <ProfilePicker selected="a" required={['Chest']} busy={false} onSelect={onSelect} />
   </QueryClientProvider>);
   await screen.findByText('Second');
+  fireEvent.click(screen.getByRole('button', { name: 'Provide later' }));
+  expect(onSelect).toHaveBeenCalledWith('a', true);
   const select = screen.getByRole('combobox');
   fireEvent.change(select, { target: { value: '' } });
   expect(onSelect).toHaveBeenCalledWith(null);

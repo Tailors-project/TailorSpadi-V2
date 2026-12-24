@@ -9,9 +9,10 @@ public sealed record StyleOption(string Name, StyleOptionValue[] Values);
 
 public sealed record StyleDetails(
     string Name, string Description, Guid? CategoryId, decimal? Price, decimal? PreviousPrice, string Currency,
-    int? ProductionDays, bool Available, StylePhoto[] Photos, StyleOption[] Options, string[] RequiredMeasurements)
+    int? ProductionDays, bool Available, StylePhoto[] Photos, StyleOption[] Options, string[] RequiredMeasurements,
+    string FabricProvider = "undecided", decimal? FabricPrice = null, string? MeasurementGuide = null)
 {
-    public static StyleDetails Empty => new("", "", null, null, null, "NGN", null, true, [], [], []);
+    public static StyleDetails Empty => new("", "", null, null, null, "NGN", null, true, [], [], [], "customer");
     internal string ToSnapshot() => JsonSerializer.Serialize(this);
     internal static StyleDetails Read(string json) => JsonSerializer.Deserialize<StyleDetails>(json)!;
 }

@@ -248,6 +248,14 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ConfirmedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("HistoryJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasMaxLength(80)
@@ -264,6 +272,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("ValuesJson")
                         .IsRequired()
                         .HasColumnType("jsonb");
+
+                    b.Property<string>("Wearer")
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -314,6 +325,14 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
                     b.Property<DateOnly?>("PreferredDate")
                         .HasColumnType("date");
+
+                    b.Property<string>("PreparationJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("PreparationVersion")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
 
                     b.Property<int>("Quantity")
                         .HasColumnType("integer");
@@ -413,10 +432,18 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<DateTime?>("ConfirmedAtUtc")
+                        .IsConcurrencyToken()
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
+
+                    b.Property<string>("HistoryJson")
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.Property<string>("MeasurementsJson")
                         .IsRequired()
@@ -439,6 +466,11 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(2)
                         .HasColumnType("character varying(2)");
+
+                    b.Property<string>("WearersJson")
+                        .IsConcurrencyToken()
+                        .IsRequired()
+                        .HasColumnType("text");
 
                     b.HasKey("Id");
 
@@ -736,6 +768,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("LogoStorageKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
+
+                    b.Property<string>("MeasurementSettingsJson")
+                        .HasColumnType("text");
 
                     b.Property<int>("OnboardingStep")
                         .HasColumnType("integer");

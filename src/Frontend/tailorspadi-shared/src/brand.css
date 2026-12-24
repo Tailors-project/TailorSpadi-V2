@@ -161,3 +161,30 @@ body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offs
 .order-page input, .order-page textarea, .cart-summary input { max-width: 100%; min-width: 0; }
 .cart-summary form { display: grid; gap: .85rem; min-width: 0; }
 .cart-summary form p { margin: 0; font-size: .94rem; }
+
+.length-input { min-width: 0; }
+.length-input > div { display: flex; flex-wrap: wrap; gap: .25rem; margin-top: .35rem; }
+.length-input > div > button { min-height: 2.5rem; min-width: 2.5rem; padding: .25rem .45rem; font-size: .94rem; }
+.order-panel summary, .account-row summary, .studio-panel summary {
+  cursor: pointer;
+  padding-block: .6rem;
+  font-weight: 600;
+}
+.preparation, .preparation details[open], .order-panel details[open] {
+  display: grid;
+  min-width: 0;
+  gap: .85rem;
+}
+.order-page .preparation {
+  border-top: 1px solid #cedbd3;
+  padding-top: 1rem;
+  margin-block: 1rem;
+}
+.preparation img { border-radius: .5rem; margin-inline-end: .8rem; }
+.order-panel > strong { display: block; }
+.order-panel > button, .order-panel select, .preparation input { max-width: 100%; }
+.order-panel > button { white-space: normal; }
+@media (max-width: 36rem) {
+  .studio .studio-choice:has(.length-input), .shop-main .measure-row:has(.length-input) { grid-template-columns: minmax(0, 1fr); }
+  .length-input > div > button { min-height: 2.75rem; min-width: 2.75rem; }
+}

@@ -1,4 +1,5 @@
 using System.Net.Mail;
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -8,7 +9,7 @@ using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
-public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access)
+public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access, TimeProvider clock)
 {
     public async Task<List<CustomerEntry>> ListAsync(string? search, CancellationToken ct)
     {
@@ -79,19 +80,28 @@ public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access)
             throw ProblemException.BadRequest("invalid_email", "Enter a valid email address.");
         }
 
-        CommerceInput.CheckUnit(input.Unit);
-        customer.Unit = input.Unit;
-        customer.MeasurementsJson = CommerceInput.Measurements(input.Measurements ?? []);
+        var current = id.HasValue ? new MeasurementView(customer.Id, "", customer.Unit,
+            CommerceInput.ReadMeasurements(customer.MeasurementsJson), customer.Name, customer.ConfirmedAtUtc,
+            JsonSerializer.Deserialize<MeasurementVersion[]>(customer.HistoryJson)!) : null;
+        var updated = MeasurementRecords.Update(customer.Id, current,
+            new("", input.Unit, input.Measurements ?? [], customer.Name, input.Confirm, input.ExpectedConfirmation, input.ExpectUndated),
+            clock.GetUtcNow().UtcDateTime);
+        customer.Unit = updated.Unit;
+        customer.MeasurementsJson = JsonSerializer.Serialize(updated.Values);
+        customer.ConfirmedAtUtc = updated.ConfirmedAtUtc;
+        customer.HistoryJson = JsonSerializer.Serialize(updated.History);
         if (!id.HasValue)
         {
             db.WalkInCustomers.Add(customer);
         }
 
-        await db.SaveChangesAsync(ct);
+        await MeasurementRecords.SaveAsync(db, ct);
         return ToView(customer);
     }
 
     private static CustomerEntry ToView(WalkInCustomer customer) =>
         new(customer.Id, customer.Name, customer.Phone, customer.Email, "walk-in", customer.Unit,
-            CommerceInput.ReadMeasurements(customer.MeasurementsJson));
+            CommerceInput.ReadMeasurements(customer.MeasurementsJson),
+            JsonSerializer.Deserialize<MeasurementView[]>(customer.WearersJson), customer.ConfirmedAtUtc,
+            JsonSerializer.Deserialize<MeasurementVersion[]>(customer.HistoryJson));
 }

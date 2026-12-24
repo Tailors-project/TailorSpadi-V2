@@ -2,6 +2,7 @@ using Mediator;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Domain.Catalog;
 using TailorSpadi.Domain.Tenancy;
 
@@ -35,6 +36,7 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         Guid[] before = CatalogFiles.ReferencedPhotos(style);
         StyleDetails details = await StyleValidation.ValidateAsync(request.Details, style, db, false, ct);
         bool shared = await StyleValidation.IsPlatformCategoryAsync(details.CategoryId, style, db, ct);
+        await MeasurementSettings.RememberAsync(db, style.TenantId, details.RequiredMeasurements, Now, ct);
         style.SaveDraft(details.ToSnapshot(), details.Name, shared ? null : details.CategoryId, Now, shared ? details.CategoryId : null);
         return await SaveAndCleanAsync(style, before, ct);
     }

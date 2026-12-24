@@ -1,6 +1,6 @@
+using System.Text.Json;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
-using System.Text.Json;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
@@ -50,7 +50,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
     public async ValueTask<OrderView> Handle(GetOrder request, CancellationToken ct)
     {
         var order = await Orders(request.Management).AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.Id, ct);
-        return View(order ?? throw CommerceInput.NotFound());
+        return View(order ?? throw CommerceInput.NotFound(), request.Management);
     }
 
     public async ValueTask<OrderSummary> Handle(SubmitOrder request, CancellationToken ct)
@@ -85,7 +85,8 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
         var profile = await customers.ProfileAsync(null, ct);
         var lines = items.Select(item => new OrderLine(item.StyleId, item.StyleName, item.Quantity, item.AcceptedPrice,
-            item.ProductionDays, item.Options, item.Instructions, item.RequiredMeasurements, item.Measurements, item.Unit)).ToArray();
+            item.ProductionDays, item.Options, item.Instructions, item.RequiredMeasurements, item.Measurements, item.Unit,
+            item.Wearer ?? $"{profile.FirstName} {profile.LastName}".Trim(), item.FabricProvider, item.FabricPrice, item.MeasurementGuide)).ToArray();
         var order = new ShopOrder
         {
             TenantId = tenant,
@@ -130,8 +131,16 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
                 throw ProblemException.BadRequest("invalid_price", "Enter a positive price with up to two decimal places.");
             }
 
+            var wearer = item.WearerId.HasValue
+                ? customer.Wearers?.SingleOrDefault(row => row.Id == item.WearerId) ?? throw CommerceInput.NotFound()
+                : null;
+            PrepareGarmentHandler.ValidatePrice(item.FabricProvider, item.Price, item.FabricPrice);
+            var required = MeasurementSettings.ValidateFields(item.RequiredMeasurements);
             return new OrderLine(null, CommerceInput.Text(item.Name, 160, "garment name"), 1, item.Price, null, [],
-                CommerceInput.Text(item.Instructions, 1000, "instructions", false), [], customer.Measurements, customer.Unit);
+                CommerceInput.Text(item.Instructions, 1000, "instructions", false), required,
+                item.Defer ? [] : wearer?.Values ?? customer.Measurements, item.Defer ? null : wearer?.Unit ?? customer.Unit,
+                wearer?.Wearer ?? customer.Name, item.FabricProvider, item.FabricPrice,
+                CommerceInput.Text(item.MeasurementGuide, 1000, "measurement instructions", false));
         }).ToArray();
 
         var order = new ShopOrder
@@ -148,6 +157,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             Total = lines.Sum(item => item.Price),
             Quantity = lines.Length
         };
+        await MeasurementSettings.RememberAsync(db, order.TenantId, lines.SelectMany(line => line.RequiredMeasurements), Now, ct);
         Review(order, input.Garments.Select(item => item.CompletionDate).ToArray(), null);
         return await SaveAsync(order, ct);
     }
@@ -176,7 +186,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             throw AlreadyReviewed();
         }
 
-        return View(order);
+        return View(order, true);
     }
 
     private void Review(ShopOrder order, DateOnly[] dates, string? reason)
@@ -227,17 +237,24 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         new(order.Id, order.Number, order.CustomerName, order.Status.ToString(), order.Quantity, order.Total,
             order.Currency, order.SubmittedAtUtc);
 
-    private static OrderView View(ShopOrder order)
+    internal static OrderView View(ShopOrder order, bool management)
     {
         var lines = JsonSerializer.Deserialize<OrderLine[]>(order.ItemsJson)!;
+        var records = JsonSerializer.Deserialize<Dictionary<int, Preparation>>(order.PreparationJson)!;
         var garments = new List<GarmentView>(order.Quantity);
         for (int line = 0; line < lines.Length; line++)
         {
             for (int unit = 0; unit < lines[line].Quantity; unit++)
             {
                 int index = garments.Count;
+                records.TryGetValue(index, out var preparation);
+                if (!management && preparation is not null)
+                {
+                    preparation = preparation with { ReceivedBy = null, Fabric = null };
+                }
+
                 garments.Add(new($"{order.Number}-{index + 1:D2}", line,
-                    order.CompletionDates.Length == 0 ? null : order.CompletionDates[index]));
+                    order.CompletionDates.Length == 0 ? null : order.CompletionDates[index], preparation));
             }
         }
 
@@ -248,7 +265,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         }
 
         return new(Summary(order), order.Phone, order.Email, order.WalkInId.HasValue, order.PreferredDate,
-            lines, garments, history, order.DeclineReason);
+            lines, garments, history, order.DeclineReason, order.Revision);
     }
 
     private static ProblemException CartChanged() =>

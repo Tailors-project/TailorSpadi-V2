@@ -4,7 +4,8 @@ TailorSpadi gives each tailoring business a storefront and a private backoffice.
 Owners can onboard a business, manage draft and published styles, and keep walk-in
 customer records. Shoppers can browse styles, save measurements and addresses, and
 submit a shop-specific order for review. Owners can accept, decline or record walk-in
-orders. The app uses a .NET 10 API, PostgreSQL 17 and three React applications.
+orders. Shops can manage wearer profiles and measurement templates, then record
+measurements and fabric receipt for each accepted garment. The app uses a .NET 10 API, PostgreSQL 17 and three React applications.
 
 ## Try the catalog, cart and orders
 
