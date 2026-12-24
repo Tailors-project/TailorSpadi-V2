@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useQueryClient } from '@tanstack/react-query';
@@ -132,6 +133,7 @@ export function CustomerAccount() {
     <section className="account-page">
       <div className="section-title">
         <h1>My account</h1>
+        <Link className="page-action" to="/customer/orders">My orders</Link>
         <button onClick={() => void logout()}>Sign out</button>
       </div>
       {error && <p role="alert">{error}</p>}

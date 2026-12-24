@@ -1,3 +1,4 @@
+import { Checkout } from './Checkout';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -80,7 +81,8 @@ export function CartPage({ review = false }: { review?: boolean }) {
               Total <strong>{money(data.total, data.currency)}</strong>
             </p>
             {review ? (
-              <p>Your selections are saved. Order placement is coming soon.</p>
+              unsaved ? <Link className="page-action" to="/cart">Save or discard your instructions</Link>
+                : <Checkout items={available} report={setError} />
             ) : unsaved ? (
               <p role="status">
                 <a href={'#line-' + unsaved.id}>Save or discard your instructions for {unsaved.styleName}</a> before continuing.

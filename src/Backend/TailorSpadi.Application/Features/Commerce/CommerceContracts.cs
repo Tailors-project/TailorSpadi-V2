@@ -1,3 +1,6 @@
+using System.Security.Cryptography;
+using System.Text.Json;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record CustomerDetails(string FirstName, string LastName, string Phone, string Email);
@@ -15,6 +18,11 @@ public sealed record CartItemView(
     Guid Id, Guid StyleId, string StyleName, string Slug, Dictionary<string, string> Options, int Quantity,
     string Instructions, Guid? ProfileId, decimal AcceptedPrice, decimal? CurrentPrice, bool IsAvailable,
     bool PriceChanged, string[] RequiredMeasurements, string[] MissingMeasurements, Dictionary<string, decimal> Measurements,
-    string? Unit, Guid[] MergedLineIds);
-public sealed record CartView(List<CartItemView> Items, int Quantity, decimal Total, string Currency, long Revision);
+    string? Unit, Guid[] MergedLineIds, int? ProductionDays = null);
+public sealed record CartView(List<CartItemView> Items, int Quantity, decimal Total, string Currency, long Revision)
+{
+    // Catalog and profile edits can change what will be shared without changing the cart revision.
+    public string ReviewToken => Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(
+        Items.Where(item => item.IsAvailable && !item.PriceChanged))));
+}
 public sealed record CartRead(CartView Cart, bool RenewGuestCookie);

@@ -1,13 +1,15 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import { Link, Route, Routes } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
+import { Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { Categories } from '../catalog/Categories';
 import { StyleEditor } from '../catalog/StyleEditor';
 import { StudioSidebar } from './StudioSidebar';
 import { CustomerDetail, Customers } from './Customers';
 import '../studio.css';
+
+const WalkInOrder = lazy(() => import('./WalkInOrder'));
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
 export function PlatformHome() {
@@ -82,6 +84,10 @@ function WorkspaceHome() {
         <h1>Your workspace</h1>
       </header>
       {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
+        <Link to="/backoffice/orders">
+          <strong>Orders</strong>
+          <span>Review requests and create walk-in orders</span>
+        </Link>
         <Link to="/backoffice/styles">
           <strong>Open catalog</strong>
           <span>Manage styles, photos and pricing</span>
@@ -122,6 +128,12 @@ export function TenantBackoffice() {
     <Routes>
       <Route index element={<WorkspaceHome />} />
       {owner && <>
+        <Route path="orders/new" element={
+          <Suspense fallback={<p role="status">Loading walk-in form...</p>}>
+            <WalkInOrder />
+          </Suspense>
+        } />
+        <Route path="orders/:id?" element={<Orders management />} />
         <Route path="styles" element={<CatalogList />} />
         <Route path="styles/create" element={<NewStyle />} />
         <Route path="styles/:id/edit" element={<StyleEditor />} />

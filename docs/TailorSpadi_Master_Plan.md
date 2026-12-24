@@ -2,7 +2,7 @@
 
 TailorSpadi gives a tailoring business a branded online shop and a private workspace. A customer can choose a style and supply measurements online, or a tailor can record the same details for a walk-in. Both paths lead to one order that the team can track from cutting to pickup or delivery.
 
-**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6 adds order placement, item snapshots and production tracking. Modules 6–10 are planned. [Local setup and walkthrough](../README.md)
+**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6A adds order placement, snapshots, walk-in entry and owner decisions. Production tracking and subsequent modules remain planned. [Local setup and walkthrough](../README.md)
 
 ## Phase 1 — Establish the platform
 
@@ -63,7 +63,7 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 - **Customize one (Module 5).** On a cart line with quantity two or more, offer **Customize one**. Move one garment to a separate line, carrying over its measurement profile and instructions so the shopper can edit that garment independently. For three matching shirts, the result is two on the original line and one editable shirt. Splitting alone preserves the total quantity and price.
 - **Undo removal (Module 5).** Immediately after a shopper removes a cart item, offer **Undo**, including when they remove the last item. Restore the same item with its quantity, measurement profile and garment instructions. Update the header count and cart total.
 - **Unavailable style.** A published style marked unavailable remains visible with **Currently unavailable** and a disabled **Add to cart** action. Publishing it as available restores ordering. Unpublishing it removes its public listing and details.
-- **Cart.** For each garment that needs measurements, **Add measurements** lets a signed-in customer select a saved profile or create one. A guest signs in and returns to that same item with its style and quantity intact. Module 6 checks required measurements when the order is submitted.
+- **Cart.** For each garment that needs measurements, **Add measurements** lets a signed-in customer select a saved profile or create one. A guest signs in and returns to that same item with its style and quantity intact. Module 6 permits pending measurements at submission and requires them before production starts on each garment.
 - **Price changes (Modules 5–6).** If a garment’s published price changes after it enters the cart, show the previously accepted price and the new price beside that item. Let the shopper accept the new price or remove the item. Recalculate the cart total after either action. At submission, verify prices on the server. If a price has changed again, return the affected item for confirmation before creating the order.
 - **Unpublished styles (Modules 5–6).** If a tailor unpublishes a style already in a cart, keep its line visible, label it **Unavailable**, and offer **Remove**. For a mixed cart, show the total for available garments and a button such as **Continue with 2 available items**. Recheck availability on the server before creating the order. After successful checkout, remove the purchased items and leave unavailable garments in the cart. If every item is unavailable, disable checkout.
 - **Garment instructions.** Each cart item has an optional **Instructions for this garment** field. Show the note beside that garment during order review and save it with the order item on submission.
@@ -75,12 +75,14 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ## Phase 3 — Make, track and fulfill garments
 
+[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Module 6A covers submission and acceptance. The remaining work is planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
+
 | Module | Deliverable | Completion check |
 | --- | --- | --- |
-| **6. Orders and production** | Online checkout and walk-in entry create the same kind of order. Each item stores the agreed style, price, options and measurements. Staff track due dates and stages from cutting through sewing, finishing and quality check. Customers see their own timeline through SignalR. | Create one online order and one custom walk-in order. Advance each through production and verify its status history. Editing a measurement profile later leaves both original orders intact. |
-| **7. Payments, delivery and notifications** | Verify payments against order totals, record payment and refund status, and manage pickup or delivery with fees and addresses. Send order updates asynchronously. Select the payment provider and supported notification channels during this module. | Replaying a verified payment callback credits the order once. A failed notification can retry. Staff can mark a garment ready for pickup or record delivery, and the customer receives the corresponding update. |
+| **6. Orders and production** | Online and walk-in orders, custom quotations, per-garment snapshots, measurements, fabric, approvals, production, alterations and printable documents. | Accept a pending online order and create an accepted walk-in order. Check independent garments, measurement and fabric prerequisites, cancellation history, quote expiry and private production sheets. Later profile edits leave snapshots intact. |
+| **7. Manual payments, fulfillment and notifications** | Optional payment records, deposits, corrections, partial pickup and delivery, live timelines, in-app and email alerts, manual WhatsApp sharing and PDF and Excel summaries. Tailors collect funds independently. No payment gateway or refund tracking. | Correct a payment without losing history. Verify release warnings, delivery fee approval, partial handover and email retries. Reconcile reports and hide payment details when tracking is disabled. |
 
-**Tailor’s order view (Module 6).** For each garment, show its style, selected options (such as fabric, color and size), required measurements with units, and the shopper’s instructions together. Use the values captured when the customer placed the order. Matching shirts with different measurements or instructions appear as separate items.
+**Tailor’s order view (Module 6).** For each garment, show its style, selected options (such as fabric, color and size), required measurements with units, and the shopper’s instructions together. Preserve submitted values and show the latest authorised corrections. Mark prior document versions **Superseded**. Existing QR codes open current authorised garment details. Matching shirts with different measurements or instructions appear as separate items.
 
 ## Phase 4 — Operate the businesses and the platform
 

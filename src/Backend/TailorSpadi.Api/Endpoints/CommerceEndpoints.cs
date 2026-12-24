@@ -15,6 +15,7 @@ public static class CommerceEndpoints
             return await next(context);
         });
         MapCart(commerce);
+        MapOrders(commerce);
         MapCustomer(commerce);
         MapDirectory(commerce);
         return app;
@@ -92,6 +93,30 @@ public static class CommerceEndpoints
             await mediator.Send(new DeleteMeasurement(id), ct);
             return Results.NoContent();
         });
+    }
+
+    private static void MapOrders(IEndpointRouteBuilder app)
+    {
+        var shop = app.MapGroup("/api/customer/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantUser);
+        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.ManageBusiness);
+        MapOrderQueries(shop, false);
+        MapOrderQueries(business, true);
+        shop.MapPost("", async (CheckoutInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SubmitOrder(input), ct)));
+        business.MapPost("", async (WalkInOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new CreateWalkInOrder(input), ct)));
+        business.MapPost("/{id:guid}/accept", async (Guid id, AcceptOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new AcceptOrder(id, input), ct)));
+        business.MapPost("/{id:guid}/decline", async (Guid id, DeclineOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new DeclineOrder(id, input), ct)));
+    }
+
+    private static void MapOrderQueries(RouteGroupBuilder group, bool management)
+    {
+        group.MapGet("", async (int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ListOrders(management, page ?? 1), ct)));
+        group.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetOrder(management, id), ct)));
     }
 
     private static void MapDirectory(IEndpointRouteBuilder app)

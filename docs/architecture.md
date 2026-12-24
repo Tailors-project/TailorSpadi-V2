@@ -77,8 +77,29 @@ helpers retain Africa/Lagos presentation; backend instants use TimeProvider and 
 
 Compose is a local HTTPS setup. Production additionally needs real DNS/certificates,
 secret management, storage/backups, monitoring, a real email adapter and reviewed
-proxy/host configuration. Orders, payments, staff invitations and management
-dashboards are later modules.
+proxy/host configuration. Production tracking, payments, staff invitations and
+management dashboards are later modules.
+
+## Order submission and review
+
+The storefront uses `/api/customer/orders` for the current user's orders. The
+owner workspace uses `/api/backoffice/orders` for shop-wide reads, walk-in
+creation and acceptance or decline. Both use the tenant filter, existing
+Commerce permissions and private, non-cacheable responses.
+
+Checkout compares the saved cart revision and a token computed from eligible
+items, including the measurements the customer reviewed. The server recalculates
+prices and quantities. A single SaveChanges transaction inserts the order and
+removes purchased lines. The tenant, actor and request ID identify a retry.
+The database enforces uniqueness even if two requests overlap.
+
+Each order preserves a contact snapshot and immutable garment details grouped
+by cart line. The API assigns one garment number per physical unit using the
+order number and its stable position. Decisions store one completion date per
+garment or a customer-visible decline reason. Submission and review record their
+own actor and timestamp. A status concurrency check prevents competing decisions.
+For later modifications, retain existing numbers and append new garments without
+reordering or deleting the original positions.
 
 ## Catalog, customers and shopping
 

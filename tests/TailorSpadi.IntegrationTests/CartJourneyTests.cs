@@ -132,6 +132,110 @@ public sealed class CartJourneyTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(0m, hidden.Total);
     }
 
+    [Fact]
+    public async Task CheckoutIsAtomicIsolatedAndRetainsUnpurchasedGarments()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        string buyer = (await App.LoginAsync(host, await App.RegisterCustomerAsync(host))).AccessToken;
+        var shirt = await PublishAsync(host, owner, StyleDetails.Empty with
+        {
+            Name = "Linen shirt",
+            Price = 9000,
+            ProductionDays = 3,
+            RequiredMeasurements = ["Chest", "Shoulder"]
+        });
+        var second = await PublishAsync(host, owner, StyleDetails.Empty with { Name = "Jacket", Price = 15000 });
+        const string orders = "/api/customer/orders";
+        const string business = "/api/backoffice/orders";
+        const string profiles = "/api/customer/measurements";
+        var profile = Read<MeasurementView>(await App.PostAsync(host, profiles,
+            new { name = "Work", unit = "in", values = new { Chest = 40, Waist = 30 } }, buyer));
+        var cart = Read<CartView>(await App.PostAsync(host, Items,
+            new { styleId = shirt.Id, quantity = 2, instructions = "Cuffs", profileId = profile.Id }, buyer, cookieGuard: true));
+        Assert.Single(cart.Items);
+        var stale = new CheckoutInput(Guid.NewGuid(), cart.Revision, cart.ReviewToken, null);
+        cart = Read<CartView>(await App.PostAsync(host, Items, new { styleId = second.Id, quantity = 1 }, buyer, cookieGuard: true));
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, orders, stale, buyer)).Status);
+        var input = stale with { Revision = cart.Revision };
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, orders, input, buyer)).Status);
+        await App.PostAsync(host, $"{Manage}/{second.Id}/unpublish", new { second.Version }, owner);
+        shirt = await PublishAsync(host, owner, shirt.Draft with { Price = 9500 }, shirt);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, orders, input, buyer)).Status);
+        shirt = await PublishAsync(host, owner, shirt.Draft with { Price = 9000, RequiredMeasurements = ["Chest", "Waist"] }, shirt);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, orders, input, buyer)).Status);
+        await PublishAsync(host, owner, shirt.Draft with { RequiredMeasurements = ["Chest", "Shoulder"] }, shirt);
+        var changed = await App.PutAsync(host, $"{profiles}/{profile.Id}",
+            new { name = "Work", unit = "in", values = new { Chest = 42, Waist = 30 } }, buyer);
+        Assert.Equal(HttpStatusCode.OK, changed.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, orders, input, buyer)).Status);
+        var refreshed = Read<CartView>(await App.GetAsync(host, Cart, buyer));
+        input = input with { ReviewToken = refreshed.ReviewToken };
+        var attempts = await Task.WhenAll(App.PostAsync(host, orders, input, buyer), App.PostAsync(host, orders, input, buyer));
+        var order = Read<OrderSummary>(attempts[0]);
+        Assert.Equal(order.Id, Read<OrderSummary>(attempts[1]).Id);
+        Assert.Equal("Pending", order.Status);
+        Assert.Equal(18000m, order.Total);
+        Assert.Equal(2, order.Quantity);
+        var pending = Read<OrderView>(await App.GetAsync(host, $"{orders}/{order.Id}", buyer));
+        Assert.Equal(1, pending.Revision);
+        Assert.Equal(second.Id, Assert.Single(Read<CartView>(await App.GetAsync(host, Cart, buyer)).Items).StyleId);
+        Assert.Equal(order.Id, Assert.Single(Read<List<OrderSummary>>(await App.GetAsync(host, business, owner))).Id);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, business, buyer)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(host, $"{orders}/{order.Id}", owner)).Status);
+        var other = await App.OnboardTenantAsync("Second Studio");
+        string otherHost = other.Subdomain + ".localhost";
+        string otherOwner = (await App.LoginAsync(otherHost, other.Owner)).AccessToken;
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(otherHost, $"{business}/{order.Id}", otherOwner)).Status);
+        await App.PutAsync(host, $"{profiles}/{profile.Id}", new { name = "Work", unit = "in", values = new { Chest = 43 } }, buyer);
+        string path = $"{business}/{order.Id}";
+        var due = new DateOnly(2099, 2, 10);
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, path + "/accept", new AcceptOrderInput([due], 1), owner)).Status);
+        var accepted = Read<OrderView>(await App.PostAsync(host, path + "/accept", new AcceptOrderInput([due, due.AddDays(1)], 1), owner));
+        Assert.Equal("Accepted", accepted.Order.Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, path + "/decline", new { reason = "Late", revision = 1 }, owner)).Status);
+        var details = Read<OrderView>(await App.GetAsync(host, $"{orders}/{order.Id}", buyer));
+        Assert.Equal(2, details.Revision);
+        Assert.Equal(2, details.Garments.Select(row => row.Number).Distinct().Count());
+        Assert.Equal(due.AddDays(1), details.Garments[1].CompletionDate);
+        Assert.Equal(accepted.Garments, details.Garments);
+        Assert.Equal(pending.Garments.Select(row => row.Number), details.Garments.Select(row => row.Number));
+        var item = Assert.Single(details.Items);
+        Assert.Equal(42m, Assert.Single(item.Measurements).Value);
+        Assert.Equal("Cuffs", item.Instructions);
+        Assert.Equal(3, item.ProductionDays);
+    }
+
+    [Fact]
+    public async Task WalkInOrdersAreAcceptedAndOnlineDeclinesRemainVisible()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        const string business = "/api/backoffice/orders";
+        var person = Read<CustomerEntry>(await App.PostAsync(host, "/api/backoffice/customers",
+            new { name = "Ada", unit = "cm", measurements = new { Chest = 90 } }, owner));
+        var due = new DateOnly(2099, 3, 10);
+        var input = new WalkInOrderInput(Guid.NewGuid(), person.Id, [new("Gown", 6000, due, "Silk"), new("Skirt", 4500, due, null)]);
+        var walkIn = Read<OrderSummary>(await App.PostAsync(host, business, input, owner));
+        Assert.Equal("Accepted", walkIn.Status);
+        Assert.Equal(10500m, walkIn.Total);
+        Assert.Equal(walkIn.Id, Read<OrderSummary>(await App.PostAsync(host, business, input, owner)).Id);
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, business,
+            input with { RequestId = Guid.NewGuid(), Garments = [new("Bad", -5, due, null)] }, owner)).Status);
+        string buyer = (await App.LoginAsync(host, await App.RegisterCustomerAsync(host))).AccessToken;
+        const string orders = "/api/customer/orders";
+        Assert.Empty(Read<List<OrderSummary>>(await App.GetAsync(host, orders, buyer)));
+        var shirt = await PublishAsync(host, owner, StyleDetails.Empty with { Name = "Shirt", Price = 9000 });
+        var cart = Read<CartView>(await App.PostAsync(host, Items, new { styleId = shirt.Id, quantity = 1 }, buyer, cookieGuard: true));
+        var order = Read<OrderSummary>(await App.PostAsync(host, orders,
+            new CheckoutInput(Guid.NewGuid(), cart.Revision, cart.ReviewToken, null), buyer));
+        var declined = await App.PostAsync(host, $"{business}/{order.Id}/decline", new { reason = "Fully booked", revision = 1 }, owner);
+        Assert.Equal("Declined", Read<OrderView>(declined).Order.Status);
+        Assert.Equal("Fully booked", Read<OrderView>(await App.GetAsync(host, $"{orders}/{order.Id}", buyer)).DeclineReason);
+    }
+
     private async Task<ManagedStyle> PublishAsync(string host, string owner, StyleDetails details, ManagedStyle? style = null)
     {
         style ??= Read<ManagedStyle>(await App.PostAsync(host, Manage, bearer: owner));

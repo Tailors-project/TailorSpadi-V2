@@ -118,3 +118,46 @@ body a.page-action:is(:hover, :focus-visible) {
   text-decoration: none;
 }
 body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
+
+.order-page {
+  max-width: 52rem;
+  margin-inline: auto;
+  overflow-wrap: anywhere;
+  color: #193c34;
+}
+.order-page h1 { margin: 0; }
+.order-page h2 { font-size: 1.2rem; margin: 0; }
+.order-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: .75rem 1.25rem;
+}
+.order-page .order-panel {
+  margin-block: 1rem;
+  padding: clamp(1rem, 3vw, 1.5rem);
+  background: white;
+  border: 1px solid #cedbd3;
+  border-radius: .9rem;
+}
+.order-panel > :last-child { margin-bottom: 0; }
+.order-panel > :not(:first-child, .order-measure) { margin-top: .7rem; }
+.order-page a.order-panel { color: inherit; text-decoration: none; }
+.order-page a.order-panel:hover { background: #f1f6f2; border-color: currentColor; }
+.order-status, .order-measure {
+  display: inline-block;
+  border-radius: .45rem;
+  font-size: .9rem;
+  background: #edf4ef;
+  color: #164a41;
+  padding: .3rem .65rem;
+}
+.order-measure { margin: .65rem .45rem .65rem 0; }
+.order-status { font-weight: 600; }
+.order-status[data-status="Pending"] { background: #fff2cf; color: #714600; }
+.order-status[data-status="Declined"] { background: #fcebe7; color: #8d2720; }
+.order-page fieldset, .order-page label { min-width: 0; }
+.order-page input, .order-page textarea, .cart-summary input { max-width: 100%; min-width: 0; }
+.cart-summary form { display: grid; gap: .85rem; min-width: 0; }
+.cart-summary form p { margin: 0; font-size: .94rem; }

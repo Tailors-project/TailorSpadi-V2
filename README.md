@@ -3,10 +3,10 @@
 TailorSpadi gives each tailoring business a storefront and a private backoffice.
 Owners can onboard a business, manage draft and published styles, and keep walk-in
 customer records. Shoppers can browse styles, save measurements and addresses, and
-prepare a shop-specific cart. The app uses a .NET 10 API, PostgreSQL 17 and three
-React applications. The next module adds order placement and production tracking.
+submit a shop-specific order for review. Owners can accept, decline or record walk-in
+orders. The app uses a .NET 10 API, PostgreSQL 17 and three React applications.
 
-## Try the catalog and cart
+## Try the catalog, cart and orders
 
 New shops start with TailorSpadi’s deep green (`#164A41`) and gold (`#C9A227`).
 A tailor can choose different colors during onboarding. The storefront and
@@ -21,7 +21,20 @@ backoffice use the palette saved for the business at the current shop address.
    to garment review. The server calculates the total from published prices,
    flags unavailable selections and keeps each shop's cart separate.
 
-Run the database update in the setup instructions before starting the Phase 2 API.
+4. On `/cart/review`, optionally choose a preferred completion date and select
+   **Place order**. Missing measurements can follow later. Unavailable or
+   unconfirmed price changes stay in the cart. No payment is collected.
+5. In a separate owner session open `/backoffice/orders`. Review the order, set
+   the dates for each garment or apply one date to all, then accept. To decline,
+   enter a reason visible to the customer. Reopen **My orders** in the customer
+   account to see the decision.
+6. For an in-person order, save a walk-in under **Customers**, then select
+   **New order** from their record. Enter a name, agreed price and completion
+   date per garment. Saving accepts the order immediately.
+
+Apply the `ShopOrders` migration using the database update command below before
+starting the updated API. The migration adds an empty table and indexes. It leaves
+existing carts, customer records and catalog prices unchanged.
 
 ## Local setup (Windows / PowerShell)
 

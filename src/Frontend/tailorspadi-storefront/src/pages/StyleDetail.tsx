@@ -95,7 +95,7 @@ function Garment({ style }: { style: PublicStyle }) {
           {details.description && <p className="description">{details.description}</p>}
           {details.productionDays != null && <p>Estimated production time · {details.productionDays} days</p>}
           {!!details.requiredMeasurements.length && (
-            <p className="measurement-note">Measurements required before you place your order.</p>
+            <p className="measurement-note">Measurements are needed before sewing starts. You can provide them later.</p>
           )}
           {!style.orderable && <p>Currently unavailable</p>}
           <button

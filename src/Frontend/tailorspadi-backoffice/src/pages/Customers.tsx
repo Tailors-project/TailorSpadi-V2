@@ -6,7 +6,7 @@ import { useAuth } from 'tailorspadi-shared';
 import { problemText } from '../catalog/catalog';
 import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 
-interface Customer {
+export interface Customer {
   id: string;
   name: string;
   email: string | null;
@@ -269,7 +269,10 @@ export function CustomerDetail() {
             <p>{person.kind === 'walk-in' ? 'Walk-in customer' : 'Shop member'}</p>
           </div>
           {person.kind === 'walk-in' && !editing && (
-            <button className="studio-primary" onClick={() => setEditing(true)}>Edit customer</button>
+            <div className="order-heading">
+              <Link className="studio-primary" to={'/backoffice/orders/new?customer=' + person.id}>New order</Link>
+              <button onClick={() => setEditing(true)}>Edit customer</button>
+            </div>
           )}
         </header>
         {editing && person.kind === 'walk-in' ? <WalkInEditor key={person.id} customer={person} close={() => setEditing(false)} /> : (

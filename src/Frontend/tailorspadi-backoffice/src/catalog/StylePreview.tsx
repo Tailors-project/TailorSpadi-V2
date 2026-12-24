@@ -58,7 +58,7 @@ export function StylePreview({ value, styleId }: { value: StyleDetails; styleId:
               {value.description && <p>{value.description}</p>}
               {value.productionDays !== null && <p>Production time · {value.productionDays} days</p>}
               {value.requiredMeasurements.length > 0 && (
-                <p>Measurements required before you place your order.</p>
+                <p>Measurements are needed before sewing starts. You can provide them later.</p>
               )}
               <button disabled>{value.available ? 'Add to cart' : 'Currently unavailable'}</button>
             </div>

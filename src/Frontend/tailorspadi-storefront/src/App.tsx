@@ -9,6 +9,7 @@ import { CustomerAccount } from './pages/CustomerAccount';
 import { customerDestination } from './pages/customerDestination';
 import { Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import {
+  Orders,
   isPlatformHost,
   AuthProvider,
   RedirectIfAuthenticated,
@@ -112,6 +113,7 @@ function Shell() {
               />
             }
           >
+            <Route path="/customer/orders/:id?" element={<Orders />} />
             <Route path="/customer" element={<CustomerAccount />} />
           </Route>
           <Route

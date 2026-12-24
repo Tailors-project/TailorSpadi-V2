@@ -84,6 +84,6 @@ internal static class CartPricing
             line.Instructions, profile?.Id, line.AcceptedPrice, style?.Details.Price,
             Available(style),
             style?.Details.Price is decimal price && price != line.AcceptedPrice,
-            required, required.Where(field => !values.ContainsKey(field)).ToArray(), selected, profile?.Unit, line.MergedLineIds ?? []);
+            required, required.Where(field => !values.ContainsKey(field)).ToArray(), selected, profile?.Unit, line.MergedLineIds ?? [], style?.Details.ProductionDays);
     }
 }

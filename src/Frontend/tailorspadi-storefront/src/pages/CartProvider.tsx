@@ -27,6 +27,7 @@ export interface CartView {
   total: number;
   currency: string;
   revision: number;
+  reviewToken: string;
 }
 interface Change {
   method: 'post' | 'put' | 'delete';
