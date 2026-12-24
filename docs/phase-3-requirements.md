@@ -1,10 +1,10 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Modules 6C–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Modules 6D–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
-The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Production stages, document generation, cancellations, payment records and fulfillment belong to later slices. Submission and the single accept or decline decision currently supply order history. Record subsequent mutations as durable events when implementing changes in 6C.
+The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Production stages, document generation, payment records and fulfillment belong to later slices. Submission, review and subsequent changes appear in order history.
 
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CartJourneyTests` against disposable PostgreSQL. The tests cover duplicate submission, stale prices, changes to reviewed measurement fields or values, unavailable cart lines, stable garment numbers, customer privacy, shop isolation and competing reviews.
 - Run `npm test` to check the forms, including recovery from a cart conflict without losing the requested date.
@@ -16,6 +16,13 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Save multiple wearers on a walk-in or customer account. Use **Customize one** to assign different profiles to identical garments. Check the original unit after switching display units, and check history after changing a value. Profiles with no known date or at least one year since confirmation offer a review.
 - In an accepted order, open **Edit measurements and fabric**. Complete one garment, receive customer fabric, and check that other garments and saved profiles are untouched. The customer can see the receipt time. Only managers can see the receipt actor, photos, notes and leftovers through the management API.
 - Run the 6A checks above. The browser journey also saves a fraction, verifies a fabric photo through the gateway and reloads saved shop templates. Workshop transitions and combined receipt with production start belong to 6D.
+
+## Module 6C verification
+
+- Open **Custom designs** in a customer account. Request a design with a description, reference photos and selected saved or new measurements. Check the quote under **Orders → Custom designs and quotes** as a manager. A revision, extension or resend publishes a new version. Only the latest unanswered quote is actionable. Acceptance creates one accepted order.
+- Open **Order actions**. Pending customers can cancel immediately. On accepted orders request cancellation for one garment, withdraw, then submit again and approve as manager. Check that unrelated garments stay editable. Review the original dates and reasons in history.
+- Test fixed and percentage discounts against the garment subtotal. Online charges and instruction changes require customer approval. For walk-ins record external agreement. Use **Repeat order** to prepare a new draft with fresh measurements, dates and pricing. Online catalog copies go to the cart, custom designs need fresh quotes, and manager copies use the walk-in form.
+- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CustomWorkTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts`. Payment settlement warnings, delivery restrictions and notifications depend on the later modules that introduce those records.
 
 ## Payment records
 

@@ -16,8 +16,8 @@ export interface Fabric {
   disposition?: string;
 }
 
-export default function GarmentPreparation({ orderId, revision, index, original, current, settings, close }: {
-  orderId: string; revision: number; index: number; original: Item; current: Preparation;
+export default function GarmentPreparation({ orderId, revision, index, original, current, settings, close, online }: {
+  online: boolean; orderId: string; revision: number; index: number; original: Item; current: Preparation;
   settings?: MeasurementSettings; close: () => void;
 }) {
   const { api } = useAuth();
@@ -84,7 +84,7 @@ export default function GarmentPreparation({ orderId, revision, index, original,
     <label>Wearer’s full name<input maxLength={160} value={wearer} onChange={e => setWearer(e.target.value)} /></label>
     <label>Fabric provider
       <select value={provider} disabled={!!current.receivedAtUtc || original.fabricPrice != null ||
-        (!!original.styleId && original.fabricProvider !== 'undecided')}
+        (online && original.fabricProvider !== 'undecided')}
         onChange={e => { setProvider(e.target.value); setReceive(false); }}>
         <option value="undecided">Decide later</option><option value="customer">Customer</option><option value="tailor">Tailor</option>
       </select>

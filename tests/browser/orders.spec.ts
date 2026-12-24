@@ -54,8 +54,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expectFitsViewport(studio);
     await studio.screenshot({ path: 'artifacts/order-review.png', fullPage: true });
     await studio.getByRole('button', { name: 'Accept order' }).click();
-    await expect(studio.getByText('Accepted', { exact: true })).toBeVisible();
-    await studio.getByRole('button', { name: 'Edit measurements and fabric' }).first().click();
+    await expect(studio.getByRole('status')).toHaveText('Accepted');
+    await studio.locator('section.order-panel').first().getByRole('button', { name: 'Edit measurements and fabric' }).click();
     await studio.getByLabel('Wearer’s full name').fill('Tola Okafor');
     await studio.getByRole('textbox', { name: 'Chest (in)', exact: true }).fill('34 1/8');
     await studio.getByLabel('Record fabric received now').check();
@@ -71,8 +71,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expectFitsViewport(studio);
     await studio.screenshot({ path: 'artifacts/garment-preparation.png', fullPage: true });
     await studio.getByRole('button', { name: 'Save garment' }).click();
-    await expect(studio.getByText(/Fabric received ·/)).toHaveCount(1);
-    await studio.getByRole('button', { name: 'Edit measurements and fabric' }).first().click();
+    await expect(studio.locator('section.order-panel').getByText(/Fabric received ·/)).toHaveCount(1);
+    await studio.locator('section.order-panel').first().getByRole('button', { name: 'Edit measurements and fabric' }).click();
     await studio.getByText('Add fabric details').click();
     await expect(studio.getByAltText('Fabric sample 1')).toHaveAttribute('src', /^data:image\/webp/);
     await expect(studio.getByLabel('Private fabric notes')).toHaveValue('Private shelf 2');
@@ -96,7 +96,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expect(studio.locator('.studio-skip')).not.toBeInViewport();
     await studio.screenshot({ path: 'artifacts/order-walk-in.png', fullPage: true });
     await studio.getByRole('button', { name: 'Create order' }).click();
-    await expect(studio.getByText('Accepted', { exact: true })).toBeVisible();
+    await expect(studio.getByRole('status')).toHaveText('Accepted');
     await expect(studio.getByText('Chest · 38 in')).toBeVisible();
     await expectFitsViewport(studio);
 
@@ -140,7 +140,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await studio.getByRole('button', { name: 'Decline order' }).click();
     await studio.getByLabel('Reason shown to the customer').fill('Fully booked this month');
     await studio.getByRole('button', { name: 'Confirm decline' }).click();
-    await expect(studio.getByText('Declined', { exact: true })).toBeVisible();
+    await expect(studio.getByRole('status')).toHaveText('Declined');
     await page.reload();
     await expect(page.getByText(/Fully booked this month/)).toBeVisible();
   } finally {

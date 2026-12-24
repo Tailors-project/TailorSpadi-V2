@@ -141,6 +141,7 @@ export function TenantBackoffice() {
             <WalkInOrder />
           </Suspense>
         } />
+        <Route path="orders/designs/:id?" element={<Orders management designs />} />
         <Route path="orders/:id?" element={<Orders management />} />
         <Route path="styles" element={<CatalogList />} />
         <Route path="styles/create" element={<NewStyle />} />

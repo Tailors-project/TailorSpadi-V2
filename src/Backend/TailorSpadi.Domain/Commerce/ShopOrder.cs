@@ -2,7 +2,7 @@ using TailorSpadi.Domain.Tenancy;
 
 namespace TailorSpadi.Domain.Commerce;
 
-public enum OrderStatus { Pending, Accepted, Declined }
+public enum OrderStatus { Pending, Accepted, Declined, Cancelled }
 
 public sealed class ShopOrder : ITenantOwned
 {
@@ -17,7 +17,8 @@ public sealed class ShopOrder : ITenantOwned
     public string Phone { get; init; } = "";
     public string Email { get; init; } = "";
     public string Currency { get; init; } = "NGN";
-    public decimal Total { get; init; }
+    public decimal Total { get; set; }
+    public string ChangesJson { get; set; } = "{}";
     public int Quantity { get; init; }
     public DateOnly? PreferredDate { get; init; }
     public DateTime SubmittedAtUtc { get; init; }
@@ -30,6 +31,12 @@ public sealed class ShopOrder : ITenantOwned
     public DateTime? ReviewedAtUtc { get; private set; }
     public string? DeclineReason { get; private set; }
     public DateOnly[] CompletionDates { get; private set; } = [];
+
+    public void Cancel()
+    {
+        Status = OrderStatus.Cancelled;
+        Total = 0;
+    }
 
     public bool TryReview(Guid actor, DateTime now, DateOnly today, DateOnly[] dates, string? declineReason)
     {

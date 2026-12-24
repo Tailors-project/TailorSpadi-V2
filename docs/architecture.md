@@ -137,3 +137,23 @@ Guest carts use an opaque host-only cookie and a server-side record. On sign-in,
 the API merges a guest cart into the signed-in customer's cart for the same shop.
 The merge is retry-safe. Current public prices and availability determine which
 lines contribute to the total. A changed price requires explicit acceptance.
+
+### Custom designs and order changes
+
+Design requests are scoped to one tenant and one customer. Only the customer
+and that shop's managers can read the reference photos. Up to three images
+are re-encoded server-side per request or walk-in order. The current quote
+and all earlier versions stay on the request. Each response checks the
+expected revision, UTC expiration and existing decision. An accepted order
+and its link to the design commit together. The unique order request key
+prevents duplicate acceptance.
+
+Order changes retain actor, time, scope, decision and applicable amount or
+date. Hold and cancellation sets use stable garment positions. Holds block
+preparation for the affected garments only. An approved cancellation preserves
+the submitted rows, reduces the active subtotal and prorates any discount from
+its initial basis. Extra charges are separate from the discount calculation.
+A repeat uses approved instructions and validates current catalog terms before
+adding a fresh draft. A manager copy is a private walk-in draft and requires
+customer selection or confirmation. Neither route copies financial history,
+dates or measurements.

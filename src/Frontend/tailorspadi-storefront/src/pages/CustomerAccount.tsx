@@ -134,6 +134,7 @@ export function CustomerAccount() {
     <section className="account-page">
       <div className="section-title">
         <h1>My account</h1>
+        <Link className="page-action" to="/customer/orders/designs">Custom designs</Link>
         <Link className="page-action" to="/customer/orders">My orders</Link>
         <button onClick={() => void logout()}>Sign out</button>
       </div>

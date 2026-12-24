@@ -188,3 +188,22 @@ body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offs
   .studio .studio-choice:has(.length-input), .shop-main .measure-row:has(.length-input) { grid-template-columns: minmax(0, 1fr); }
   .length-input > div > button { min-height: 2.75rem; min-width: 2.75rem; }
 }
+
+.order-page .order-panel { min-width: 0; overflow-wrap: anywhere; }
+.order-page .order-panel legend { width: auto; float: none; padding-inline: .4rem; font-weight: 650; }
+.order-page .order-panel > label, .order-page .order-panel details > label { display: grid; gap: .4rem; min-width: 0; }
+.order-page .order-panel details > * + * { margin-top: .75rem; }
+.order-page .order-panel .design-check {
+  display: flex;
+  align-items: center;
+  gap: .65rem;
+  min-height: 2.75rem;
+}
+.order-page .design-check input { width: 1.15rem; height: 1.15rem; margin: 0; flex-shrink: 0; }
+.order-page .order-panel select { width: 100%; min-width: 0; }
+.order-page .order-status:is([data-status="Expired"], [data-status="Cancelled"]) { color: #81251b; background: #fcebe7; }
+.design-photos { display: flex; flex-wrap: wrap; gap: .75rem; min-width: 0; }
+.design-photos label { width: 100%; min-width: 0; }
+.design-photos figure { flex: 1 1 10rem; margin: 0; max-width: 24rem; min-width: 0; }
+.design-photos img { display: block; width: auto; max-width: 100%; min-width: min(8rem, 100%); margin-bottom: .5rem; max-height: 24rem; object-fit: contain; border-radius: .65rem; }
+.order-page .order-heading > a { white-space: normal; }

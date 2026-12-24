@@ -10,13 +10,16 @@ export interface OrderSummary {
   id: string;
   number: string;
   customerName: string;
-  status: 'Pending' | 'Accepted' | 'Declined';
+  status: 'Pending' | 'Accepted' | 'Declined' | 'Cancelled';
   quantity: number;
   total: number;
   currency: string;
   submittedAtUtc: string;
 }
 
+const DesignPhotos = lazy(async () => ({ default: (await import('./DesignPhotos')).DesignPhotos }));
+const Designs = lazy(() => import('./Designs'));
+const OrderChanges = lazy(() => import('./OrderChanges'));
 const GarmentPreparation = lazy(() => import('./GarmentPreparation'));
 
 export interface Preparation {
@@ -31,6 +34,8 @@ export interface Preparation {
 }
 
 export interface Item extends Preparation {
+  photos?: string[];
+  quoteNotes?: string;
   styleId?: string;
   fabricPrice?: number;
   name: string;
@@ -42,7 +47,11 @@ export interface Item extends Preparation {
 
 }
 
-interface OrderDetails {
+export interface OrderDetails {
+  subtotal: number;
+  charges: number;
+  discount: number;
+  walkInId?: string;
   order: OrderSummary;
   phone: string;
   email: string;
@@ -50,15 +59,17 @@ interface OrderDetails {
   preferredDate: string | null;
   items: Item[];
   revision: number;
-  garments: { number: string; itemIndex: number; completionDate: string | null; preparation?: Preparation }[];
-  history: { status: string; atUtc: string }[];
+  garments: { number: string; itemIndex: number; completionDate: string | null; preparation?: Preparation;
+    cancelled: boolean; onHold: boolean; instructions?: string }[];
+  history: { status: string; atUtc: string; by?: string; reason?: string; garment?: number;
+    date?: string; previousDate?: string; amount: number; offerId?: string }[];
   declineReason: string | null;
 }
 
 const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Lagos' });
-const dateLabel = (value: string) => day.format(new Date(value));
-const price = (value: number) => value.toLocaleString('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
-const statusLabel = { Pending: 'Pending approval', Accepted: 'Accepted', Declined: 'Declined' };
+export const dateLabel = (value: string) => day.format(new Date(value));
+export const price = (value: number) => value.toLocaleString('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const statusLabel = { Pending: 'Pending approval', Accepted: 'Accepted', Declined: 'Declined', Cancelled: 'Cancelled' };
 
 export function shopToday() {
   return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Lagos' }).format(new Date());
@@ -71,9 +82,10 @@ function suggestedDate(days: number | null) {
   return date.toISOString().slice(0, 10);
 }
 
-export function Orders({ management = false }: { management?: boolean }) {
+export function Orders({ management = false, designs = false }: { management?: boolean; designs?: boolean }) {
   const path = management ? '/backoffice/orders' : '/customer/orders';
   const { id } = useParams();
+  if (designs) return <Suspense fallback={<p role="status">Loading designs…</p>}><Designs management={management} /></Suspense>;
   return id ? <OrderDetail key={id} id={id} path={path} management={management} />
     : <OrderList path={path} management={management} />;
 }
@@ -93,6 +105,10 @@ function OrderList({ path, management }: { path: string; management: boolean }) 
         <h1>{management ? 'Orders' : 'My orders'}</h1>
         {management ? <Link className="studio-primary" to={path + '/new'}>New walk-in order</Link>
           : <Link className="page-action page-back" to="/customer">My account</Link>}
+      </div>
+      <div className="order-heading">
+        <Link className="page-action" to={path + '/designs'}>Custom designs and quotes</Link>
+        {!management && <Link className="solid-action" to={path + '/designs/new'}>Request a design</Link>}
       </div>
       {query.isPending && <p role="status">Loading orders...</p>}
       {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
@@ -141,7 +157,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
   const { api } = useAuth();
   const client = useQueryClient();
   const settings = useMeasurementSettings(management).data;
-  const [editing, setEditing] = useState<number | null>(null);
+  const [selected, setEditing] = useState<number | null>(null);
+  const editing = selected !== null && order.status === 'Accepted' && !garments[selected]?.cancelled &&
+    !garments[selected]?.onHold ? selected : null;
+  const [changeError, setChangeError] = useState('');
   const pending = order.status === 'Pending';
   const reviewing = management && pending;
   const [declining, setDeclining] = useState(false);
@@ -163,7 +182,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         <h1>{order.number}</h1>
         <span role="status" className="order-status" data-status={order.status}>{statusLabel[order.status]}</span>
       </div>
-      <p>{details.walkIn ? 'Walk-in' : 'Online'} · {history.map(event => event.status + ' ' + dateLabel(event.atUtc)).join(' · ')}</p>
+      <p>{details.walkIn ? 'Walk-in' : 'Online'} · {history.filter(event => !event.by).map(event => event.status + ' ' + dateLabel(event.atUtc)).join(' · ')}</p>
       {management && <div className="order-heading">
         <strong>{order.customerName}</strong>
         {details.phone && <a href={'tel:' + details.phone}>{details.phone}</a>}
@@ -173,7 +192,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
       {details.declineReason && <p className="order-panel">Reason for declining · {details.declineReason}</p>}
       {pending && !management && <p>Your tailor will review the order and confirm completion dates.</p>}
       <form onSubmit={event => { event.preventDefault(); if (reviewing) review.mutate(); }}>
-        {garments.map(({ number: label, itemIndex, completionDate, preparation }, index) => {
+        {garments.map(({ number: label, itemIndex, completionDate, preparation, cancelled, onHold, instructions }, index) => {
           const item = items[itemIndex];
           const current = preparation ?? { ...item, wearer: item.wearer || order.customerName };
           const unit = settings?.unit ?? current.unit ?? 'in';
@@ -184,7 +203,12 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
               <small>{label}</small>
               <div className="order-heading"><h2>{item.name}</h2><strong>{price(item.price)}</strong></div>
               {Object.entries(item.options).map(([key, value]) => <p key={key}>{key} · {value}</p>)}
-              {item.instructions && <p>{item.instructions}</p>}
+              {cancelled && <p className="order-status" data-status="Cancelled">Garment cancelled</p>}
+              {onHold && <p className="order-status" data-status="Pending">Cancellation requested · Work paused</p>}
+              {(instructions || item.instructions) && <p>{instructions || item.instructions}</p>}
+              {item.quoteNotes && <p>Quote notes · {item.quoteNotes}</p>}
+              {!!item.photos?.length && (!index || garments[index - 1].itemIndex !== itemIndex) &&
+                <Suspense fallback={<p>Loading references…</p>}><DesignPhotos photos={item.photos} /></Suspense>}
               <p>For {current.wearer} · {fabricLabel(current.fabricProvider)}</p>
               {item.fabricPrice != null && <p>Sewing {price(item.price - item.fabricPrice)} · Fabric {price(item.fabricPrice)}</p>}
               {current.receivedAtUtc ? <p>Fabric received · {new Date(current.receivedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</p>
@@ -192,11 +216,11 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
               {current.measurementGuide && <p>{current.measurementGuide}</p>}
               {Object.entries(current.measurements).map(([key, value]) =>
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
-              {missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
-              {completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
-              {management && order.status === 'Accepted' && (editing === index ?
+              {!cancelled && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
+              {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
+              {management && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
-                  <GarmentPreparation key={revision} orderId={order.id} revision={revision} index={index}
+                  <GarmentPreparation online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
                     original={item} current={current} settings={settings} close={() => setEditing(null)} />
                 </Suspense> :
                 <button type="button" disabled={editing !== null} onClick={() => setEditing(index)}>Edit measurements and fabric</button>)}
@@ -211,6 +235,8 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
             </section>
           );
         })}
+        {details.discount > 0 && <p>Discount · −{price(details.discount)}</p>}
+        {details.charges > 0 && <p>Extra charges · {price(details.charges)}</p>}
         <div className="order-heading"><strong>Order total</strong><strong>{price(order.total)}</strong></div>
         {reviewing && <div className="order-panel">
           {declining && <label>Reason shown to the customer
@@ -227,6 +253,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
           </div>
         </div>}
       </form>
+      {changeError && <p role="alert">{changeError}</p>}
+      {editing === null && !review.isPending && <Suspense fallback={<p role="status">Loading order actions…</p>}>
+        <OrderChanges report={setChangeError} key={revision} details={details} management={management} />
+      </Suspense>}
     </>
   );
 }

@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<GalleryStyle> GalleryStyles => Set<GalleryStyle>();
     public DbSet<CatalogCategory> CatalogCategories => Set<CatalogCategory>();
     public DbSet<PlatformCategory> PlatformCategories => Set<PlatformCategory>();
+    public DbSet<DesignRequest> DesignRequests => Set<DesignRequest>();
     public DbSet<ShopOrder> Orders => Set<ShopOrder>();
     public DbSet<ShoppingCart> Carts => Set<ShoppingCart>();
     public DbSet<WalkInCustomer> WalkInCustomers => Set<WalkInCustomer>();
@@ -45,6 +46,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         modelBuilder.Entity<CatalogStyle>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogImage>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogCategory>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<DesignRequest>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<ShopOrder>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<ShoppingCart>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<WalkInCustomer>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);

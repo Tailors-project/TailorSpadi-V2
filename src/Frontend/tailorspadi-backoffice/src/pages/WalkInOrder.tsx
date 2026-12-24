@@ -1,13 +1,13 @@
 import { useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { convertLength, measurementDue, useMeasurementSettings, TemplatePicker, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
+import { DesignPhotos, type OrderItem, convertLength, measurementDue, useMeasurementSettings, TemplatePicker, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
 import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 import type { Customer } from './Customers';
 
 function garment(date = '') {
   return { key: crypto.randomUUID(), name: '', price: '', completionDate: date, instructions: '', wearerId: '', fields: '', fabricProvider: 'undecided',
-    fabricPrice: '', defer: false, measurementGuide: '' };
+    fabricPrice: '', defer: false, measurementGuide: '', quantity: 1, photos: [] as string[], options: {} as Record<string, string> };
 }
 
 export default function WalkInOrder() {
@@ -20,8 +20,13 @@ export default function WalkInOrder() {
   const [requestId] = useState(() => crypto.randomUUID());
   const [search, setSearch] = useState('');
   const [walkInId, setWalkInId] = useState(params.get('customer') ?? '');
-  const [items, setItems] = useState(() => [garment()]);
-  const release = useUnsavedChanges(items.some(item => !!(item.name || item.price || item.completionDate || item.instructions || item.wearerId || item.fields || item.fabricProvider !== 'undecided' || item.defer || item.measurementGuide)));
+  const draft: OrderItem[] | undefined = useLocation().state?.draft;
+  const [items, setItems] = useState(() => draft?.map(row => ({
+    ...garment(), options: row.options, name: row.name, price: row.price ? String(row.price) : '', instructions: row.instructions,
+    quantity: row.quantity, fabricProvider: row.fabricProvider, fabricPrice: row.fabricPrice?.toString() ?? '',
+    fields: row.requiredMeasurements.join(', '), measurementGuide: row.measurementGuide ?? '', defer: true,
+  })) ?? [garment()]);
+  const release = useUnsavedChanges(items.some(item => !!(item.quantity !== 1 || item.photos.length || item.name || item.price || item.completionDate || item.instructions || item.wearerId || item.fields || item.fabricProvider !== 'undecided' || item.defer || item.measurementGuide)));
   const customers = useQuery({
     queryKey: ['backoffice', 'customers', 'walk-in', session?.user.id, walkInId, search],
     queryFn: async ({ signal }) => {
@@ -36,7 +41,7 @@ export default function WalkInOrder() {
   const create = useMutation({
     mutationFn: async () => (await api.post<OrderSummary>('/backoffice/orders', {
       requestId, walkInId, garments: items.map(item => ({
-        name: item.name, completionDate: item.completionDate, instructions: item.instructions, price: Number(item.price),
+        name: item.name, quantity: item.quantity, photos: item.photos, options: item.options, completionDate: item.completionDate, instructions: item.instructions, price: Number(item.price),
         wearerId: item.wearerId || null, requiredMeasurements: item.fields.split(',').map(name => name.trim()).filter(Boolean),
         fabricProvider: item.fabricProvider, fabricPrice: item.fabricPrice ? Number(item.fabricPrice) : null,
         defer: item.defer, measurementGuide: item.measurementGuide,
@@ -74,7 +79,7 @@ export default function WalkInOrder() {
         <fieldset disabled={create.isPending}>
           {items.map((item, index) => {
             function update(change: Partial<typeof item>) {
-              setItems(items.map(row => row.key === item.key ? { ...row, ...change } : row));
+              setItems(current => current.map(row => row.key === item.key ? { ...row, ...change } : row));
             }
             const wearer = selected && selected.wearers?.find(row => row.id === item.wearerId);
             const values = selected ? (wearer && wearer.values) || selected.measurements : {};
@@ -130,6 +135,13 @@ export default function WalkInOrder() {
                   <textarea maxLength={1000} value={item.measurementGuide} onChange={e => update({ measurementGuide: e.target.value })} />
                 </label>
               </details>
+              {Object.entries(item.options).map(([name, value]) => <label key={name}>{name}
+                <input value={value} required maxLength={160} onChange={e => update({ options: { ...item.options, [name]: e.target.value } })} />
+              </label>)}
+              <label>Quantity<input type="number" min="1" max="200" required value={item.quantity || ''}
+                onChange={e => update({ quantity: Number(e.target.value) })} /></label>
+              <DesignPhotos photos={item.photos} change={photos => update({ photos })}
+                limit={3 - items.filter(row => row !== item).reduce((sum, row) => sum + row.photos.length, 0)} />
               <label>Sewing instructions (optional)<textarea maxLength={1000} value={item.instructions}
                 onChange={e => update({ instructions: e.target.value })} /></label>
             </section>;
@@ -138,7 +150,7 @@ export default function WalkInOrder() {
             Add another garment
           </button>
           <div className="order-panel">
-            <strong>Total · ₦{items.reduce((total, item) => total + Number(item.price), 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}</strong>
+            <strong>Total · ₦{items.reduce((total, item) => total + Number(item.price) * item.quantity, 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}</strong>
             <p>Walk-in orders are accepted immediately.</p>
             {create.isError && <p role="alert">{toProblem(create.error).title}</p>}
             <button className="studio-primary" disabled={!selected}>{create.isPending ? 'Creating...' : 'Create order'}</button>

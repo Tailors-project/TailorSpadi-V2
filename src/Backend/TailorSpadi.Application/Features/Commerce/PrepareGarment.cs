@@ -34,13 +34,19 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             throw CommerceInput.NotFound();
         }
 
+        var changes = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
+        if (changes.Blocked(request.Index))
+        {
+            throw ChangeOrderHandler.Outdated();
+        }
+
         var view = OrderRequestsHandler.View(order, true);
         var garment = view.Garments[request.Index];
         var line = view.Items[garment.ItemIndex];
         var previous = garment.Preparation;
         string provider = input.FabricProvider;
         ValidatePrice(provider, line.Price, line.FabricPrice);
-        if ((line.StyleId.HasValue && line.FabricProvider != "undecided" && line.FabricProvider != provider)
+        if ((order.UserId.HasValue && line.FabricProvider != "undecided" && line.FabricProvider != provider)
             || (provider != "customer" && (input.Receive || previous?.ReceivedAtUtc != null)))
         {
             throw ProblemException.BadRequest("invalid_provider", "Keep the advertised fabric arrangement. Only customer fabric can be received.");
@@ -56,6 +62,9 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             previous?.ReceivedBy ?? (input.Receive ? access.UserId : null), Fabric(input.Fabric, previous?.Fabric),
             CommerceInput.Text(input.MeasurementGuide, 1000, "measurement instructions", false));
         order.PreparationJson = JsonSerializer.Serialize(records);
+        changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now,
+            input.Receive && previous?.ReceivedAtUtc is null ? "Fabric received" : "Garment updated", request.Index, ""));
+        order.ChangesJson = JsonSerializer.Serialize(changes);
         order.PreparationVersion++;
         await MeasurementSettings.RememberAsync(db, tenant, fields, now, ct);
         try
@@ -99,39 +108,7 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             Colour = CommerceInput.Text(fabric.Colour, 80, "colour", false),
             Unit = CommerceInput.Text(fabric.Unit, 40, "fabric unit", false),
             Notes = CommerceInput.Text(fabric.Notes, 1000, "fabric notes", false),
-            Photos = fabric.Photos?.Select(photo => Photo(photo, previous)).ToArray()
+            Photos = OrderPhotos.Read(images, fabric.Photos, previous?.Photos)
         };
-    }
-
-    private string Photo(string? photo, FabricDetails? previous)
-    {
-        if (!string.IsNullOrEmpty(photo) && photo.Length <= 1_500_000)
-        {
-            if (previous?.Photos?.Contains(photo) == true)
-            {
-                return photo;
-            }
-
-            try
-            {
-                var bytes = Convert.FromBase64String(photo[(photo.IndexOf(',') + 1)..]);
-                if (bytes.Length > 1_000_000)
-                {
-                    throw new InvalidImageException("Image is too large.");
-                }
-
-                var image = images.ProcessFabricPhoto(bytes);
-                if (image.Content.Length <= 250_000)
-                {
-                    return $"data:{image.ContentType};base64,{Convert.ToBase64String(image.Content)}";
-                }
-            }
-            catch (Exception ex) when (ex is FormatException or InvalidImageException)
-            {
-                // Return the same safe message for corrupt and unsupported uploads.
-            }
-        }
-
-        throw ProblemException.BadRequest("invalid_photo", "Choose a smaller JPEG, PNG or WebP fabric photo (up to 1 MB).");
     }
 }

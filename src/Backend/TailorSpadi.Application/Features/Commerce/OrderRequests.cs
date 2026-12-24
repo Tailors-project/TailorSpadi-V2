@@ -16,7 +16,7 @@ public sealed record AcceptOrder(Guid Id, AcceptOrderInput Input) : ICommand<Ord
 public sealed record DeclineOrder(Guid Id, DeclineOrderInput Input) : ICommand<OrderView>;
 
 public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access, CustomerDirectory directory,
-    CustomerService customers, TimeProvider clock, BusinessTime time) :
+    CustomerService customers, TimeProvider clock, BusinessTime time, IImageProcessor images) :
     IQueryHandler<ListOrders, List<OrderSummary>>, IQueryHandler<GetOrder, OrderView>,
     ICommandHandler<SubmitOrder, OrderSummary>, ICommandHandler<CreateWalkInOrder, OrderSummary>,
     ICommandHandler<AcceptOrder, OrderView>, ICommandHandler<DeclineOrder, OrderView>
@@ -119,7 +119,8 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         }
 
         var customer = await directory.GetAsync("walk-in", input.WalkInId, ct);
-        if (input.Garments is not { Length: > 0 and <= 200 } || input.Garments.Any(item => item is null))
+        if (input.Garments is not { Length: > 0 and <= 200 } || input.Garments.Any(item => item is null || item.Quantity is < 1 or > 200)
+            || input.Garments.Sum(item => item.Quantity) > 200 || input.Garments.Sum(item => item.Photos?.Length ?? 0) > 3)
         {
             throw ProblemException.BadRequest("invalid_items", "Add between 1 and 200 garments.");
         }
@@ -136,11 +137,21 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
                 : null;
             PrepareGarmentHandler.ValidatePrice(item.FabricProvider, item.Price, item.FabricPrice);
             var required = MeasurementSettings.ValidateFields(item.RequiredMeasurements);
-            return new OrderLine(null, CommerceInput.Text(item.Name, 160, "garment name"), 1, item.Price, null, [],
+            var options = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            foreach (var option in item.Options ?? [])
+            {
+                if (options.Count >= 64 || !options.TryAdd(CommerceInput.Text(option.Key, 80, "option name"),
+                    CommerceInput.Text(option.Value, 160, "option value")))
+                {
+                    throw ProblemException.BadRequest("invalid_options", "Check the garment options.");
+                }
+            }
+
+            return new OrderLine(null, CommerceInput.Text(item.Name, 160, "garment name"), item.Quantity, item.Price, null, options,
                 CommerceInput.Text(item.Instructions, 1000, "instructions", false), required,
                 item.Defer ? [] : wearer?.Values ?? customer.Measurements, item.Defer ? null : wearer?.Unit ?? customer.Unit,
                 wearer?.Wearer ?? customer.Name, item.FabricProvider, item.FabricPrice,
-                CommerceInput.Text(item.MeasurementGuide, 1000, "measurement instructions", false));
+                CommerceInput.Text(item.MeasurementGuide, 1000, "measurement instructions", false), OrderPhotos.Read(images, item.Photos));
         }).ToArray();
 
         var order = new ShopOrder
@@ -154,11 +165,11 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             RequestId = input.RequestId,
             SubmittedAtUtc = Now,
             ItemsJson = JsonSerializer.Serialize(lines),
-            Total = lines.Sum(item => item.Price),
-            Quantity = lines.Length
+            Total = lines.Sum(item => item.Price * item.Quantity),
+            Quantity = lines.Sum(item => item.Quantity)
         };
         await MeasurementSettings.RememberAsync(db, order.TenantId, lines.SelectMany(line => line.RequiredMeasurements), Now, ct);
-        Review(order, input.Garments.Select(item => item.CompletionDate).ToArray(), null);
+        Review(order, input.Garments.SelectMany(item => Enumerable.Repeat(item.CompletionDate, item.Quantity)).ToArray(), null);
         return await SaveAsync(order, ct);
     }
 
@@ -240,6 +251,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
     internal static OrderView View(ShopOrder order, bool management)
     {
         var lines = JsonSerializer.Deserialize<OrderLine[]>(order.ItemsJson)!;
+        var changes = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
         var records = JsonSerializer.Deserialize<Dictionary<int, Preparation>>(order.PreparationJson)!;
         var garments = new List<GarmentView>(order.Quantity);
         for (int line = 0; line < lines.Length; line++)
@@ -254,18 +266,26 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
                 }
 
                 garments.Add(new($"{order.Number}-{index + 1:D2}", line,
-                    order.CompletionDates.Length == 0 ? null : order.CompletionDates[index], preparation));
+                    order.CompletionDates.Length == 0 ? null : order.CompletionDates[index], preparation,
+                    changes.Cancelled.Contains(index), changes.OnHold.Contains(index), changes.Instructions.GetValueOrDefault(index)));
             }
         }
 
         var history = new List<OrderEvent> { new("Submitted", order.SubmittedAtUtc) };
         if (order.ReviewedAtUtc is { } reviewed)
         {
-            history.Add(new(order.Status.ToString(), reviewed));
+            history.Add(new(order.DeclineReason is null ? "Accepted" : "Declined", reviewed));
         }
 
+        var pending = changes.PendingOffers().Select(row => row.RequestId).ToHashSet();
+        history.AddRange(changes.Events.Select(row => new OrderEvent(row.Action, row.AtUtc,
+            row.Management ? "Tailor" : "Customer", row.Garment, row.Reason, row.Amount, row.Date, row.PreviousDate,
+            pending.Contains(row.RequestId) ? row.RequestId : null)));
+        decimal subtotal = garments.Where(row => !row.Cancelled).Sum(row => lines[row.ItemIndex].Price);
         return new(Summary(order), order.Phone, order.Email, order.WalkInId.HasValue, order.PreferredDate,
-            lines, garments, history, order.DeclineReason, order.Revision);
+            lines, garments, history, order.DeclineReason, order.Revision,
+            subtotal, changes.DiscountFor(subtotal), order.Status == OrderStatus.Cancelled ? 0 : changes.Charges(),
+            management ? order.WalkInId : null);
     }
 
     private static ProblemException CartChanged() =>

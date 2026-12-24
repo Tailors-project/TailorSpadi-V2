@@ -106,6 +106,12 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new SaveMeasurementSettings(input), ct)));
         business.MapPut("/{id:guid}/garments/{index:int}", async (Guid id, int index, PreparationInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new PrepareGarment(id, index, input), ct)));
+        shop.MapPost("/designs", async (DesignInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SubmitDesign(input), ct)));
+        business.MapPost("/designs/{id:guid}/quotes", async (Guid id, QuoteInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SendQuote(id, input), ct)));
+        shop.MapPost("/designs/{id:guid}/answer", async (Guid id, QuoteDecision input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new AnswerQuote(id, input), ct)));
         MapOrderQueries(shop, false);
         MapOrderQueries(business, true);
         shop.MapPost("", async (CheckoutInput input, IMediator mediator, CancellationToken ct) =>
@@ -120,6 +126,14 @@ public static class CommerceEndpoints
 
     private static void MapOrderQueries(RouteGroupBuilder group, bool management)
     {
+        group.MapGet("/designs", async (int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ListDesigns(management, page ?? 1), ct)));
+        group.MapGet("/designs/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetDesign(management, id), ct)));
+        group.MapPost("/{id:guid}/repeat", async (Guid id, long? cartRevision, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new RepeatOrder(id, management, cartRevision), ct)));
+        group.MapPost("/{id:guid}/changes", async (Guid id, ChangeInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ChangeOrder(management, id, input), ct)));
         group.MapGet("", async (int? page, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new ListOrders(management, page ?? 1), ct)));
         group.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
