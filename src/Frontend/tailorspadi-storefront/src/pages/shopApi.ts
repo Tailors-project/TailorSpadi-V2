@@ -6,6 +6,8 @@ export function useShopQuery<T>(path: string, enabled = true) {
   return useQuery({
     queryKey: ['shop', session?.user.id ?? 'guest', path],
     enabled,
+    ...(path.startsWith('/catalog/') ? { staleTime: 0 } : {}),
+    ...(path.startsWith('/catalog/styles/') ? { gcTime: 0 } : {}),
     queryFn: async ({ signal }) => (await api.get<T>(path, { signal })).data,
   });
 }

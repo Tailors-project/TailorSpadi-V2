@@ -113,12 +113,7 @@ export function useStyleDraft(initial: ManagedStyle, onSaved: (style: ManagedSty
   }
 
   useEffect(() => {
-    const warn = (event: BeforeUnloadEvent) => {
-      if (dirty.current) event.preventDefault();
-    };
-    window.addEventListener('beforeunload', warn);
     return () => {
-      window.removeEventListener('beforeunload', warn);
       clearTimeout(timer.current);
       if (dirty.current) void save().catch(() => {});
     };

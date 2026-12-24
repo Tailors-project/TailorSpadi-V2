@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ManagedStyle, StyleDetails } from 'tailorspadi-shared';
 import { CustomerDetail, Customers } from '../pages/Customers';
@@ -45,37 +45,88 @@ function show(path = '/backoffice/styles/style1/edit') {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
-  return render(
+  const router = createMemoryRouter([
+    { path: '/backoffice/styles', element: <CatalogList /> },
+    { path: '/backoffice/styles/:id/edit', element: <StyleEditor /> },
+    { path: '/backoffice/customers', element: <Customers /> },
+    { path: '/backoffice/customers/:kind/:id', element: <CustomerDetail /> },
+  ], { initialEntries: ['/backoffice/styles', path] });
+  render(
     <QueryClientProvider client={client}>
-      <MemoryRouter initialEntries={[path]}>
-        <Routes>
-          <Route path="/backoffice/styles" element={<CatalogList />} />
-          <Route path="/backoffice/styles/:id/edit" element={<StyleEditor />} />
-          <Route path="/backoffice/customers" element={<Customers />} />
-          <Route path="/backoffice/customers/:kind/:id" element={<CustomerDetail />} />
-        </Routes>
-      </MemoryRouter>
+      <RouterProvider router={router} />
     </QueryClientProvider>,
   );
+  return router;
 }
 function loadStyle(style: ManagedStyle) {
   api.get.mockImplementation(async (path: string) => ({ data: path.endsWith('/categories') ? [] : style }));
 }
 beforeEach(() => vi.resetAllMocks());
 afterEach(cleanup);
+afterEach(() => vi.restoreAllMocks());
 
 describe('catalog management', () => {
+  it('lets the editor cancel or confirm Back with a changed homepage position', async () => {
+    loadStyle(record(true));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const router = show();
+    fireEvent.change(await screen.findByLabelText('Featured position'), { target: { value: '1' } });
+    await act(() => router.navigate(-1));
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(screen.getByLabelText('Featured position')).toBeTruthy();
+    api.get.mockResolvedValue({ data: { items: [], total: 0 } });
+    await act(() => router.navigate(-1));
+    await screen.findByText('Style catalog');
+    expect(confirm).toHaveBeenCalledTimes(2);
+  });
+
+  it('guards a failed save and allows catalog navigation after retry', async () => {
+    const style = record(false);
+    loadStyle(style);
+    api.put.mockRejectedValueOnce(new Error('Offline'))
+      .mockImplementation(async (_path, body) => ({ data: { ...style, draft: body.details, version: 2 } }));
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    show();
+    fireEvent.change(await screen.findByLabelText('Style name'), { target: { value: 'Indigo' } });
+    fireEvent.click(screen.getByText('Save draft'));
+    await screen.findByText('Changes not saved');
+    fireEvent.click(screen.getByText('Back to catalog'));
+    await waitFor(() => expect(confirm).toHaveBeenCalledTimes(1));
+    expect(screen.getByDisplayValue('Indigo')).toBeTruthy();
+    fireEvent.click(screen.getByText('Retry'));
+    await screen.findByText('Saved');
+    api.get.mockResolvedValue({ data: { items: [], total: 0 } });
+    fireEvent.click(screen.getByText('Back to catalog'));
+    await screen.findByText('Style catalog');
+    expect(confirm).toHaveBeenCalledTimes(1);
+  });
+
   it('keeps selection order and retries only outstanding photos after a partial upload', async () => {
     let draft = structuredClone(details);
     const edit = (update: (previous: StyleDetails) => StyleDetails) => { draft = update(draft); };
     api.post.mockResolvedValueOnce({ data: { id: 'front' } }).mockRejectedValueOnce(new Error('Offline'))
       .mockResolvedValueOnce({ data: { id: 'back' } });
-    render(<PhotoFields value={draft} styleId="style1" edit={edit} onUploading={vi.fn()} />);
+    render(<PhotoFields value={draft} styleId="style1" edit={edit} onUploadState={vi.fn()} />);
     const files = ['front.png', 'back.png'].map(name => new File(['image'], name, { type: 'image/png' }));
     fireEvent.change(screen.getByLabelText('Upload photos'), { target: { files } });
     fireEvent.click(await screen.findByRole('button', { name: 'Retry remaining photos' }));
     await waitFor(() => expect(draft.photos.map(photo => photo.id)).toEqual(['front', 'back']));
     expect(api.post.mock.calls.map(([, body]) => body.get('file').name)).toEqual(['front.png', 'back.png', 'back.png']);
+  });
+
+  it('keeps failed uploads visible until the tailor retries or skips them', async () => {
+    loadStyle(record(false));
+    api.post.mockRejectedValueOnce(new Error('Offline'));
+    show();
+    const files = [new File(['image'], 'shirt.png', { type: 'image/png' })];
+    fireEvent.change(await screen.findByLabelText('Upload photos'), { target: { files } });
+    await screen.findByText('Changes not saved');
+    for (const name of ['Publish', 'Preview', 'Save draft']) {
+      expect(screen.getByRole('button', { name }).hasAttribute('disabled')).toBe(true);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Skip remaining photos' }));
+    expect(screen.getByText('Saved')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Publish' }).hasAttribute('disabled')).toBe(false);
   });
 
   it('adds suggested and custom measurements and restores a suggestion when removed', async () => {
@@ -236,6 +287,26 @@ describe('catalog management', () => {
 });
 
 describe('walk-in customers', () => {
+  it('focuses the active customer and protects unsaved measurements until cancellation', async () => {
+    api.get.mockResolvedValue({ data: ['Ada', 'Ben'].map(name => ({
+      id: name, name, kind: 'walk-in', unit: 'cm', measurements: {},
+    })) });
+    const confirm = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    show('/backoffice/customers');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Ada' }));
+    expect(document.activeElement).toBe(screen.getByLabelText('Customer name'));
+    expect(screen.getByRole('button', { name: 'Edit Ben' }).hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('New walk-in').hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByText('Add measurement'));
+    fireEvent.click(screen.getByRole('link', { name: 'View Ben' }));
+    await waitFor(() => expect(confirm).toHaveBeenCalledOnce());
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(false);
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(window.dispatchEvent(new Event('beforeunload', { cancelable: true }))).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Ben' }));
+    expect(screen.getByDisplayValue('Ben')).toBeTruthy();
+  });
+
   it('opens a storefront member from the directory and shows their contact details', async () => {
     const person = { id: 'm1', kind: 'member', name: 'Ada Okafor', email: 'ada@example.test',
       phone: '+2348000000000', unit: null, measurements: {} };

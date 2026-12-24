@@ -105,6 +105,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
   baseURL,
 }) => {
   const id = randomUUID();
+  const secondOwner = 'phase2-owner-' + randomUUID() + '@example.test';
   const owner = 'phase2-owner-' + id + '@example.test';
   const shopper = 'phase2-shopper-' + id + '@example.test';
   const password = 'Tailor#' + id;
@@ -118,6 +119,11 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
 
   try {
     const shop = await openShop(api, new URL(baseURL!).origin, owner, password, businessName);
+    const secondApi = new ShopApi(await setup.newPage());
+    const otherShop = await openShop(secondApi, new URL(baseURL!).origin, secondOwner, password, 'Cotton Studio ' + id.slice(0, 8));
+    await page.goto(shop);
+    await expect(page.getByRole('heading', { name: 'Our collection is coming soon' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Contact the tailor' }).first()).toHaveAttribute('href', /wa\.me/);
     const draftId = (await api.send<StyleDraft>('POST', catalog)).id;
     photoStyle = draftId;
 
@@ -154,6 +160,18 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
       ],
     };
     await api.send('PUT', catalog + '/' + draftId, { version: currentDraft.version, details });
+    const privatePhoto = shop + '/api/catalog/styles/' + draftId + '/photos/' + photoId;
+    expect((await page.evaluate(url => fetch(url).then(response => response.ok), privatePhoto))).toBe(false);
+    await expect(secondApi.send('GET', catalog + '/' + draftId)).rejects.toThrow(/403|404/);
+    const separate = await secondApi.send<StyleDraft>('POST', catalog);
+    const saved = await secondApi.send<StyleDraft>('PUT', catalog + '/' + separate.id, {
+      version: separate.version,
+      details: { ...separate.draft, name: shirt, price: 25000 },
+    });
+    await secondApi.send('POST', catalog + '/' + saved.id + '/publish', { version: saved.version });
+    await page.goto(otherShop + '/styles');
+    await expect(page.locator('.garment-card')).toHaveCount(1);
+    await expect(page.locator('.garment-card')).toContainText('25,000');
     const secondDraft = await api.send<StyleDraft>('POST', catalog);
     const other = await api.send<StyleDraft>('PUT', catalog + '/' + secondDraft.id, {
       version: secondDraft.version,
@@ -189,7 +207,10 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await expect(page.getByRole('heading', { name: 'Shop collection' })).toBeVisible();
     await expect(page.getByRole('figure', { name: 'Featured styles' })).toBeVisible();
     await expect(page.locator('.collection .garment-card')).toHaveCount(2);
-    await page.getByRole('link', { name: 'Browse styles', exact: true }).click();
+    const browseStyles = page.getByRole('link', { name: 'Browse styles', exact: true });
+    await browseStyles.hover();
+    await expect(browseStyles).toHaveCSS('text-decoration-line', 'none');
+    await browseStyles.click();
     const cards = page.locator('.garment-card');
     await expect(cards).toHaveCount(2);
     const boxes = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
@@ -197,12 +218,37 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     expect(boxes[1]!.x).toBeGreaterThan(boxes[0]!.x);
     await expectFitsViewport(page);
     await test.info().attach('mobile-catalog', { body: await page.screenshot(), contentType: 'image/png' });
+    const search = page.getByRole('searchbox');
+    const available = page.getByLabel('Available to order');
+    await available.check();
+    await search.fill('missing shirt');
+    await page.getByRole('button', { name: 'Clear filters' }).click();
+    await expect(search).toHaveValue('missing shirt');
+    await expect(available).not.toBeChecked();
+    await search.fill('Senator');
+    await available.check();
+    await expect(cards).toHaveCount(1);
+    await cards.locator('.garment-caption').click();
+    await expect(page.getByRole('heading', { name: shirt })).toBeVisible();
+    await page.goBack();
+    await expect(search).toHaveValue('Senator');
+    await expect(available).toBeChecked();
     await page
       .getByRole('link')
       .filter({ has: page.getByRole('heading', { name: shirt }) })
       .click();
     await expect(page.getByRole('button', { name: /Cream.*Unavailable/ })).toHaveCount(0);
     await expect(page.getByText('Measurements required before you place your order.')).toBeVisible();
+    const publicUrl = page.url();
+    const inquiry = await page.getByRole('link', { name: 'Contact the tailor' }).getAttribute('href');
+    const message = new URL(inquiry!).searchParams.get('text');
+    expect(message).toContain(shirt);
+    expect(message).toContain(publicUrl);
+    const browse = page.getByRole('link', { name: 'Browse styles', exact: true });
+    await expect(browse).toHaveAttribute('href', '/styles');
+    await browse.hover();
+    await expect(browse).toHaveCSS('text-decoration-line', 'none');
+    await expect.poll(() => browse.evaluate(link => link.offsetHeight)).toBeGreaterThanOrEqual(44);
     const photo = page.locator('.gallery img').first();
     await expect
       .poll(() => photo.evaluate((node) => (node as HTMLImageElement).naturalWidth))
@@ -219,6 +265,10 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     expect(guestCookie?.httpOnly).toBe(true);
     expect(guestCookie?.secure).toBe(true);
     expect(guestCookie?.expires).toBeGreaterThan(Date.now() / 1000);
+    await page.goto(otherShop + '/cart');
+    await expect(page.getByRole('heading', { name: 'Your cart is empty' })).toBeVisible();
+    await page.goto(shop + '/cart');
+    await expect(page.getByRole('heading', { name: shirt })).toBeVisible();
     await page.getByRole('link', { name: 'Sign in to add measurements' }).click();
     await page.getByRole('link', { name: 'Create an account' }).click();
     await page.getByLabel('First name', { exact: true }).fill('Ada');
@@ -235,6 +285,8 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await page.getByRole('button', { name: 'Save profile' }).click();
     await expect(page.getByText(/Chest.*38 in/)).toBeVisible();
     await page.getByLabel('Instructions for this garment').fill('Add a chest pocket');
+    await expect(page.getByRole('link', { name: /Continue with/ })).toHaveCount(0);
+    await expect(page.getByText(/Save or discard your instructions/)).toBeVisible();
     await page.getByRole('button', { name: 'Save instructions' }).click();
     await expect(page.getByRole('button', { name: 'Save instructions' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Continue with 1 available item' }).click();
@@ -256,6 +308,26 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await test
       .info()
       .attach('desktop-cart-review', { body: await secondDevice.screenshot(), contentType: 'image/png' });
+
+    const live = await api.send<StyleDraft>('GET', catalog + '/' + draftId);
+    const revised = await api.send<StyleDraft>('PUT', catalog + '/' + draftId, {
+      version: live.version, details: { ...live.draft, price: 20000 },
+    });
+    await api.send('POST', catalog + '/' + draftId + '/publish', { version: revised.version });
+    await secondDevice.goto(shop + '/cart');
+    await expect(secondDevice.getByText(/Price changed from .*18,000.*20,000/)).toBeVisible();
+    await secondDevice.getByRole('button', { name: 'Accept new price' }).click();
+    await expect(secondDevice.locator('.cart-summary')).toContainText('20,000');
+    const latest = await api.send<StyleDraft>('GET', catalog + '/' + draftId);
+    await api.send('POST', catalog + '/' + draftId + '/unpublish', { version: latest.version });
+    await secondDevice.reload();
+    await expect(secondDevice.getByText('Unavailable', { exact: true })).toBeVisible();
+    await expect(secondDevice.getByRole('button', { name: 'Continue to review' })).toBeDisabled();
+    await page.goto(publicUrl);
+    await expect(page.getByRole('heading', { name: 'Style unavailable' })).toBeVisible();
+    expect(await page.evaluate(url => fetch(url, { cache: 'reload' }).then(response => response.ok), privatePhoto)).toBe(false);
+    await page.goto(otherShop + '/styles');
+    await expect(page.locator('.garment-card')).toContainText('25,000');
   } finally {
     await Promise.allSettled([ownerContext.close(), desktop.close()]);
     try {
@@ -268,7 +340,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
       try {
         await setup.close();
       } finally {
-        removeBrowserAccounts(owner, shopper);
+        removeBrowserAccounts(owner, secondOwner, shopper);
       }
     }
   }

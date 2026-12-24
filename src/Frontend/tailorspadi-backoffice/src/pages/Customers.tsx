@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
 import { useAuth } from 'tailorspadi-shared';
 import { problemText } from '../catalog/catalog';
+import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 
 interface Customer {
   id: string;
@@ -19,7 +20,7 @@ const customersPath = '/backoffice/customers';
 function WalkInEditor({ customer, close }: { customer?: Customer; close: () => void }) {
   const client = useQueryClient();
   const { api } = useAuth();
-  const { register, handleSubmit } = useForm({
+  const { register, handleSubmit, formState: { isDirty } } = useForm({
     defaultValues: {
       name: customer?.name ?? '',
       email: customer?.email ?? '',
@@ -31,6 +32,9 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
     Object.entries(customer?.measurements ?? {}).map(([name, amount]) => ({ name, value: String(amount) })),
   );
   const [error, setError] = useState('');
+  const original = Object.entries(customer?.measurements ?? {});
+  useUnsavedChanges(isDirty || unit !== (customer?.unit ?? 'cm') || fields.length !== original.length ||
+    fields.some(({ name, value }, index) => name !== original[index][0] || value !== String(original[index][1])));
   function changeUnit(next: 'cm' | 'in') {
     if (next === unit) return;
     const factor = next === 'cm' ? 2.54 : 1 / 2.54;
@@ -87,7 +91,7 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
       <fieldset disabled={save.isPending}>
         <label>
           Customer name
-          <input required maxLength={160} autoComplete="off" {...register('name', { required: true })} />
+          <input autoFocus required maxLength={160} autoComplete="off" {...register('name', { required: true })} />
         </label>
         <div className="studio-fields">
           <label>
@@ -180,7 +184,7 @@ export function Customers() {
           <h1>Customers</h1>
           <p>Shop members and walk-in customers.</p>
         </div>
-        <button className="studio-primary" onClick={() => setEditing('new')}>
+        <button className="studio-primary" disabled={!!editing} onClick={() => setEditing('new')}>
           New walk-in
         </button>
       </header>
@@ -231,9 +235,9 @@ export function Customers() {
                   </small>
                 </div>
                 <div className="studio-actions">
-                  <Link to={`${customersPath}/${person.kind}/${person.id}`} aria-label={'View ' + person.name}>View details</Link>
+                  <Link className="page-action" to={`${customersPath}/${person.kind}/${person.id}`} aria-label={'View ' + person.name}>View details</Link>
                   {person.kind === 'walk-in' && (
-                    <button aria-label={'Edit ' + person.name} onClick={() => setEditing(person)}>Edit</button>
+                    <button disabled={!!editing} aria-label={'Edit ' + person.name} onClick={() => setEditing(person)}>Edit</button>
                   )}
                 </div>
               </li>
@@ -255,7 +259,7 @@ export function CustomerDetail() {
   const person = query.data;
   return (
     <>
-      <Link to={customersPath}>Back to customers</Link>
+      <Link className="page-action page-back" to={customersPath}>Back to customers</Link>
       {query.isPending && <p role="status">Loading customer details...</p>}
       {query.isError && <p role="alert">{problemText(query.error)} <button onClick={() => void query.refetch()}>Retry</button></p>}
       {person && <>
@@ -268,7 +272,7 @@ export function CustomerDetail() {
             <button className="studio-primary" onClick={() => setEditing(true)}>Edit customer</button>
           )}
         </header>
-        {editing && person.kind === 'walk-in' ? <WalkInEditor customer={person} close={() => setEditing(false)} /> : (
+        {editing && person.kind === 'walk-in' ? <WalkInEditor key={person.id} customer={person} close={() => setEditing(false)} /> : (
           <div className="customer-details">
             <section className="studio-panel">
               <h2>Contact details</h2>

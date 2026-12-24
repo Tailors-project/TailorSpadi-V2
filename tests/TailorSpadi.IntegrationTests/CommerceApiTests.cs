@@ -57,6 +57,37 @@ public sealed class CommerceApiTests(PostgresFixture postgres) : DatabaseTestBas
     }
 
     [Fact]
+    public async Task MergeKeepsOverflowOnAnotherLineAndCombinesOnlyWhereItFits()
+    {
+        var tenant = await App.OnboardTenantAsync();
+        string host = tenant.Subdomain + ".localhost";
+        string token = (await App.LoginAsync(host, tenant.Owner)).AccessToken;
+        Guid style = await PublishShirtAsync(tenant.TenantId);
+        var saved = await App.PostAsync(host, "/api/cart/items",
+            new { styleId = style, quantity = 999 }, token, cookieGuard: true);
+        Assert.Equal(HttpStatusCode.OK, saved.Status);
+        var guest = await App.PostAsync(host, "/api/cart/items",
+            new { styleId = style, quantity = 500 }, cookieGuard: true);
+        string cookieName = guest.SetCookie("__Host-ts_guest_cart") is null ? "ts_guest_cart" : "__Host-ts_guest_cart";
+        string cookie = cookieName + "=" + guest.SetCookie(cookieName);
+        var second = await App.PostAsync(host, "/api/cart/items",
+            new { styleId = style, quantity = 499 }, cookie: cookie, cookieGuard: true);
+        Assert.Equal(HttpStatusCode.OK, second.Status);
+
+        var merged = await App.PostAsync(host, "/api/cart/merge", bearer: token, cookie: cookie, cookieGuard: true);
+        Assert.Equal(HttpStatusCode.OK, merged.Status);
+        var items = merged.Json.GetProperty("items");
+        Assert.Equal(2, items.GetArrayLength());
+        Assert.Equal(999, items[0].GetProperty("quantity").GetInt32());
+        Assert.Equal(999, items[1].GetProperty("quantity").GetInt32());
+        Assert.Equal(guest.Json.GetProperty("items")[0].GetProperty("id").GetGuid(), items[1].GetProperty("id").GetGuid());
+        Assert.Equal(second.Json.GetProperty("items")[1].GetProperty("id").GetGuid(),
+            items[1].GetProperty("mergedLineIds")[0].GetGuid());
+        var retry = await App.PostAsync(host, "/api/cart/merge", bearer: token, cookie: cookie, cookieGuard: true);
+        Assert.Equal(1998, retry.Json.GetProperty("quantity").GetInt32());
+    }
+
+    [Fact]
     public async Task CartRechecksPriceOptionsAndPublicationAndKeepsLineEditsIndependent()
     {
         var tenant = await App.OnboardTenantAsync();

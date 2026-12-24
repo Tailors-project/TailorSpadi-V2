@@ -84,7 +84,7 @@ export function App() {
             <Route path="/admin/categories" element={<PlatformCategories />} />
             <Route path="/admin/style-gallery" element={<GalleryManager />} />
           </Route>
-          <Route path="*" element={<section><h1>Page not found</h1><Link to="/admin">Return to administration</Link></section>} />
+          <Route path="*" element={<section><h1>Page not found</h1><Link className="page-action page-back" to="/admin">Return to administration</Link></section>} />
         </Routes>
       </main>
     </AuthProvider>

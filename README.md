@@ -13,7 +13,7 @@ A tailor can choose different colors during onboarding. The storefront and
 backoffice use the palette saved for the business at the current shop address.
 
 1. Complete business onboarding, sign in on the assigned tenant host, and open
-   `/backoffice/styles`. Create a style, add a photo, price, options and any
+   `/backoffice/styles`. Create a style, add a photo, price, production time and any
    required measurements, preview it, then publish it.
 2. On the tenant storefront, open `/styles`, choose an available style and add
    it to the cart. On a phone the catalog displays two styles per row.

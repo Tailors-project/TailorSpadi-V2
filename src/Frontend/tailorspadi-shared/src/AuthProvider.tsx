@@ -44,7 +44,8 @@ export function AuthProvider({ paths, children }: { paths: AuthPaths; children: 
 
   const login = useCallback(
     async (body: { email: string; password: string }, path = paths.login) => {
-      const response = await client.http.post<SessionResponse>(path, body);
+      // Password verification can take longer than a normal request under load.
+      const response = await client.http.post<SessionResponse>(path, body, { timeout: 30_000 });
       store.set(response.data.accessToken, response.data.session);
       return response.data.session;
     },

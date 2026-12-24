@@ -130,7 +130,7 @@ export function TenantBackoffice() {
         <Route path="customers" element={<Customers />} />
         <Route path="customers/:kind/:id" element={<CustomerDetail />} />
       </>}
-      <Route path="*" element={<section><h1>Page unavailable</h1><Link to="/backoffice">Return to workspace</Link></section>} />
+      <Route path="*" element={<section><h1>Page unavailable</h1><Link className="page-action page-back" to="/backoffice">Return to workspace</Link></section>} />
     </Routes>
     </main>
   </div>;

@@ -172,7 +172,7 @@ export function NewStyle() {
   });
   return (
     <>
-      <Link to="/backoffice/styles">Back to catalog</Link>
+      <Link className="page-action page-back" to="/backoffice/styles">Back to catalog</Link>
       <header className="studio-heading">
         <div>
           <h1>New style</h1>

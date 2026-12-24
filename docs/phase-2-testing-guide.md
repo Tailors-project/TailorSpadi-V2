@@ -60,9 +60,40 @@ npm run test:e2e -- tests/browser/phase-two.spec.ts
 
 The [browser journey](../tests/browser/phase-two.spec.ts) verifies publication, mobile shopping, guest registration and cart review on a second device. The [catalog tests](../tests/TailorSpadi.IntegrationTests/CatalogApiTests.cs) and [commerce tests](../tests/TailorSpadi.IntegrationTests/CommerceApiTests.cs) exercise the API rules independently. The [Cloudinary tests](../tests/TailorSpadi.IntegrationTests/CloudinaryFileStorageTests.cs) simulate provider responses. To verify a configured Cloudinary staging account, repeat steps 4.2, 4.3 and 5.7 there with a newly uploaded image.
 
+## Regression checks after the independent review
+
+Run the following against the rebuilt local stack. Run the database and browser suites sequentially on machines with limited memory.
+
+```powershell
+dotnet test tests/TailorSpadi.IntegrationTests --no-build --filter "FullyQualifiedName~CatalogApiTests|FullyQualifiedName~CommerceApiTests|FullyQualifiedName~CartJourneyTests|FullyQualifiedName~CloudinaryFileStorageTests"
+npm run test:e2e -- tests/browser/cart-recovery.spec.ts tests/browser/sign-in-delay.spec.ts tests/browser/shop-publication.spec.ts tests/browser/phase-two.spec.ts
+```
+
+| Area | Reproduction and expected recovery |
+| --- | --- |
+| Garment notes | Type instructions without saving. Review should be unavailable until you save or discard. Simulate a conflicting edit from another device. The text should survive the conflict and a retry should use the refreshed cart revision. |
+| Cart limits | Merge one guest shirt with 999 identical saved shirts. Both lines should remain editable. When a merge would exceed 200 lines, the saved cart should open so the shopper can remove a line and retry. |
+| Measurement profiles | Edit two different profiles in succession. Each editor should show the selected profile's values. Delete the edited profile and verify that its editor closes. A duplicate measurement added by mistake should remain removable. |
+| Photos | Fail a batch upload midway. The editor should offer retry or skip before preview and publication. Publish twelve photo-less garments after a photographed style and verify the older photo remains in the gallery. Draft-only photos must stay private. |
+| Slow login | Delay a successful sign-in response to 16 seconds. The browser should send one login request and return to the requested cart. |
+
+The storefront adds the published garment directly. Shoppers can specify preferences in the garment instructions. Historical option selections remain readable. Order placement and final validation belong to Module 6.
+
 ## Record the result
 
 Record the commit, date, browser, viewport and storage provider used. Mark each case **Pass**, **Fail** or **Blocked**. For a failure, include the case ID, shop, user role, steps, expected result and observed result. Attach a screenshot or failing test name. Record the automated suite results separately so it is clear which checks were performed manually.
+
+### Local verification on 24 December 2026
+
+Working tree based on `02e38ee`, using local image storage, PostgreSQL and Microsoft Edge through the local HTTPS gateway. This was an automated regression run. It did not include a live Cloudinary upload or a separate manual pass through every row of the guide.
+
+| Check | Result |
+| --- | --- |
+| Solution build and edited C# files | Zero build warnings or errors. Formatting verification passed. |
+| Unit and component tests | 130 backend and 82 frontend tests passed. |
+| Targeted integration tests | 16 passed across catalog, commerce, cart journeys and simulated Cloudinary responses. |
+| Two-shop browser journey | Passed. Checked empty shop contact, independent catalogs with the same style name, private drafts and photos, filtering and Back, mobile guest shopping at 390 × 844, saved instructions and measurements on a second device at 1366 × 900, price acceptance and unpublishing. |
+| Seven browser checks using test fixtures | Passed. Covered mobile navigation, gallery controls, reduced motion, delayed sign-in, full-cart recovery, conflicting edits and returning to a withdrawn style. |
 
 ### Local verification on 19 December 2026
 

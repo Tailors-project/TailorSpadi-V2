@@ -9,7 +9,7 @@ import { PlatformHome, TenantBackoffice } from './pages/Workspaces';
 const PATHS = { refresh: '/auth/refresh', login: '/auth/login', logout: '/auth/logout' };
 
 function NotFound() {
-  return <section><h1>Page not found</h1><Link to="/">Return home</Link></section>;
+  return <section><h1>Page not found</h1><Link className="page-action page-back" to="/">Return home</Link></section>;
 }
 
 function PlatformRoutes() {

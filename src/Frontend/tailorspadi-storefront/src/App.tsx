@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from 'react';
 import { PlatformLanding } from './pages/PlatformLanding';
 import { ShopHome, Catalog } from './pages/Catalog';
 import { contactLink } from './pages/shopApi';
@@ -6,7 +7,7 @@ import { CartProvider, useCart } from './pages/CartProvider';
 import { CartPage } from './pages/Cart';
 import { CustomerAccount } from './pages/CustomerAccount';
 import { customerDestination } from './pages/customerDestination';
-import { Link, NavLink, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import {
   isPlatformHost,
   AuthProvider,
@@ -72,13 +73,22 @@ function ShopFooter() {
 
 function Shell() {
   const location = useLocation();
+  const navigation = useNavigationType();
+  const previousPath = useRef(location.pathname);
+  useLayoutEffect(() => {
+    const changed = previousPath.current !== location.pathname;
+    previousPath.current = location.pathname;
+    if (!changed || navigation === 'POP' || location.hash || new URLSearchParams(location.search).has('item')) return;
+    document.getElementById('shop-main')?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }, [location, navigation]);
   return (
     <CartProvider>
       <a className="skip-link" href="#shop-main">
         Skip to content
       </a>
       <Header />
-      <main id="shop-main" className="shop-main">
+      <main tabIndex={-1} id="shop-main" className="shop-main">
         <Routes>
           <Route path="/" element={<ShopHome />} />
           <Route path="/styles" element={<Catalog />} />
@@ -107,9 +117,10 @@ function Shell() {
           <Route
             path="*"
             element={
-              <section>
+              <section className="empty-state">
                 <h1>Page not found</h1>
-                <Link to="/">Return home</Link>
+                <p>This link may be out of date. Return to the shop to find a style.</p>
+                <Link className="solid-action" to="/">Return home</Link>
               </section>
             }
           />

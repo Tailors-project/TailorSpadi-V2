@@ -11,6 +11,9 @@ export interface ApiProblem {
 
 export function toProblem(error: unknown): ApiProblem {
   if (axios.isAxiosError(error)) {
+    if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
+      return { status: 0, code: 'timeout', title: 'The request timed out. Please try again.', errors: {} };
+    }
     const data = error.response?.data as Partial<ApiProblem> | undefined;
     return {
       status: error.response?.status ?? 0,

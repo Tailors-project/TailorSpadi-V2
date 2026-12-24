@@ -70,6 +70,31 @@ public sealed class CatalogApiTests(PostgresFixture postgres) : DatabaseTestBase
     }
 
     [Fact]
+    public async Task ShopGalleryFindsOlderPhotosAndIgnoresDraftOnlyUploads()
+    {
+        const string gallery = "/api/catalog/gallery";
+        (string host, string token) = await CreateShopAsync("Gallery studio");
+        var details = StyleDetails.Empty with { Name = "Linen shirt", Price = 18000 };
+        var shirt = await PublishAsync(host, token, details);
+        string path = $"{Manage}/{shirt.Id}";
+        var photo = Read<ImageReceipt>(await App.UploadAsync(host, path + "/photos", TestImages.Png(), "shirt.png", "image/png", token));
+        var edited = await SaveAsync(host, token, shirt, details with { Photos = [new(photo.Id, "Front", 50, 50)] });
+        Assert.Empty(Read<PublicStyle[]>(await App.GetAsync(host, gallery)));
+        var published = Read<ManagedStyle>(await App.PostAsync(host, path + "/publish", new { edited.Version }, token));
+        await SaveAsync(host, token, published, details);
+        for (int i = 0; i < 12; i++)
+        {
+            await PublishAsync(host, token, details with { Name = $"Plain tunic {i}" });
+        }
+
+        var page = Read<CatalogPage<PublicStyle>>(await App.GetAsync(host, Catalog + "?pageSize=12"));
+        Assert.DoesNotContain(page.Items, item => item.Id == shirt.Id);
+        var pick = Assert.Single(Read<PublicStyle[]>(await App.GetAsync(host, gallery)));
+        Assert.Equal(shirt.Id, pick.Id);
+        Assert.Equal(photo.Id, Assert.Single(pick.Details.Photos).Id);
+    }
+
+    [Fact]
     public async Task CatalogFiltersUsePublishedDataAndFeaturedPosition()
     {
         (string host, string token) = await CreateShopAsync("Patterns");

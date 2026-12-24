@@ -18,6 +18,7 @@ export function convertLength(value: number, from: 'cm' | 'in', to: 'cm' | 'in')
 interface Entry {
   field: string;
   value: string;
+  required: boolean;
 }
 export function MeasurementEditor({
   profile,
@@ -29,7 +30,7 @@ export function MeasurementEditor({
   profile?: MeasurementProfile;
   required?: string[];
   missingOnly?: boolean;
-  onSave: (profile: MeasurementProfile) => void;
+  onSave: (profile: MeasurementProfile) => void | Promise<void>;
   onCancel: () => void;
 }) {
   const { api } = useAuth();
@@ -44,6 +45,7 @@ export function MeasurementEditor({
     const names = missingOnly ? missing : [...existing, ...missing];
     return (names.length ? names : ['']).map((field) => ({
       field,
+      required: required.some((name) => name.toLowerCase() === field.toLowerCase()),
       value: profile?.values[field]?.toString() ?? '',
     }));
   });
@@ -90,7 +92,7 @@ export function MeasurementEditor({
         : await api.post<MeasurementProfile>(measurementPath, body);
       await client.invalidateQueries({ queryKey: ['shop'] });
       await client.invalidateQueries({ queryKey: ['cart'] });
-      onSave(result.data);
+      await onSave(result.data);
     } catch (caught) {
       setError(toProblem(caught).title);
     }
@@ -104,6 +106,7 @@ export function MeasurementEditor({
           {...register('name', { required: true })}
           required
           readOnly={missingOnly}
+          autoFocus={!missingOnly}
           placeholder="e.g. My measurements"
         />
       </label>
@@ -120,7 +123,7 @@ export function MeasurementEditor({
             Measurement name
             <input
               required
-              readOnly={required.includes(entry.field)}
+              readOnly={entry.required}
               value={entry.field}
               onChange={(e) => edit(i, { field: e.target.value })}
             />
@@ -129,6 +132,7 @@ export function MeasurementEditor({
             Length ({unit})
             <input
               type="number"
+              autoFocus={missingOnly && i === 0}
               min="0.000001"
               step="any"
               required
@@ -136,7 +140,7 @@ export function MeasurementEditor({
               onChange={(e) => edit(i, { value: e.target.value })}
             />
           </label>
-          {!required.includes(entry.field) && (
+          {!entry.required && (
             <button
               type="button"
               aria-label={'Remove measurement ' + (i + 1)}
@@ -151,7 +155,7 @@ export function MeasurementEditor({
         <button
           type="button"
           className="text-action"
-          onClick={() => setEntries([...entries, { field: '', value: '' }])}
+          onClick={() => setEntries([...entries, { field: '', value: '', required: false }])}
         >
           Add a measurement
         </button>
@@ -177,7 +181,7 @@ export function ProfilePicker({
 }: {
   selected: string | null;
   required: string[];
-  onSelect: (id: string) => Promise<void>;
+  onSelect: (id: string | null) => Promise<boolean>;
   busy: boolean;
 }) {
   const profiles = useShopQuery<MeasurementProfile[]>(measurementPath);
@@ -195,8 +199,8 @@ export function ProfilePicker({
         missingOnly={editing !== 'new' && missing(editing).length > 0}
         onCancel={() => setEditing(null)}
         onSave={async (p) => {
-          await onSelect(p.id);
-          setEditing(null);
+          // A failed assignment can be retried without creating a second profile.
+          setEditing((await onSelect(p.id)) ? null : p);
         }}
       />
     );
@@ -214,13 +218,11 @@ export function ProfilePicker({
           disabled={busy}
           onChange={async (e) => {
             const picked = profiles.data?.find((p) => p.id === e.target.value);
-            if (picked) {
-              await onSelect(picked.id);
-              if (missing(picked).length) setEditing(picked);
-            }
+            if (!e.target.value) await onSelect(null);
+            else if (picked && await onSelect(picked.id) && missing(picked).length) setEditing(picked);
           }}
         >
-          <option value="">Choose a saved profile</option>
+          <option value="">{selected ? 'Remove profile from this garment' : 'Choose a saved profile'}</option>
           {profiles.data?.map((p) => (
             <option value={p.id} key={p.id}>
               {p.name}
@@ -229,8 +231,8 @@ export function ProfilePicker({
         </select>
       </label>
       <div className="action-row">
-        <button onClick={() => setEditing('new')}>Create profile</button>
-        {current && <button onClick={() => setEditing(current)}>Edit measurements</button>}
+        <button disabled={busy} onClick={() => setEditing('new')}>Create profile</button>
+        {current && <button disabled={busy} onClick={() => setEditing(current)}>Edit measurements</button>}
       </div>
     </div>
   );

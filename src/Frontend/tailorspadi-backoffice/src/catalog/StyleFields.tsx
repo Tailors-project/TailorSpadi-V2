@@ -92,12 +92,14 @@ export function GarmentFields({ value, edit, categories }: FieldsProps & { categ
   );
 }
 
+export type UploadState = 'idle' | 'uploading' | 'failed';
+
 export function PhotoFields({
   value,
   edit,
   styleId,
-  onUploading,
-}: FieldsProps & { styleId: string; onUploading: (active: boolean) => void }) {
+  onUploadState,
+}: FieldsProps & { styleId: string; onUploadState: (state: UploadState) => void }) {
   const { api } = useAuth();
   const [remaining, setRemaining] = useState<File[]>([]);
   const [error, setError] = useState('');
@@ -115,7 +117,7 @@ export function PhotoFields({
       setError(`${invalid.name}: choose a PNG, JPEG or WebP image.`);
       return;
     }
-    onUploading(true);
+    onUploadState('uploading');
     let index = 0;
     try {
       for (; index < files.length; index++) {
@@ -128,12 +130,13 @@ export function PhotoFields({
           photos: [...current.photos, { id: data.id, alt: '', cropX: 50, cropY: 50 }],
         }));
       }
+      onUploadState('idle');
     } catch (caught) {
       setError(`${files[index].name}: ${problemText(caught)}`);
       setRemaining(files.slice(index));
+      onUploadState('failed');
     } finally {
       setProgress('');
-      onUploading(false);
     }
   }
   function updatePhoto(id: string, patch: Partial<StylePhoto>) {
@@ -226,7 +229,7 @@ export function PhotoFields({
             type="file"
             accept="image/png,image/jpeg,image/webp"
             multiple
-            disabled={Boolean(progress)}
+            disabled={Boolean(progress) || remaining.length > 0}
             onChange={(e) => {
               const files = Array.from(e.target.files ?? []);
               e.target.value = '';
@@ -238,7 +241,14 @@ export function PhotoFields({
       {progress && <p role="status">{progress}</p>}
       {error && (
         <p role="alert">
-          {error} {remaining.length > 0 && <button onClick={() => void upload(remaining)}>Retry remaining photos</button>}
+          {error} {remaining.length > 0 && <>
+            <button onClick={() => void upload(remaining)}>Retry remaining photos</button>
+            <button onClick={() => {
+              setRemaining([]);
+              setError('');
+              onUploadState('idle');
+            }}>Skip remaining photos</button>
+          </>}
         </p>
       )}
     </section>

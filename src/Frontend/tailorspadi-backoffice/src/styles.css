@@ -4,7 +4,7 @@
 body { margin: 0; background: #f6f7f3; color: #203b35; }
 .site-header { background: var(--tailorspadi-primary); border-bottom: 4px solid var(--tailorspadi-secondary); }
 .site-header a { color: #fff; text-decoration: none; }
-.site-header a:hover, .site-header a:focus-visible { text-decoration: underline; }
+.site-header a:hover { color: #f1e4be; }
 main { max-width: 960px; }
 .placeholder-card { background: #fff; border: 1px solid #dce4de; border-radius: 1rem; }
 .eyebrow { color: #516d63; letter-spacing: .12em; font-size: .8rem; font-weight: 700; text-transform: uppercase; }
@@ -16,7 +16,10 @@ main { max-width: 960px; }
 .tenant-business .site-header a { color: var(--tenant-on-primary); }
 .tenant-logo { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: .5rem; padding: 4px; }
 .tenant-business .placeholder-card { border-top: 4px solid var(--tenant-secondary); }
-.tenant-business main a { color: var(--tenant-primary); text-decoration: underline; }
+.tenant-business main a:where(:not(.page-action, .btn, .studio-primary, .studio-style-row, .workspace-tasks a)) {
+  color: color-mix(in srgb, var(--tenant-primary) 45%, black);
+  text-decoration: underline;
+}
 .tenant-business .btn-primary {
   --bs-btn-bg: var(--tenant-primary);
   --bs-btn-border-color: var(--tenant-primary);
@@ -114,6 +117,8 @@ main { max-width: 960px; }
 .launch-complete h1 { margin-bottom: 1.25rem; font: 600 clamp(1.85rem, 3.5vw, 2.65rem)/1.1 Georgia, serif; overflow-wrap: anywhere; }
 .launch-complete .shop-address-url { font-size: 1rem; }
 .launch-links { display: flex; flex-wrap: wrap; gap: .6rem; margin-top: 1.25rem; }
+.launch-workspace-link { text-decoration: none; }
+.launch-workspace-link:hover { color: #103c34; }
 .launch-links .btn, .launch-workspace-link { display: inline-flex; align-items: center; justify-content: center; min-height: 44px; }
 .launch-links .btn-primary { color: var(--tenant-on-primary); }
 .launch-links .btn-outline-secondary:hover { color: white; }

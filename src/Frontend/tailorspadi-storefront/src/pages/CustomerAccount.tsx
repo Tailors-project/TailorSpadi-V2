@@ -84,7 +84,7 @@ function AddressEditor({ address, close }: { address?: Address; close: () => voi
       {fields.map(([key, label]) => (
         <label key={key}>
           {label}
-          <input required {...register(key)} />
+          <input required autoFocus={key === 'label'} {...register(key)} />
         </label>
       ))}
       <NigerianLocationFields api={api} state={watch('state')} city={watch('city')} required onChange={(state, city) => {
@@ -116,6 +116,12 @@ export function CustomerAccount() {
     if (!window.confirm('Remove ' + label + '?')) return;
     try {
       await api.delete(path);
+      setEditor((current) =>
+        current && current !== 'new' && path === measurementPath + '/' + current.id ? null : current,
+      );
+      setAddress((current) =>
+        current && current !== 'new' && path === '/customer/addresses/' + current.id ? null : current,
+      );
       await client.invalidateQueries({ queryKey: ['shop'] });
       await client.invalidateQueries({ queryKey: ['cart'] });
     } catch (e) {
@@ -135,7 +141,9 @@ export function CustomerAccount() {
           Use your saved measurements across shops. Each tailor receives only the fields needed for garments
           you order.
         </p>
+        {measurements.isPending && <p role="status">Loading measurement profiles…</p>}
         {measurements.isError && <Retry retry={() => void measurements.refetch()} />}
+        {measurements.data?.length === 0 && !editor && <p>No saved measurement profiles yet.</p>}
         {measurements.data?.map((p) => (
           <div className="account-row" key={p.id}>
             <strong>{p.name}</strong>
@@ -148,6 +156,7 @@ export function CustomerAccount() {
         ))}
         {editor ? (
           <MeasurementEditor
+            key={editor === 'new' ? 'new' : editor.id}
             profile={editor === 'new' ? undefined : editor}
             onCancel={() => setEditor(null)}
             onSave={() => setEditor(null)}
@@ -158,7 +167,9 @@ export function CustomerAccount() {
       </section>
       <section>
         <h2>Addresses</h2>
+        {addresses.isPending && <p role="status">Loading addresses…</p>}
         {addresses.isError && <Retry retry={() => void addresses.refetch()} />}
+        {addresses.data?.length === 0 && !address && <p>No saved addresses yet.</p>}
         {addresses.data?.map((a) => (
           <div className="account-row" key={a.id}>
             <strong>{a.label}</strong>
@@ -175,6 +186,7 @@ export function CustomerAccount() {
       </section>
       <section>
         <h2>Contact details</h2>
+        {profile.isPending && <p role="status">Loading contact details…</p>}
         {profile.isError && <Retry retry={() => void profile.refetch()} />}
         {profile.data && <ProfileForm profile={profile.data} />}
       </section>

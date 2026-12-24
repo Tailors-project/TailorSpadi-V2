@@ -78,7 +78,7 @@ export function Categories() {
   const [selected, setSelected] = useState<CatalogCategory | 'new' | null>(null);
   return (
     <>
-      <Link to="/backoffice/styles">Back to styles</Link>
+      <Link className="page-action page-back" to="/backoffice/styles">Back to styles</Link>
       <header className="studio-heading">
         <div>
           <h1>Categories</h1>

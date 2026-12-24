@@ -75,24 +75,24 @@ export function TenantGate({ children }: { children: ReactNode }) {
   const state = useTenantState();
   switch (state.kind) {
     case 'loading':
-      return <p role="status" className="text-secondary">Loading...</p>;
+      return <p role="status" className="tenant-status">Loading...</p>;
     case 'not-found':
       return (
-        <section role="alert">
+        <section className="tenant-status" role="alert">
           <h1>Store not found</h1>
           <p>We could not find a store at this address. Check the link and try again.</p>
         </section>
       );
     case 'unavailable':
       return (
-        <section role="alert">
+        <section className="tenant-status" role="alert">
           <h1>Store unavailable</h1>
           <p>This store is temporarily unavailable. Please check back later.</p>
         </section>
       );
     case 'error':
       return (
-        <section role="alert">
+        <section className="tenant-status" role="alert">
           <h1>We could not load this store</h1>
           <button className="btn btn-outline-secondary" onClick={state.retry}>Try again</button>
         </section>

@@ -44,3 +44,77 @@
 @media (max-width: 36rem) {
   main.container.py-5:has(.style-form, .placeholder-card) { padding-block: 1.25rem !important; }
 }
+
+.tenant-status {
+  max-width: 32rem;
+  margin: 14vh auto 0;
+  padding: 1.5rem;
+  text-align: center;
+  color: #284a42;
+}
+.password-field { position: relative; }
+.password-field input.form-control {
+  padding-right: 4.5rem;
+  background-image: none;
+  min-height: 46px;
+}
+.password-field input::-ms-reveal { display: none; }
+.password-field button[type="button"] {
+  position: absolute;
+  inset: 1px 1px 1px auto;
+  min-width: 4rem;
+  min-height: 0;
+  padding: 0 .5rem;
+  color: #164a41;
+  background: transparent;
+  border: 0;
+  font-size: .875rem;
+  font-weight: 600;
+}
+.password-field button[type="button"]:hover:not(:disabled) {
+  background: transparent;
+  color: #123e36;
+  text-decoration: underline;
+}
+.password-field button:focus-visible { outline: 2px solid #164a41; outline-offset: -4px; }
+@media (max-width: 48rem) {
+  body main :is(input, textarea, select):not([type="checkbox"], [type="radio"]) { font-size: 1rem; }
+}
+
+/* Standalone navigation actions share a touch target. In-text links retain their underline. */
+body a.page-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 44px;
+  padding: .55rem 1rem;
+  border: 1px solid color-mix(in srgb, currentColor 38%, white);
+  border-radius: 2rem;
+  color: var(--brand-link, var(--accent, #164a41));
+  background: #fff;
+  font-size: .9375rem;
+  line-height: 1.35;
+  font-weight: 600;
+  text-decoration: none;
+  overflow-wrap: anywhere;
+}
+body a.page-action::after {
+  content: '';
+  flex: none;
+  width: .48rem;
+  height: .48rem;
+  border-top: 2px solid;
+  border-right: 2px solid;
+  transform: rotate(45deg);
+}
+body a.page-back { margin-bottom: 1rem; }
+body a.page-back::after { order: -1; transform: rotate(-135deg); }
+body a.page-action:is(:hover, :focus-visible) {
+  border-color: currentColor;
+  background: color-mix(in srgb, currentColor 7%, white);
+  text-decoration: none;
+}
+body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offset: 3px; }
