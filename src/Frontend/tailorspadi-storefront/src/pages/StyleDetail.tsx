@@ -11,12 +11,13 @@ export function StyleDetail() {
     window.scrollTo(0, 0);
   }, [slug]);
   const result = useShopQuery<PublicStyle>('/catalog/styles/' + encodeURIComponent(slug ?? ''));
-  if (result.isPending) return <p role="status">Loading style…</p>;
+  if (result.isPending || (result.isFetching && !result.isFetchedAfterMount)) return <p role="status">Loading style…</p>;
   if (result.isError)
     return toProblem(result.error).status === 404 ? (
       <section className="empty-state">
         <h1>Style unavailable</h1>
-        <Link to="/styles">Browse styles</Link>
+        <p>This style is no longer listed. Explore the rest of the collection.</p>
+        <Link className="solid-action" to="/styles">Browse styles</Link>
       </section>
     ) : (
       <Retry retry={() => void result.refetch()} />
@@ -64,7 +65,7 @@ function Garment({ style }: { style: PublicStyle }) {
   }
   return (
     <section>
-      <Link className="trail" to="/styles">
+      <Link className="page-action page-back" to="/styles">
         Browse styles
       </Link>
       <div className="product-layout">

@@ -1,6 +1,6 @@
-import { createContext, useContext, useRef, type ReactNode } from 'react';
+import { createContext, useContext, useRef, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient, useMutation } from '@tanstack/react-query';
-import { useAuth } from 'tailorspadi-shared';
+import { toProblem, useAuth } from 'tailorspadi-shared';
 
 export interface CartLine {
   id: string;
@@ -38,8 +38,22 @@ const headers = { 'X-Requested-With': 'TailorSpadi' };
 function useCartState() {
   const { api, session, status } = useAuth();
   const client = useQueryClient();
+  const [blockedUser, setBlockedUser] = useState<string | null>(null);
   const mergedFor = useRef<string | null>(null);
-  const key = ['cart', session?.user.id ?? 'guest'];
+  const owner = session?.user.id ?? 'guest';
+  const key = ['cart', owner];
+  // Keep drafts through storefront navigation, but never across an identity change.
+  const [drafts, setDrafts] = useState<{ owner: string; notes: Record<string, string> }>({ owner, notes: {} });
+  if (drafts.owner !== owner) setDrafts({ owner, notes: {} });
+  function updateNote(id: string, value?: string) {
+    setDrafts(current => {
+      if (current.owner !== owner) return current;
+      const notes = { ...current.notes };
+      if (value === undefined) delete notes[id];
+      else notes[id] = value;
+      return { owner, notes };
+    });
+  }
   const cart = useQuery({
     queryKey: key,
     enabled: status !== 'loading',
@@ -47,9 +61,18 @@ function useCartState() {
     refetchOnWindowFocus: 'always',
     queryFn: async ({ signal }) => {
       if (session && mergedFor.current !== session.user.id) {
-        const response = await api.post<CartView>('/cart/merge', undefined, { headers, signal });
-        if (!signal.aborted) mergedFor.current = session.user.id;
-        return response.data;
+        try {
+          const response = await api.post<CartView>('/cart/merge', undefined, { headers, signal });
+          if (!signal.aborted) {
+            mergedFor.current = session.user.id;
+            setBlockedUser(null);
+          }
+          return response.data;
+        } catch (error) {
+          if (signal.aborted || toProblem(error).code !== 'cart_limit') throw error;
+          // A failed merge preserves the guest cookie. Let the shopper make room and retry.
+          setBlockedUser(session.user.id);
+        }
       }
       if (!session) mergedFor.current = null;
       return (await api.get<CartView>('/cart', { signal })).data;
@@ -66,7 +89,7 @@ function useCartState() {
       void client.invalidateQueries({ queryKey: key });
     },
   });
-  return { cart, change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending };
+  return { cart, notes: drafts.notes, updateNote, mergeBlocked: blockedUser === session?.user.id, change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending };
 }
 const Context = createContext<ReturnType<typeof useCartState> | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {

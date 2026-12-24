@@ -8,7 +8,7 @@ import { money } from './shopApi';
 import { Retry } from './Catalog';
 
 export function CartPage({ review = false }: { review?: boolean }) {
-  const { cart, change, busy } = useCart();
+  const { cart, change, busy, mergeBlocked, notes, updateNote } = useCart();
   const client = useQueryClient();
   const [removed, setRemoved] = useState<CartLine | null>(null);
   const [error, setError] = useState('');
@@ -21,6 +21,9 @@ export function CartPage({ review = false }: { review?: boolean }) {
   const available = data.items.filter((i) => i.isAvailable && !i.priceChanged);
   const count = available.reduce((sum, i) => sum + i.quantity, 0);
   const items = review ? available : data.items;
+  const unsaved = data.items.find(line =>
+    notes[line.id] !== undefined && notes[line.id] !== (line.instructions ?? ''),
+  );
   async function undo() {
     if (!removed) return;
     try {
@@ -35,8 +38,14 @@ export function CartPage({ review = false }: { review?: boolean }) {
     <section className={items.length ? undefined : 'cart-empty'}>
       {items.length > 0 && <div className="section-title">
         <h1>{review ? 'Review your garments' : 'Your cart'}</h1>
-        <Link to={review ? '/cart' : '/styles'}>{review ? 'Edit cart' : 'Browse styles'}</Link>
+        <Link className="page-action" to={review ? '/cart' : '/styles'}>{review ? 'Edit cart' : 'Browse styles'}</Link>
       </div>}
+      {mergeBlocked && (
+        <div className="notice" role="status">
+          Your saved cart is too full to include your guest items. Remove some items, then try again.{' '}
+          <button disabled={busy || cart.isFetching} onClick={() => void cart.refetch()}>Retry merge</button>
+        </div>
+      )}
       {removed && (
         <div className="notice" role="status">
           {removed.styleName} removed.{' '}
@@ -53,6 +62,9 @@ export function CartPage({ review = false }: { review?: boolean }) {
               <CartLineEditor
                 key={line.id}
                 line={line}
+                note={notes[line.id] ?? line.instructions ?? ''}
+                onNoteChange={value => updateNote(line.id, value)}
+                hasUnsavedNotes={!!unsaved}
                 review={review}
                 currency={data.currency}
                 onRemoved={setRemoved}
@@ -69,6 +81,12 @@ export function CartPage({ review = false }: { review?: boolean }) {
             </p>
             {review ? (
               <p>Your selections are saved. Order placement is coming soon.</p>
+            ) : unsaved ? (
+              <p role="status">
+                <a href={'#line-' + unsaved.id}>Save or discard your instructions for {unsaved.styleName}</a> before continuing.
+              </p>
+            ) : busy ? (
+              <p role="status">Updating your cart…</p>
             ) : count ? (
               <Link className="solid-action" to="/cart/review">
                 Continue with {count} available {count === 1 ? 'item' : 'items'}

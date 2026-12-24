@@ -35,7 +35,7 @@
   background: var(--tenant-primary); color: var(--tenant-on-primary);
   border-color: var(--tenant-primary); min-height: 2.75rem; padding-inline: 1.45rem;
 }
-.style-form-fields a { color: var(--tenant-primary); text-underline-offset: .18em; }
+.style-form-fields a { color: color-mix(in srgb, var(--tenant-primary) 45%, black); text-underline-offset: .18em; }
 .style-form-fields .form-control:focus { border-color: var(--tenant-primary); box-shadow: 0 0 0 .18rem color-mix(in srgb, var(--tenant-primary) 20%, transparent); }
 .style-gallery {
   background: #eae5da;

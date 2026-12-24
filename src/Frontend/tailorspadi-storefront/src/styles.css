@@ -4,7 +4,7 @@
 body { margin: 0; background: #f6f7f3; color: #203b35; }
 .site-header { background: var(--tailorspadi-primary); border-bottom: 4px solid var(--tailorspadi-secondary); }
 .site-header a { color: #fff; text-decoration: none; }
-.site-header a:hover, .site-header a:focus-visible { text-decoration: underline; }
+.site-header a:hover { color: #f1e4be; }
 main { max-width: 960px; }
 .placeholder-card { background: #fff; border: 1px solid #dce4de; border-radius: 1rem; }
 .eyebrow { color: #516d63; letter-spacing: .12em; font-size: .8rem; font-weight: 700; text-transform: uppercase; }

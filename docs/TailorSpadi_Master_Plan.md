@@ -23,7 +23,7 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ### Agreed storefront and cart experience
 
-**Phase 2 acceptance rechecked on 19 December 2026.** The current storefront passed the HTTPS shopping journey through garment review on a second device. All eight catalog and commerce integration tests passed. Module 6 starts with order placement. [Verification scope and results](phase-2-testing-guide.md#local-verification-on-19-december-2026)
+**Phase 2 regression checks on 24 December 2026.** The two-shop HTTPS journey passed through garment review on a second device, price confirmation and withdrawal of a style. All 16 targeted integration tests passed. Module 6 starts with order placement. [Verification scope and results](phase-2-testing-guide.md#local-verification-on-24-december-2026)
 
 **Verified locally on 10 December 2026.** The solution built with zero warnings. All 130 C# unit tests, 80 PostgreSQL integration tests, 61 frontend tests and both HTTPS browser journeys passed. The database checks covered fresh installation and an upgrade with existing records. The shopping journey published a garment, added it on mobile, converted the guest cart at registration and reopened the measured cart on a second device. The responsive review covered 390 px and 1280 px layouts. [Browser journey](../tests/browser/phase-two.spec.ts) · [Migration tests](../tests/TailorSpadi.IntegrationTests/MigrationTests.cs)
 

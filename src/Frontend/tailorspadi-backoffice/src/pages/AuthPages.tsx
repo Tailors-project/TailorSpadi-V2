@@ -1,5 +1,5 @@
 import { StyleForm } from 'tailorspadi-shared';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ProblemAlert, TextField, applyServerErrors, passwordHints, passwordProblem, phoneProblem, toProblem, useAuth } from 'tailorspadi-shared';
@@ -126,7 +126,7 @@ export function ForgotPasswordPage() {
           <button className="btn btn-primary" disabled={isSubmitting}>Send reset link</button>
         </form>
       )}
-      <p className="mt-3 mb-0"><Link to="/login">Back to sign in</Link></p>
+      <p className="mt-3 mb-0"><Link className="page-action page-back" to="/login">Back to sign in</Link></p>
     </StyleForm>
   );
 }
@@ -137,11 +137,11 @@ export function ResetPasswordPage() {
   const { api } = useAuth();
   const navigate = useNavigate();
   // Read the token once, then remove it from the address bar so it never lingers in history or referrers.
-  const [token] = useState(() => {
-    const value = new URLSearchParams(window.location.search).get('token') ?? '';
-    window.history.replaceState(null, '', window.location.pathname);
-    return value;
-  });
+  const [token] = useState(() => new URLSearchParams(window.location.search).get('token')?.trim());
+  useEffect(() => {
+    window.history.replaceState(window.history.state, '', window.location.pathname);
+  }, []);
+  const [invalidLink, setInvalidLink] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [done, setDone] = useState(false);
   const { register, handleSubmit, watch, formState: { errors, isSubmitting } } = useForm<ResetForm>();
@@ -155,9 +155,21 @@ export function ResetPasswordPage() {
       setTimeout(() => navigate('/login', { replace: true }), 1500);
     } catch (caught) {
       const problem = toProblem(caught);
-      setError(problem.code === 'reset_token_invalid' ? 'This reset link is invalid or has expired. Request a new one.' : problem.title);
+      if (problem.code === 'reset_token_invalid') setInvalidLink(true);
+      else setError(problem.title);
     }
   });
+
+  if (!token || invalidLink) {
+    return (
+      <StyleForm>
+        <h1>Reset your password</h1>
+        <p role="alert">{invalidLink ? 'This reset link is invalid or has expired.' : 'This reset link is incomplete. Open the full link from your email or request a new one.'}</p>
+        <Link className="btn btn-primary" to="/forgot-password">Request a new reset link</Link>
+        <p className="mt-3 mb-0"><Link className="page-action page-back" to="/login">Back to sign in</Link></p>
+      </StyleForm>
+    );
+  }
 
   return (
     <StyleForm>
@@ -170,7 +182,7 @@ export function ResetPasswordPage() {
             hint={<ul className="list-unstyled mb-0">{passwordHints(password).map((hint) => <li key={hint.text}>{hint.ok ? '✓' : '○'} {hint.text}</li>)}</ul>} />
           <TextField<ResetForm> name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" register={register} errors={errors}
             options={{ validate: (value) => value === password || 'Passwords do not match' }} />
-          <button className="btn btn-primary" disabled={isSubmitting || token === ''}>Change password</button>
+          <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Changing password...' : 'Change password'}</button>
         </form>
       )}
     </StyleForm>

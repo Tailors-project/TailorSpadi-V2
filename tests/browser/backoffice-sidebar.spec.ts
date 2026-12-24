@@ -34,4 +34,25 @@ test('owners can navigate the desktop sidebar and the mobile workspace menu', as
   await expect(content).toBeFocused();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
   await page.screenshot({ path: 'artifacts/backoffice-categories-mobile.png' });
+
+  await page.route('**/api/backoffice/customers**', route => route.fulfill({ json: [] }));
+  await menu.click();
+  await nav.getByRole('link', { name: 'Customers' }).click();
+  await page.getByRole('button', { name: 'New walk-in' }).click();
+  const name = page.getByLabel('Customer name');
+  await expect(name).toBeFocused();
+  await name.fill('Ada');
+  for (const leave of [false, true]) {
+    const dialog = page.waitForEvent('dialog');
+    await page.evaluate(() => history.back());
+    const prompt = await dialog;
+    expect(prompt.type()).toBe('confirm');
+    if (leave) await prompt.accept();
+    else {
+      await prompt.dismiss();
+      await expect(page).toHaveURL(/\/backoffice\/customers$/);
+      await expect(name).toHaveValue('Ada');
+    }
+  }
+  await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
 });

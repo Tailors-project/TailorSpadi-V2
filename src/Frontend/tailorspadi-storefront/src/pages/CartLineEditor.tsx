@@ -13,11 +13,17 @@ type LineChanges = Partial<Pick<CartLine, 'quantity' | 'instructions' | 'profile
 
 export function CartLineEditor({
   line,
+  note,
+  onNoteChange,
+  hasUnsavedNotes,
   currency,
   onRemoved,
   review,
 }: {
   line: CartLine;
+  note: string;
+  onNoteChange: (note?: string) => void;
+  hasUnsavedNotes: boolean;
   currency: string;
   onRemoved: (line: CartLine) => void;
   review: boolean;
@@ -29,22 +35,21 @@ export function CartLineEditor({
   const requestedLine = params.get('item') ?? '';
   const selected = requestedLine === line.id || !!line.mergedLineIds?.includes(requestedLine);
   const [showProfiles, setShowProfiles] = useState(selected);
-  const [note, setNote] = useState(line.instructions ?? '');
   const [error, setError] = useState('');
   const location = useLocation();
   useEffect(() => {
-    setNote(line.instructions ?? '');
-  }, [line.instructions]);
-  useEffect(() => {
     if (selected) document.getElementById('line-' + line.id)?.scrollIntoView({ block: 'center' });
   }, [selected, line.id]);
-  async function action(method: 'put' | 'delete' | 'post', suffix = '', body?: unknown) {
+  async function action(method: 'put' | 'delete' | 'post', suffix = '', body?: LineChanges) {
     setError('');
     try {
       await change({ method, path: '/' + line.id + suffix, body });
+      if (body?.instructions === note) onNoteChange();
       if (method === 'delete') onRemoved(line);
+      return true;
     } catch (caught) {
       setError(toProblem(caught).title);
+      return false;
     }
   }
   function save(patch: LineChanges) {
@@ -133,6 +138,8 @@ export function CartLineEditor({
                 />
               )}
             </>
+          ) : hasUnsavedNotes ? (
+            <p>Save or discard your garment instructions before signing in to add measurements.</p>
           ) : (
             <Link to={'/customer/login?returnTo=' + encodeURIComponent(returnPath)}>
               Sign in to add measurements
@@ -149,12 +156,14 @@ export function CartLineEditor({
         <>
           <label className="line-section">
             Instructions for this garment
-            <textarea rows={2} value={note} maxLength={1000} onChange={(e) => setNote(e.target.value)} />
+            <textarea rows={2} value={note} maxLength={1000} readOnly={busy}
+              onChange={e => onNoteChange(e.target.value === (line.instructions ?? '') ? undefined : e.target.value)} />
           </label>
           {note !== (line.instructions ?? '') && (
-            <button disabled={busy} onClick={() => void save({ instructions: note })}>
-              Save instructions
-            </button>
+            <div className="action-row">
+              <button disabled={busy} onClick={() => void save({ instructions: note })}>Save instructions</button>
+              <button disabled={busy} onClick={() => { setError(''); onNoteChange(); }}>Discard instructions</button>
+            </div>
           )}
           <div className="action-row">
             <button disabled={busy} onClick={() => void action('post', '/duplicate')}>

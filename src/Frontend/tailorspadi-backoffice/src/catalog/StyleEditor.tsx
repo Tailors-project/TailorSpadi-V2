@@ -2,10 +2,11 @@ import { useCallback, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth, type ManagedStyle } from 'tailorspadi-shared';
-import { GarmentFields, MeasurementFields, PhotoFields } from './StyleFields';
+import { GarmentFields, MeasurementFields, PhotoFields, type UploadState } from './StyleFields';
 import { problemText, reviewChanges, shopHref, statusNames, stylesPath, useCategories } from './catalog';
 import { StylePreview } from './StylePreview';
 import { useStyleDraft } from './useStyleDraft';
+import { useUnsavedChanges } from './useUnsavedChanges';
 
 type Panel = 'edit' | 'preview' | 'publish' | 'discard' | 'unpublish' | 'delete';
 
@@ -15,7 +16,8 @@ function Editor({ initial }: { initial: ManagedStyle }) {
   const { api } = useAuth();
   const categories = useCategories();
   const [panel, setPanel] = useState<Panel>('edit');
-  const [uploading, setUploading] = useState(false);
+  const [uploadState, setUploadState] = useState<UploadState>('idle');
+  const photosPending = uploadState !== 'idle';
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [position, setPosition] = useState(initial.featuredOrder?.toString() ?? '');
@@ -28,6 +30,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
   );
   const draft = useStyleDraft(initial, onSaved);
   const { style, details } = draft;
+  const releaseGuard = useUnsavedChanges(photosPending || draft.saveState !== 'saved' || position !== (style.featuredOrder?.toString() ?? ''));
   const fields = { value: details, edit: draft.edit };
   async function run(operation: () => Promise<void>) {
     setBusy(true);
@@ -43,6 +46,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
   async function confirm() {
     if (panel === 'delete') {
       await draft.remove();
+      releaseGuard();
       await client.invalidateQueries({ queryKey: ['backoffice', 'styles'] });
       navigate('/backoffice/styles');
     } else if (panel === 'publish' || panel === 'discard' || panel === 'unpublish') {
@@ -65,16 +69,16 @@ function Editor({ initial }: { initial: ManagedStyle }) {
   const confirmation = panel !== 'edit' && panel !== 'preview';
   return (
     <>
-      <Link to="/backoffice/styles">Back to catalog</Link>
+      <Link className="page-action page-back" to="/backoffice/styles">Back to catalog</Link>
       <header className="studio-heading">
         <div>
           <h1>{styleName}</h1>
           <span className={'studio-status status-' + style.status}>{statusNames[style.status]}</span>
         </div>
         <span className="studio-save-state" role="status">
-          {uploading || draft.saveState === 'saving'
+          {uploadState === 'uploading' || draft.saveState === 'saving'
             ? 'Saving…'
-            : draft.saveState === 'error'
+            : uploadState === 'failed' || draft.saveState === 'error'
               ? 'Changes not saved'
               : 'Saved'}
         </span>
@@ -106,14 +110,14 @@ function Editor({ initial }: { initial: ManagedStyle }) {
         <div className="studio-toolbar">
           <div className="studio-switch" aria-label="Style editor mode">
             <button
-              disabled={busy || uploading}
+              disabled={busy || photosPending}
               aria-pressed={panel === 'edit'}
               onClick={() => setPanel('edit')}
             >
               Edit style
             </button>
             <button
-              disabled={busy || uploading}
+              disabled={busy || photosPending}
               aria-pressed={panel === 'preview'}
               onClick={() => setPanel('preview')}
             >
@@ -121,12 +125,12 @@ function Editor({ initial }: { initial: ManagedStyle }) {
             </button>
           </div>
           <div className="studio-actions">
-            <button disabled={busy || uploading} onClick={() => void run(draft.save)}>
+            <button disabled={busy || photosPending} onClick={() => void run(draft.save)}>
               Save draft
             </button>
             <button
               className="studio-primary"
-              disabled={busy || uploading || (style.status === 'published' && draft.saveState === 'saved')}
+              disabled={busy || photosPending || (style.status === 'published' && draft.saveState === 'saved')}
               onClick={() =>
                 void run(async () => {
                   // Older drafts can contain an unfinished group that would block publication.
@@ -154,7 +158,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
                 <button onClick={() => void categories.refetch()}>Retry categories</button>
               </p>
             )}
-            <PhotoFields {...fields} styleId={style.id} onUploading={setUploading} />
+            <PhotoFields {...fields} styleId={style.id} onUploadState={setUploadState} />
             <MeasurementFields {...fields} />
           </div>
           <aside>
@@ -174,7 +178,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
               </label>
               <button
                 disabled={
-                  uploading ||
+                  photosPending ||
                   position === (style.featuredOrder?.toString() ?? '') ||
                   (position !== '' && (!Number.isInteger(Number(position)) || Number(position) < 0))
                 }
@@ -188,7 +192,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
               </button>
               {style.featuredOrder !== null && (
                 <button
-                  disabled={uploading}
+                  disabled={photosPending}
                   onClick={() =>
                     void run(async () => {
                       await draft.action('featured', { featuredOrder: null });
@@ -203,19 +207,19 @@ function Editor({ initial }: { initial: ManagedStyle }) {
             <section className="studio-panel studio-management">
               <h2>Manage style</h2>
               {style.live && style.slug && (
-                <a href={shopHref('/styles/' + encodeURIComponent(style.slug))}>View published style</a>
+                <a className="page-action" href={shopHref('/styles/' + encodeURIComponent(style.slug))}>View published style</a>
               )}
               {style.live && (style.status === 'pending' || draft.saveState !== 'saved') && (
-                <button disabled={uploading} onClick={() => setPanel('discard')}>
+                <button disabled={photosPending} onClick={() => setPanel('discard')}>
                   Discard unpublished edits
                 </button>
               )}
               {style.live && (
-                <button disabled={uploading} onClick={() => setPanel('unpublish')}>
+                <button disabled={photosPending} onClick={() => setPanel('unpublish')}>
                   Unpublish style
                 </button>
               )}
-              <button disabled={uploading} onClick={() => setPanel('delete')}>
+              <button disabled={photosPending} onClick={() => setPanel('delete')}>
                 Delete style
               </button>
             </section>

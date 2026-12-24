@@ -77,18 +77,17 @@ export function StyleGrid({ items }: { items: PublicStyle[] }) {
 export function ShopHome() {
   const tenant = useTenant();
   const { api, session } = useAuth();
-  const featured = useShopQuery<StylePage>('/catalog/styles?sort=featured&pageSize=6');
+  const gallery = useShopQuery<PublicStyle[]>('/catalog/gallery');
   const result = useInfiniteQuery({
     queryKey: ['shop', session?.user.id ?? 'guest', 'home-collection'],
+    staleTime: 0,
     initialPageParam: 1,
     queryFn: async ({ pageParam, signal }) =>
       (await api.get<StylePage>('/catalog/styles?sort=latest&pageSize=12&page=' + pageParam, { signal })).data,
     getNextPageParam: page => page.page * page.pageSize < page.total ? page.page + 1 : undefined,
   });
   const styles = result.data?.pages.flatMap(page => page.items) ?? [];
-  const picks = [...(featured.data?.items ?? []), ...(result.data?.pages[0].items ?? [])]
-    .filter((style, index, all) => style.details.photos.length && all.findIndex(item => item.id === style.id) === index)
-    .slice(0, 6);
+  const picks = gallery.data ?? [];
   const slides: HeroSlide[] = picks.flatMap(style => {
     const { name, photos, price, currency } = style.details;
     return (picks.length === 1 ? photos : photos.slice(0, 1)).map(photo => ({

@@ -64,6 +64,12 @@ describe('api client', () => {
     expect(calls).toBe(1);
   });
 
+  it('distinguishes timeouts from rejected credentials without exposing request details', () => {
+    const problem = toProblem(new AxiosError('internal details', 'ECONNABORTED'));
+    expect(problem.code).toBe('timeout');
+    expect(problem.title).toBe('The request timed out. Please try again.');
+  });
+
   it('maps problem documents', () => {
     const error = new AxiosError('x', '400', undefined, null, {
       data: { code: 'email_taken', title: 'Taken', errors: { email: ['in use'] } }, status: 409, statusText: '', headers: {}, config: {} as InternalAxiosRequestConfig,

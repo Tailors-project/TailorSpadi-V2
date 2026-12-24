@@ -19,6 +19,13 @@ export function GalleryManager() {
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [revision, setRevision] = useState(0);
+  const dirty = useRef(false);
+  useEffect(() => {
+    if (!editing && !busy && opener.current) {
+      opener.current.focus();
+      opener.current = null;
+    }
+  }, [editing, busy]);
   useEffect(() => {
     if (!file) { setPreview(''); return; }
     const url = URL.createObjectURL(file);
@@ -27,6 +34,9 @@ export function GalleryManager() {
   }, [file]);
 
   function select(slide: Slide | null) {
+    dirty.current = false;
+    setError('');
+    setMessage('');
     setEditing(slide);
     setFile(null);
     setRevision(n => n + 1);
@@ -46,9 +56,9 @@ export function GalleryManager() {
       } else {
         await api.post('/admin/style-gallery', data);
       }
-      setMessage(editing ? 'Gallery updated.' : 'Style uploaded and published.');
-      select(null);
       await gallery.refetch();
+      select(null);
+      setMessage(editing ? 'Gallery updated.' : 'Style uploaded and published.');
     } catch (caught) { setError(toProblem(caught).title); }
     finally { setBusy(false); }
   }
@@ -68,15 +78,16 @@ export function GalleryManager() {
   }
 
   return <section className="placeholder-card p-4">
-    <Link to="/admin">Administration</Link>
+    <Link className="page-action page-back" to="/admin">Administration</Link>
     <h1 className="mt-3">Style gallery</h1>
     <p>Photos appear on account and onboarding forms across all shops as soon as you upload them.</p>
-    {message && <p role="status">{message}</p>}
-    {error && <p role="alert">{error}</p>}
+    {busy && <p role="status">Updating gallery...</p>}
+    {message && <p className="alert alert-success" role="status">{message}</p>}
+    {error && <p className="alert alert-danger" role="alert">{error}</p>}
     <div className="row g-4">
       <div className="col-lg-6">
         <h2 className="h4">{editing ? 'Edit style' : 'Upload a style'}</h2>
-        <form key={revision} onSubmit={save}>
+        <form key={revision} onSubmit={save} onChange={() => { dirty.current = true; setMessage(''); }}>
           <fieldset disabled={busy}>
             {!editing && <label className="form-label w-100">Outfit photo (up to 2 MB)
               <input className="form-control" type="file" name="file" accept="image/png,image/jpeg,image/webp" required
@@ -87,19 +98,23 @@ export function GalleryManager() {
             <label className="form-label w-100">Display position<input className="form-control" name="position" type="number" min={1} max={2147483647}
               required defaultValue={editing?.position ?? ((gallery.data?.at(-1)?.position ?? 0) + 1)} /></label>
             <button className="btn btn-success" disabled={gallery.isPending}>{editing ? 'Save changes' : 'Upload and publish'}</button>
-            {editing && <button type="button" className="btn btn-link" onClick={() => { select(null); opener.current?.focus(); }}>Cancel</button>}
+            {editing && <button type="button" className="btn btn-link" onClick={() => select(null)}>Cancel</button>}
           </fieldset>
         </form>
       </div>
       <div className="col-lg-6">
         <h2 className="h4">Published styles</h2>
         {gallery.isPending && <p role="status">Loading styles…</p>}
-        {gallery.isError && <p role="alert">Gallery could not load. <button onClick={() => void gallery.refetch()}>Retry</button></p>}
-        {gallery.data?.length === 0 && <p>Upload the first outfit to show the gallery.</p>}
+        {gallery.isError && <p className="alert alert-danger" role="alert">Gallery could not load. <button className="btn btn-outline-danger" disabled={gallery.isFetching} onClick={() => void gallery.refetch()}>{gallery.isFetching ? 'Retrying...' : 'Retry'}</button></p>}
+        {gallery.isSuccess && gallery.data.length === 0 && <p className="admin-empty" role="status">No published styles yet. Upload an outfit to replace the sample photos on account forms.</p>}
         <ul className="list-unstyled">{gallery.data?.map(slide => <li key={slide.id} className="gallery-row">
           <img src={slide.image} alt={slide.alt} />
           <div><strong>{slide.name}</strong><div>Position {slide.position}</div>
-            <button disabled={busy} className="btn btn-link p-0 me-3" aria-label={'Edit ' + slide.name} onClick={event => { opener.current = event.currentTarget; select(slide); }}>Edit</button>
+            <button disabled={busy || editing?.id === slide.id} className="btn btn-link p-0 me-3" aria-label={'Edit ' + slide.name} onClick={event => {
+              if (dirty.current && !window.confirm('Discard unsaved changes and edit ' + slide.name + '?')) return;
+              opener.current = event.currentTarget;
+              select(slide);
+            }}>Edit</button>
             <button disabled={busy} className="btn btn-link gallery-remove p-0" aria-label={'Remove ' + slide.name} onClick={() => void remove(slide)}>Remove</button>
           </div>
         </li>)}</ul>
