@@ -9,16 +9,45 @@ namespace TailorSpadi.Application.Features.Catalog;
 public sealed record CatalogFilter(string? Search = null, Guid? CategoryId = null, bool? Available = null,
     string? Sort = null, int Page = 1, int PageSize = 24, string? Status = null);
 public sealed record ListPublicStyles(CatalogFilter Filter) : IQuery<CatalogPage<PublicStyle>>;
+public sealed record ListShopGallery : IQuery<PublicStyle[]>;
 public sealed record ListManagedStyles(CatalogFilter Filter) : IQuery<CatalogPage<ManagedStyle>>;
 public sealed record GetPublicStyle(string Slug) : IQuery<PublicStyle>;
 public sealed record GetManagedStyle(Guid Id) : IQuery<ManagedStyle>;
 
 public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
     IQueryHandler<ListPublicStyles, CatalogPage<PublicStyle>>,
+    IQueryHandler<ListShopGallery, PublicStyle[]>,
     IQueryHandler<ListManagedStyles, CatalogPage<ManagedStyle>>,
     IQueryHandler<GetPublicStyle, PublicStyle>,
     IQueryHandler<GetManagedStyle, ManagedStyle>
 {
+    public async ValueTask<PublicStyle[]> Handle(ListShopGallery request, CancellationToken ct)
+    {
+        Guid shop = access.Shop;
+        var candidates = db.CatalogStyles.AsNoTracking()
+            .Where(s => s.TenantId == shop && s.PublishedJson != null &&
+                db.CatalogImages.Any(image => image.TenantId == shop && image.StyleId == s.Id))
+            .OrderBy(s => s.FeaturedOrder == null).ThenBy(s => s.FeaturedOrder)
+            .ThenByDescending(s => s.PublishedAtUtc).ThenBy(s => s.Id);
+        var styles = new List<PublicStyle>(6);
+        await foreach (var candidate in candidates.AsAsyncEnumerable().WithCancellation(ct))
+        {
+            // An image may belong only to the private draft. Count published photos only.
+            var style = PublicStyle.FromEntity(candidate);
+            if (style.Details.Photos.Length == 0)
+            {
+                continue;
+            }
+
+            styles.Add(style);
+            if (styles.Count == 6)
+            {
+                break;
+            }
+        }
+        return styles.ToArray();
+    }
+
     public async ValueTask<CatalogPage<PublicStyle>> Handle(ListPublicStyles request, CancellationToken ct)
     {
         Guid shop = access.Shop;

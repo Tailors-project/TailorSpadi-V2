@@ -60,7 +60,9 @@ internal sealed class CartContents(ShoppingCart cart)
     {
         foreach (CartLine incoming in guest.Lines.Where(line => !line.Removed))
         {
-            CartLine? match = Lines.FirstOrDefault(line => !line.Removed && line.Matches(incoming));
+            // Keep the guest line intact if combining it would exceed the per-line limit.
+            CartLine? match = Lines.FirstOrDefault(line => !line.Removed
+                && line.Quantity + incoming.Quantity <= MaxQuantity && line.Matches(incoming));
             if (match is null)
             {
                 Add(incoming);
