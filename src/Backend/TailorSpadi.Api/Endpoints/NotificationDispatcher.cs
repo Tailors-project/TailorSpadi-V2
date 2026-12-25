@@ -83,15 +83,16 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
         }
 
         var sender = services.GetRequiredService<IEmailSender>();
+        if (sender is UnconfiguredEmailSender)
+        {
+            // An installation without SMTP still has a fully functional inbox.
+            return;
+        }
+
         var urls = services.GetRequiredService<IPublicUrlBuilder>();
         row.Attempts++;
         try
         {
-            if (sender is UnconfiguredEmailSender)
-            {
-                throw new InvalidOperationException("Email delivery is disabled.");
-            }
-
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
             string link = urls.Tenant(target.Subdomain, row.Path);

@@ -343,6 +343,67 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.ToTable("MeasurementProfiles", (string)null);
                 });
 
+            modelBuilder.Entity("TailorSpadi.Domain.Commerce.Notification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("BroadcastAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime>("CreatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("EmailedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("EventKey")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<bool>("Management")
+                        .HasColumnType("boolean");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("NextAttemptUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Path")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReadAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("RecipientId")
+                        .HasColumnType("uuid");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("CreatedAtUtc")
+                        .HasFilter("\"BroadcastAtUtc\" IS NULL");
+
+                    b.HasIndex("NextAttemptUtc")
+                        .HasFilter("\"NextAttemptUtc\" IS NOT NULL");
+
+                    b.HasIndex("TenantId", "RecipientId", "CreatedAtUtc");
+
+                    b.HasIndex("TenantId", "RecipientId", "EventKey")
+                        .IsUnique();
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("TailorSpadi.Domain.Commerce.ShopOrder", b =>
                 {
                     b.Property<Guid>("Id")
@@ -705,6 +766,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
+                    b.Property<bool>("OrderEmailsDisabled")
+                        .HasColumnType("boolean");
+
                     b.Property<string>("Role")
                         .IsRequired()
                         .HasMaxLength(20)
@@ -998,6 +1062,16 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasOne("TailorSpadi.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TailorSpadi.Domain.Commerce.Notification", b =>
+                {
+                    b.HasOne("TailorSpadi.Domain.Identity.TenantMembership", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "RecipientId")
+                        .HasPrincipalKey("TenantId", "UserId")
                         .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
