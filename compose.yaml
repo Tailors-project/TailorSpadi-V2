@@ -23,6 +23,11 @@ services:
       dockerfile: src/Backend/TailorSpadi.Api/Dockerfile
     environment:
       ASPNETCORE_ENVIRONMENT: Production
+      Email__Host: ${SMTP_HOST:-}
+      Email__Port: ${SMTP_PORT:-587}
+      Email__Username: ${SMTP_USERNAME:-}
+      Email__Password: ${SMTP_PASSWORD:-}
+      Email__From: ${SMTP_FROM:-}
       ConnectionStrings__Postgres: "Host=postgres;Database=${POSTGRES_DB:-tailorspadi};Username=${POSTGRES_USER:-tailorspadi};Password=${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env};Timeout=5"
       ReverseProxy__KnownProxies__0: 172.30.71.10
       Auth__SigningKey: ${AUTH_SIGNING_KEY:?Set AUTH_SIGNING_KEY in .env (at least 32 random characters)}

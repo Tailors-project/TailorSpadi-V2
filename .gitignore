@@ -3,6 +3,7 @@
 **/node_modules/
 **/dist/
 .vs/
+/.worktrees/
 .idea/
 *.user
 .env
