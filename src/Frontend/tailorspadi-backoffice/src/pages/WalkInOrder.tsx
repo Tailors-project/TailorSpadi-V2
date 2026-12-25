@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { DesignPhotos, type OrderItem, convertLength, measurementDue, useMeasurementSettings, TemplatePicker, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
+import { useFulfillmentChoice, DesignPhotos, type OrderItem, convertLength, measurementDue, useMeasurementSettings, TemplatePicker, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
 import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 import type { Customer } from './Customers';
 
@@ -11,6 +11,7 @@ function garment(date = '') {
 }
 
 export default function WalkInOrder() {
+  const choice = useFulfillmentChoice(true);
   const settings = useMeasurementSettings().data;
   const unit = settings?.unit ?? 'in';
   const { api, session } = useAuth();
@@ -40,7 +41,7 @@ export default function WalkInOrder() {
   });
   const create = useMutation({
     mutationFn: async () => (await api.post<OrderSummary>('/backoffice/orders', {
-      requestId, walkInId, garments: items.map(item => ({
+      requestId, walkInId, ...choice.input, garments: items.map(item => ({
         name: item.name, quantity: item.quantity, photos: item.photos, options: item.options, completionDate: item.completionDate, instructions: item.instructions, price: Number(item.price),
         wearerId: item.wearerId || null, requiredMeasurements: item.fields.split(',').map(name => name.trim()).filter(Boolean),
         fabricProvider: item.fabricProvider, fabricPrice: item.fabricPrice ? Number(item.fabricPrice) : null,
@@ -62,7 +63,7 @@ export default function WalkInOrder() {
         <h2>Customer</h2>
         {walkInId ? <div className="order-heading">
           {selected && <strong>{selected.name} {selected.phone}</strong>}
-          <button disabled={create.isPending} onClick={() => { setWalkInId(''); setItems(items.map(item => ({ ...item, wearerId: '', defer: false }))); }}>Change customer</button>
+          <button disabled={create.isPending} onClick={() => { setWalkInId(''); choice.reset(); setItems(items.map(item => ({ ...item, wearerId: '', defer: false }))); }}>Change customer</button>
         </div> : <>
           <label>Search walk-ins<input type="search" value={search} placeholder="Name or phone" maxLength={160}
             onChange={e => setSearch(e.target.value)} /></label>
@@ -150,10 +151,11 @@ export default function WalkInOrder() {
             Add another garment
           </button>
           <div className="order-panel">
+            {choice.fields}
             <strong>Total · ₦{items.reduce((total, item) => total + Number(item.price) * item.quantity, 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}</strong>
             <p>Walk-in orders are accepted immediately.</p>
             {create.isError && <p role="alert">{toProblem(create.error).title}</p>}
-            <button className="studio-primary" disabled={!selected}>{create.isPending ? 'Creating...' : 'Create order'}</button>
+            <button className="studio-primary" disabled={!choice.ready || !selected}>{create.isPending ? 'Creating...' : 'Create order'}</button>
           </div>
         </fieldset>
       </form>

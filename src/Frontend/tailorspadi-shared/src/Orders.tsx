@@ -1,4 +1,5 @@
 import { convertLength, fabricLabel, useMeasurementSettings, type Unit } from './measurements';
+import { FulfillmentSettings } from './FulfillmentOptions';
 import type { Fabric } from './GarmentPreparation';
 import { lazy, Suspense, useState } from 'react';
 import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
@@ -14,6 +15,7 @@ export interface OrderSummary {
   quantity: number;
   total: number;
   currency: string;
+  deliveryFee?: number;
   submittedAtUtc: string;
 }
 
@@ -49,6 +51,7 @@ export interface Item extends Preparation {
 }
 
 export interface OrderDetails {
+  fulfillment: import('./Fulfillment').FulfillmentState;
   payments?: import('./Payments').PaymentView;
   progress: string;
   urgent: boolean;
@@ -122,6 +125,7 @@ function OrderList({ path, management }: { path: string; management: boolean }) 
         {management && <Link className="page-action" to="/backoffice/workshop">Workshop</Link>}
         {!management && <Link className="solid-action" to={path + '/designs/new'}>Request a design</Link>}
       </div>
+      {management && <FulfillmentSettings />}
       {query.isPending && <p role="status">Loading orders...</p>}
       {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
       {query.data?.length === 0 && <div className="order-panel">
@@ -244,7 +248,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
               {!cancelled && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
-              {management && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
+              {management && !details.fulfillment.attempts.some(row => row.away && row.garments.includes(index)) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
                   <GarmentPreparation started={started} online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
                     original={item} current={current} settings={settings} close={() => setEditing(null)} />
@@ -261,6 +265,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
             </section>
           );
         })}
+        {!!order.deliveryFee && <p>Delivery · {price(order.deliveryFee)}</p>}
         {details.discount > 0 && <p>Discount · −{price(details.discount)}</p>}
         {details.charges > 0 && <p>Extra charges · {price(details.charges)}</p>}
         <div className="order-heading"><strong>Order total</strong><strong>{price(order.total)}</strong></div>

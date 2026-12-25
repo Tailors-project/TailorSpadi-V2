@@ -19,6 +19,7 @@ public sealed class ShopOrderConfiguration : IEntityTypeConfiguration<ShopOrder>
         builder.HasIndex(order => new { order.TenantId, order.SubmittedAtUtc });
         builder.HasIndex(order => new { order.TenantId, order.UserId, order.SubmittedAtUtc });
         builder.Property(order => order.ItemsJson).HasColumnType("jsonb");
+        builder.Property(order => order.DeliveryFee).HasPrecision(20, 2);
         builder.Property(order => order.Total).HasPrecision(20, 2);
         builder.Property(order => order.Status).HasConversion<string>().IsConcurrencyToken();
     }

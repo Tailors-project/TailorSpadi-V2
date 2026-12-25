@@ -83,7 +83,12 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
         }
 
         decimal subtotal = changes.Subtotal(prices);
-        order.Total = order.Status == OrderStatus.Cancelled ? 0 : subtotal - changes.DiscountFor(subtotal) + changes.Charges();
+        if (changes.Progress(order.Quantity) is "Cancelled" or "Fulfilled")
+        {
+            changes.Fulfillment.ClearOffer(order);
+        }
+
+        order.Total = order.Status == OrderStatus.Cancelled ? 0 : subtotal - changes.DiscountFor(subtotal) + changes.Charges() + order.DeliveryFee;
         var payments = PaymentBook.Read(order);
         payments.UpdateCharges(changes);
         payments.Save(order);
@@ -173,6 +178,11 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
         {
             case "Cancel" when confirmed && (manager && change.Reason.Length > 0 && (!pending || change.Garment is null) || !manager && pending && change.Garment is null):
             case "Approve cancellation" when manager && confirmed && held:
+                if (targets.Any(changes.Fulfillment.Away))
+                {
+                    throw ProblemException.Conflict("awaiting_return", "Confirm return to the tailor before cancelling these garments.");
+                }
+
                 changes.OnHold.ExceptWith(targets);
                 changes.Cancelled.UnionWith(targets);
                 if (changes.Cancelled.Count == order.Quantity)

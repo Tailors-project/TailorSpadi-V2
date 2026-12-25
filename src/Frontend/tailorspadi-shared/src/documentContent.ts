@@ -24,6 +24,7 @@ interface Confirmation {
   subtotal: number;
   discount: number;
   charges: number;
+  deliveryFee?: number;
   total: number;
   cancelled: boolean;
 }
@@ -92,6 +93,7 @@ export function paper(record: DocumentRecord, revision: Version, tenant: TenantB
     ]);
     rows.push(['Garments · ' + active.length, '', price(content.subtotal)]);
     if (content.discount) rows.push(['Discount', '', '−' + price(content.discount)]);
+    if (content.deliveryFee) rows.push(['Delivery', '', price(content.deliveryFee)]);
     if (content.charges) rows.push(['Extra charges', '', price(content.charges)]);
     if (revision.paid != null) {
       rows.push(['Paid', '', price(revision.paid)], ['Outstanding', '', price(Math.max(0, content.total - revision.paid))]);

@@ -160,6 +160,8 @@ body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offs
 .order-page fieldset, .order-page label { min-width: 0; }
 .order-page input, .order-page textarea, .cart-summary input { max-width: 100%; min-width: 0; }
 .cart-summary form { display: grid; gap: .85rem; min-width: 0; }
+.cart-summary .preparation label, .order-page .preparation label:not(.design-check) { display: grid; min-width: 0; gap: .4rem; }
+.cart-summary .preparation :is(select, textarea), .order-page .preparation textarea { width: 100%; min-width: 0; max-width: 100%; }
 .cart-summary form p { margin: 0; font-size: .94rem; }
 
 .length-input { min-width: 0; }

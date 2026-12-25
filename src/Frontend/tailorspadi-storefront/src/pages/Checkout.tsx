@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
+import { useFulfillmentChoice, shopToday, toProblem, useAuth, type OrderSummary } from 'tailorspadi-shared';
 import { useCart, type CartLine } from './CartProvider';
 
 export function Checkout({ items, report }: { items: CartLine[]; report: (error: string) => void }) {
   const { session, api } = useAuth();
+  const choice = useFulfillmentChoice(false);
   const { cart, busy } = useCart();
   const [requestId] = useState(() => crypto.randomUUID());
   const [preferredDate, setPreferredDate] = useState('');
@@ -13,7 +14,7 @@ export function Checkout({ items, report }: { items: CartLine[]; report: (error:
   const navigate = useNavigate();
   const submit = useMutation({
     mutationFn: async () => (await api.post<OrderSummary>('/customer/orders', {
-      requestId, revision: cart.data?.revision, reviewToken: cart.data?.reviewToken, preferredDate: preferredDate || null,
+      requestId, ...choice.input, revision: cart.data?.revision, reviewToken: cart.data?.reviewToken, preferredDate: preferredDate || null,
     })).data,
     onSuccess: order => {
       void client.invalidateQueries({ queryKey: ['cart'] });
@@ -32,12 +33,13 @@ export function Checkout({ items, report }: { items: CartLine[]; report: (error:
 
   return (
     <form onSubmit={e => { e.preventDefault(); report(''); submit.mutate(); }}>
+      {choice.fields}
       <label>Preferred completion date (optional)
         <input type="date" value={preferredDate} min={shopToday()} onChange={e => setPreferredDate(e.target.value)} />
       </label>
       {items.some(item => item.missingMeasurements?.length) && <p>You can provide missing measurements later.</p>}
       <p>Your tailor will confirm the dates. No payment is taken here.</p>
-      <button className="solid-action" disabled={busy || cart.isFetching || submit.isPending}>
+      <button className="solid-action" disabled={!choice.ready || busy || cart.isFetching || submit.isPending}>
         {submit.isPending ? 'Placing order...' : 'Place order'}
       </button>
     </form>

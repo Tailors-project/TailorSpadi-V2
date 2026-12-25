@@ -25,6 +25,8 @@ public sealed class OrderChanges
     public HashSet<int> OnHold { get; init; } = [];
     public Dictionary<int, string> Instructions { get; init; } = [];
 
+    public Fulfillment Fulfillment { get; set; } = new();
+
     public const string Ready = "Ready for collection";
     public const string Delivered = "Collected or delivered";
     public static IReadOnlyList<string> Stages { get; } =
@@ -36,7 +38,7 @@ public sealed class OrderChanges
 
     public string Stage(int index) => Production.GetValueOrDefault(index, Stages[0]);
     public bool Fulfilled(int index) => Stage(index) == Delivered;
-    public bool Blocked(int index) => Cancelled.Contains(index) || OnHold.Contains(index) || Fulfilled(index);
+    public bool Blocked(int index) => Cancelled.Contains(index) || OnHold.Contains(index) || Fulfilled(index) || Fulfillment.Away(index);
 
     public string Progress(int quantity)
     {

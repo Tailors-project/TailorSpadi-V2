@@ -15,7 +15,7 @@ export default function Production({ details, busy, change, report, outcomes }: 
   const { api } = useAuth();
   const client = useQueryClient();
   const outstanding = details.payments?.order.balance.outstanding;
-  const available = garments.flatMap((row, i) => row.cancelled || row.onHold || row.fulfilled ? [] : [i]);
+  const available = garments.flatMap((row, i) => details.fulfillment.attempts.some(a => a.away && a.garments.includes(i)) || row.cancelled || row.onHold || row.fulfilled ? [] : [i]);
   const [selected, select] = useState(available.length === 1 ? available : []);
   const [providers, setProviders] = useState<Record<number, string>>({});
   const [stage, setStage] = useState('');
@@ -44,7 +44,7 @@ export default function Production({ details, busy, change, report, outcomes }: 
         {urgent ? 'Clear urgency' : 'Mark urgent'}
       </button>
     </div>
-    {!available.length ? <p>Production is paused until cancellation requests are resolved.</p> :
+    {!available.length ? <p>No garments available for production. Check delivery or cancellation details.</p> :
       <fieldset disabled={busy || update.isPending} className="preparation">
         <legend>Choose garments</legend>
         {available.length > 1 && <button type="button" onClick={() => select(selected.length === available.length ? [] : available)}>
@@ -78,14 +78,14 @@ export default function Production({ details, busy, change, report, outcomes }: 
         <label>Production stage
           <select required value={stage} onChange={e => setStage(e.target.value)}>
             <option value="">Choose stage</option>
-            {stages.map(value => <option key={value}>{value}</option>)}
+            {stages.filter(value => value !== 'Collected or delivered' || details.fulfillment.method === 'Pickup').map(value => <option key={value}>{value}</option>)}
           </select>
         </label>
         {backwards && <label>Reason for moving back<textarea required name="reason" maxLength={500} /></label>}
         {stage === 'Collected or delivered' && <label className="design-check">
           <input key={selected.join(',') + '/' + outstanding} type="checkbox" name="confirmed" required />
           <span>{!!outstanding && <strong>Outstanding balance · {price(outstanding)}. </strong>}
-            I confirm handover of the selected ready garments{outstanding ? ' with this balance still owed' : ''}. This cannot be undone.
+            I confirm handover of the selected ready garments to the customer{outstanding ? ' with this balance still owed' : ''}. This cannot be undone.
           </span>
         </label>}
         <button className="studio-primary" disabled={!selected.length}>Update stage ({selected.length})</button>

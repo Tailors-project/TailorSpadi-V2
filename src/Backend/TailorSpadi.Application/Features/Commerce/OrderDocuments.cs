@@ -85,6 +85,7 @@ internal static class OrderDocuments
             Subtotal = subtotal,
             Discount = changes.DiscountFor(subtotal),
             Charges = order.Status == OrderStatus.Cancelled ? 0 : changes.Charges(),
+            order.DeliveryFee,
             order.Total,
             Cancelled = order.Status == OrderStatus.Cancelled
         });

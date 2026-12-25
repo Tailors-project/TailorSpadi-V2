@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useFulfillmentChoice } from './FulfillmentOptions';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { DesignPhotos } from './DesignPhotos';
@@ -170,6 +171,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
   const { api } = useAuth();
   const client = useQueryClient();
   const { request, design, quotes } = details;
+  const choice = useFulfillmentChoice(false, !management && request.status === 'Quoted');
   const latest = quotes.at(-1);
   const terms = latest?.terms;
   const settings = useMeasurementSettings(management);
@@ -209,8 +211,9 @@ function DesignRecord({ details, management, root, report }: { report: (message:
         <p>{quote.accepted != null ? (quote.accepted ? 'Quote accepted' : 'Quote declined') :
           latest !== quote ? 'Superseded' : 'Expires ' + new Date(quote.expiresAtUtc).toLocaleString('en-GB')}</p>
         {!management && latest === quote && request.status === 'Quoted' && <div className="order-heading">
-          <button className="solid-action" disabled={action.isPending} onClick={() => {
-            if (window.confirm('Accept this quote and place the order?')) action.mutate({ accept: true });
+          {choice.fields}
+          <button className="solid-action" disabled={action.isPending || !choice.ready} onClick={() => {
+            if (window.confirm('Accept this quote and place the order?')) action.mutate({ accept: true, ...choice.input });
           }}>Accept quote</button>
           <button disabled={action.isPending} onClick={() => {
             if (window.confirm('Decline this quote?')) action.mutate({ accept: false });

@@ -43,7 +43,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             .OrderByDescending(order => order.SubmittedAtUtc).ThenBy(order => order.Id)
             .Skip((request.Page - 1) * 20).Take(21)
             .Select(order => new OrderSummary(order.Id, order.Number, order.CustomerName, order.Status.ToString(),
-                order.Quantity, order.Total, order.Currency, order.SubmittedAtUtc))
+                order.Quantity, order.Total, order.Currency, order.SubmittedAtUtc, order.DeliveryFee))
             .ToListAsync(ct);
     }
 
@@ -123,6 +123,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             order.ChangesJson = JsonSerializer.Serialize(changes);
         }
 
+        await FulfillmentHandler.InitializeAsync(db, order, input.Method, input.Address, ct);
         var contents = new CartContents(cart);
         var purchased = items.Select(item => item.Id).ToHashSet();
         contents.Lines.RemoveAll(line => purchased.Contains(line.Id));
@@ -188,6 +189,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             Total = lines.Sum(item => item.Price * item.Quantity),
             Quantity = lines.Sum(item => item.Quantity)
         };
+        await FulfillmentHandler.InitializeAsync(db, order, input.Method, input.Address, ct);
         await MeasurementSettings.RememberAsync(db, order.TenantId, lines.SelectMany(line => line.RequiredMeasurements), Now, ct);
         await ReviewAsync(order, input.Garments.SelectMany(item => Enumerable.Repeat(item.CompletionDate, item.Quantity)).ToArray(), null, ct);
         return await SaveAsync(order, ct);
@@ -269,7 +271,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
     private static OrderSummary Summary(ShopOrder order) =>
         new(order.Id, order.Number, order.CustomerName, order.Status.ToString(), order.Quantity, order.Total,
-            order.Currency, order.SubmittedAtUtc);
+            order.Currency, order.SubmittedAtUtc, order.DeliveryFee);
 
     internal static OrderView View(ShopOrder order, bool management)
     {
@@ -311,7 +313,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             lines, garments, history, order.DeclineReason, order.Revision,
             subtotal, changes.DiscountFor(subtotal), order.Status == OrderStatus.Cancelled ? 0 : changes.Charges(),
             management ? order.WalkInId : null, order.Status == OrderStatus.Accepted ? changes.Progress(order.Quantity) : order.Status.ToString(),
-            management && changes.Urgent, changes.Alterations);
+            management && changes.Urgent, changes.Alterations, changes.Fulfillment);
     }
 
     private static ProblemException CartChanged() =>
