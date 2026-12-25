@@ -180,6 +180,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
     !garments[selected]?.fulfilled && !garments[selected]?.onHold ? selected : null;
   const [outcomes, setOutcomes] = useState<string[]>([]);
   const [changeError, setChangeError] = useState('');
+  const away = new Map(details.fulfillment.attempts.filter(row => row.away)
+    .flatMap(row => row.garments.map(index => [index, row.status === 'Failed' ? 'Delivery failed' : 'In transit'] as const)));
+  const progress = details.progress === 'Ready for collection' && away.size
+    ? [...new Set(away.values())].join(' / ') : details.progress;
   const pending = order.status === 'Pending';
   const reviewing = management && pending;
   const [declining, setDeclining] = useState(false);
@@ -208,7 +212,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         {details.email && <a href={'mailto:' + details.email}>{details.email}</a>}
       </div>}
       {order.status === 'Accepted' && <div className="order-heading">
-        <strong>{details.urgent && 'Urgent · '}{details.progress}</strong>
+        <strong>{details.urgent && 'Urgent · '}{progress}</strong>
         {management && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
       </div>}
       {garments.some(row => row.completionDate) &&
@@ -229,7 +233,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
             <section key={label} className="order-panel">
               <div className="order-heading">
                 <small>{label}</small>
-                {!cancelled && completionDate && <span className="order-status">{stage}</span>}
+                {!cancelled && completionDate && <span className="order-status">{away.get(index) ?? stage}</span>}
               </div>
               <div className="order-heading"><h2>{item.name}</h2><strong>{price(item.price)}</strong></div>
               {Object.entries(item.options).map(([key, value]) => <p key={key}>{key} · {value}</p>)}
@@ -248,7 +252,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
               {!cancelled && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
-              {management && !details.fulfillment.attempts.some(row => row.away && row.garments.includes(index)) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
+              {management && !away.has(index) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
                   <GarmentPreparation started={started} online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
                     original={item} current={current} settings={settings} close={() => setEditing(null)} />

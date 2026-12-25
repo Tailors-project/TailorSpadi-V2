@@ -56,7 +56,9 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
                 var current = WorkshopHandler.Current(view, garment);
                 string stage = garment.Cancelled ? "Cancelled" : order.Status == OrderStatus.Accepted ? garment.Stage : view.Order.Status;
                 bool working = active && !garment.Cancelled && !garment.Fulfilled;
+                var dispatch = view.Fulfillment.Attempts.Find(row => row.Away && row.Garments.Contains(index));
                 string? blocker = garment.OnHold ? "Cancellation requested" :
+                    dispatch != null ? dispatch.Status == "Failed" ? "Delivery failed" : "In transit" :
                     WorkshopHandler.Missing(current) ? "Measurements pending" :
                     current.FabricProvider == "undecided" ? "Confirm fabric provider" :
                     current.FabricProvider == "customer" && current.ReceivedAtUtc == null ? "Awaiting fabric" : null;
