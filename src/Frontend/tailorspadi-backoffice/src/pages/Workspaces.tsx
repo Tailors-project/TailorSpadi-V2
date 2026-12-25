@@ -6,6 +6,7 @@ import { CatalogList, NewStyle } from '../catalog/CatalogList';
 
 import { StyleEditor } from '../catalog/StyleEditor';
 import { StudioSidebar } from './StudioSidebar';
+import { Notifications } from 'tailorspadi-shared';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
@@ -158,6 +159,7 @@ export function TenantBackoffice() {
     <main className="studio-content" id="workspace-content" tabIndex={-1}>
     <Routes>
       <Route index element={<WorkspaceHome />} />
+      <Route path="notifications" element={<Notifications management />} />
       {owner && <>
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={

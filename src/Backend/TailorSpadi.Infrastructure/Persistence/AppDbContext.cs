@@ -12,7 +12,7 @@ namespace TailorSpadi.Infrastructure.Persistence;
 /// The single database context. Tenant-owned sets are filtered by the resolved tenant (and return nothing
 /// when no tenant is resolved), and writes to another tenant's records are rejected before they reach the database.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock)
     : DbContext(options), IAppDbContext
 {
     public DbSet<User> Users => Set<User>();
@@ -23,6 +23,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<PlatformCategory> PlatformCategories => Set<PlatformCategory>();
     public DbSet<DesignRequest> DesignRequests => Set<DesignRequest>();
     public DbSet<ShopOrder> Orders => Set<ShopOrder>();
+    public DbSet<Notification> Notifications => Set<Notification>();
     public DbSet<ShoppingCart> Carts => Set<ShoppingCart>();
     public DbSet<WalkInCustomer> WalkInCustomers => Set<WalkInCustomer>();
     public DbSet<CustomerAddress> CustomerAddresses => Set<CustomerAddress>();
@@ -48,14 +49,16 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         modelBuilder.Entity<CatalogCategory>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<DesignRequest>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<ShopOrder>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
+        modelBuilder.Entity<Notification>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<ShoppingCart>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<WalkInCustomer>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
     }
 
-    public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+    public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnforceTenantWrites();
-        return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        await QueueNotifications.CaptureAsync(this, clock.GetUtcNow().UtcDateTime, cancellationToken);
+        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
     }
 
     public override int SaveChanges(bool acceptAllChangesOnSuccess)

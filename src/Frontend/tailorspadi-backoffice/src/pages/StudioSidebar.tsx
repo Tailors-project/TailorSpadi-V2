@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useAuth, useTenant } from 'tailorspadi-shared';
+import { useAuth, useTenant, NotificationLink } from 'tailorspadi-shared';
 import { shopHref } from '../catalog/catalog';
 
 const pages = [
@@ -50,6 +50,7 @@ export function StudioSidebar() {
         <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
           <Icon path={page.icon} />{page.label}
         </NavLink>)}
+      <NotificationLink management />
       <div className="studio-utilities">
         <a href={shopHref('/')}><Icon path="M14 3h7v7 M21 3l-11 11 M10 5H4v15h15v-6" />View shop</a>
         <button type="button" onClick={() => void logout()}><Icon path="M9 4H4v16h5 M10 12h11 M17 8l4 4-4 4" />Sign out</button>

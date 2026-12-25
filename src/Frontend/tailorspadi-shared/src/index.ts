@@ -6,6 +6,7 @@ export * from './session';
 export * from './measurements';
 export * from './http';
 export * from './AuthProvider';
+export { Notifications, NotificationLink } from './Notifications';
 export * from './guards';
 export * from './forms';
 export * from './tenant';

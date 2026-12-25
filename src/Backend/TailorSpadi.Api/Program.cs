@@ -44,7 +44,11 @@ builder.Services.AddOptions<TenancyOptions>()
     .Validate(options => !string.IsNullOrWhiteSpace(options.BaseDomain), "Tenancy:BaseDomain is required.")
     .ValidateOnStart();
 
-if (builder.Environment.IsDevelopment())
+if (!string.IsNullOrWhiteSpace(builder.Configuration["Email:Host"]))
+{
+    builder.Services.AddSingleton<IEmailSender, SmtpEmailSender>();
+}
+else if (builder.Environment.IsDevelopment())
 {
     builder.Services.AddSingleton<IEmailSender, DevelopmentLogEmailSender>();
 }
@@ -54,6 +58,8 @@ else
 }
 
 builder.Services.AddTailorSpadiAuthentication();
+builder.Services.AddSignalR();
+builder.Services.AddHostedService<NotificationDispatcher>();
 builder.Services.AddTailorSpadiRateLimiting();
 
 builder.Services.AddProblemDetails();
@@ -114,6 +120,7 @@ app.MapTenantEndpoints();
 app.MapCatalogEndpoints();
 app.MapCategoryEndpoints();
 app.MapCommerceEndpoints();
+app.MapNotificationEndpoints();
 app.MapHealthChecks("/health/live", new HealthCheckOptions { Predicate = _ => false });
 app.MapHealthChecks("/health/ready", new HealthCheckOptions
 {

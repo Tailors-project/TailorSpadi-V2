@@ -6,6 +6,7 @@ import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
+import { OrderContact } from './OrderContact';
 
 export interface OrderSummary {
   id: string;
@@ -202,11 +203,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         <span role="status" className="order-status" data-status={order.status}>{statusLabel[order.status]}</span>
       </div>
       <p>{details.walkIn ? 'Walk-in' : 'Online'} · {history.filter(event => !event.by).map(event => event.status + ' ' + dateLabel(event.atUtc)).join(' · ')}</p>
-      {management && <div className="order-heading">
-        <strong>{order.customerName}</strong>
-        {details.phone && <a href={'tel:' + details.phone}>{details.phone}</a>}
-        {details.email && <a href={'mailto:' + details.email}>{details.email}</a>}
-      </div>}
+      <OrderContact details={details} management={management} />
       {order.status === 'Accepted' && <div className="order-heading">
         <strong>{details.urgent && 'Urgent · '}{details.progress}</strong>
         {management && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
