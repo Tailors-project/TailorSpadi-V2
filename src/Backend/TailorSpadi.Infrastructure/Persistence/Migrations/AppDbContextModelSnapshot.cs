@@ -371,9 +371,19 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("DeclineReason")
                         .HasColumnType("text");
 
+                    b.Property<decimal>("DeliveryFee")
+                        .HasPrecision(20, 2)
+                        .HasColumnType("numeric(20,2)");
+
                     b.Property<string>("Email")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<string>("FulfillmentEvent")
+                        .HasColumnType("text");
+
+                    b.Property<int>("FulfillmentVersion")
+                        .HasColumnType("integer");
 
                     b.Property<string>("ItemsJson")
                         .IsRequired()
@@ -836,12 +846,18 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasMaxLength(254)
                         .HasColumnType("character varying(254)");
 
+                    b.Property<int>("FulfillmentSettingsVersion")
+                        .HasColumnType("integer");
+
                     b.Property<string>("LogoStorageKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
                     b.Property<string>("MeasurementSettingsJson")
                         .HasColumnType("text");
+
+                    b.Property<bool>("OffersDelivery")
+                        .HasColumnType("boolean");
 
                     b.Property<int>("OnboardingStep")
                         .HasColumnType("integer");
@@ -856,6 +872,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(30)
                         .HasColumnType("character varying(30)");
+
+                    b.Property<bool>("PickupDisabled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("PreferredSlugBase")
                         .HasMaxLength(59)
