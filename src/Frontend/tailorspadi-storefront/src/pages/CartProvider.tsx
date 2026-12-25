@@ -96,7 +96,12 @@ function useCartState() {
       void client.invalidateQueries({ queryKey: key });
     },
   });
-  return { cart, notes: drafts.notes, updateNote, mergeBlocked: blockedUser === session?.user.id, change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending };
+  // Observe refreshes even while checkout is waiting for fulfillment options.
+  // An unchanged cart can finish loading without triggering a data update.
+  return {
+    cart, notes: drafts.notes, updateNote, mergeBlocked: blockedUser === session?.user.id,
+    change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending, refreshing: cart.isFetching,
+  };
 }
 const Context = createContext<ReturnType<typeof useCartState> | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {

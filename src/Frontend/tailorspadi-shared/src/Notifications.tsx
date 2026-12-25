@@ -85,6 +85,9 @@ export function Notifications({ management = false }: { management?: boolean }) 
     onSuccess: () => client.invalidateQueries({ queryKey: ['notifications'] }),
   });
 
+  const pendingPreference = update.isPending && 'enabled' in update.variables
+    ? update.variables.enabled : undefined;
+
   return <section className="order-page">
     <div className="order-heading">
       <h1>Notifications</h1>
@@ -96,7 +99,7 @@ export function Notifications({ management = false }: { management?: boolean }) 
       <div className="order-panel">
         <div className="order-heading">
           <label className="design-check">
-            <input type="checkbox" checked={data.emailEnabled} disabled={update.isPending}
+            <input type="checkbox" checked={pendingPreference ?? data.emailEnabled} disabled={update.isPending}
               onChange={event => update.mutate({ enabled: event.target.checked })} />
             Email me order updates
           </label>

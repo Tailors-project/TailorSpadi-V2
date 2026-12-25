@@ -7,7 +7,7 @@ import { useCart, type CartLine } from './CartProvider';
 export function Checkout({ items, report }: { items: CartLine[]; report: (error: string) => void }) {
   const { session, api } = useAuth();
   const choice = useFulfillmentChoice(false);
-  const { cart, busy } = useCart();
+  const { cart, busy, refreshing } = useCart();
   const [requestId] = useState(() => crypto.randomUUID());
   const [preferredDate, setPreferredDate] = useState('');
   const client = useQueryClient();
@@ -39,7 +39,7 @@ export function Checkout({ items, report }: { items: CartLine[]; report: (error:
       </label>
       {items.some(item => item.missingMeasurements?.length) && <p>You can provide missing measurements later.</p>}
       <p>Your tailor will confirm the dates. No payment is taken here.</p>
-      <button className="solid-action" disabled={!choice.ready || busy || cart.isFetching || submit.isPending}>
+      <button className="solid-action" disabled={!choice.ready || busy || refreshing || submit.isPending}>
         {submit.isPending ? 'Placing order...' : 'Place order'}
       </button>
     </form>

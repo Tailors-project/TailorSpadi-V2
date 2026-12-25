@@ -29,6 +29,8 @@ export function removeBrowserAccounts(...emails: string[]) {
       'DELETE FROM "AuditLog" WHERE "UserId" IN ' + users + ' OR "TenantId" IN ' + tenants,
       'DELETE FROM "RefreshTokens" WHERE "UserId" IN ' + users,
       'DELETE FROM "PasswordResetTokens" WHERE "UserId" IN ' + users,
+      // A timed-out photo upload may prevent the usual API teardown.
+      'DELETE FROM "CatalogImages" WHERE "TenantId" IN ' + tenants,
       'DELETE FROM "TenantMemberships" WHERE "UserId" IN ' + users,
       'DELETE FROM "Tenants" WHERE "CreatedByUserId" IN ' + users,
       'DELETE FROM "Users" WHERE "Id" IN ' + users,

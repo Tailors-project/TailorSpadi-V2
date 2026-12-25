@@ -13,6 +13,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
   const api = new ShopApi(await setup.newPage());
   try {
     const shop = await openShop(api, new URL(baseURL!).origin, owner, password, 'Order studio ' + id.slice(0, 8));
+    await api.send('PUT', '/api/backoffice/orders/fulfillment', { pickup: true, delivery: true, version: 0 });
     const catalog = '/api/backoffice/catalog/styles';
     const draft = await api.send<StyleDraft>('POST', catalog);
     const saved = await api.send<StyleDraft>('PUT', catalog + '/' + draft.id, {
@@ -36,6 +37,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await page.getByLabel('Confirm password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Create account' }).click();
     await expect(page).toHaveURL(/\/cart\/review$/);
+    await page.getByLabel('Receive garments by').selectOption('Delivery');
+    await page.getByLabel('Delivery address').fill('10 Market Street, Lagos, Nigeria');
     await page.getByLabel('Preferred completion date').fill('2099-06-14');
     await expectFitsViewport(page);
     await page.screenshot({ path: 'artifacts/order-checkout.png', fullPage: true });
@@ -143,6 +146,54 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await workshop.getByRole('link', { name: new RegExp(garmentNumber) }).click();
     await expect(workshop.getByText('Chest · 34.125 in')).toBeVisible();
     await workshop.close();
+
+    // A second customer tab should receive updates without refreshing the inbox.
+    const inbox = await page.context().newPage();
+    await inbox.goto(shop + '/customer/notifications');
+    await inbox.getByRole('button', { name: 'Mark all as read' }).click();
+    await expect(inbox.getByText('0 unread', { exact: true })).toBeVisible();
+    await inbox.getByLabel('Email me order updates').uncheck();
+    await expect(inbox.getByLabel('Email me order updates')).toBeEnabled();
+    await expect(inbox.getByLabel('Email me order updates')).not.toBeChecked();
+    await expectFitsViewport(inbox);
+
+    await studio.getByLabel(/Delivery fee/).fill('2000');
+    await studio.getByRole('button', { name: 'Send fee for approval' }).click();
+    await expect(studio.getByText(/Next delivery .*Awaiting approval/)).toBeVisible();
+    await expect(inbox.getByText('0 unread', { exact: true })).toHaveCount(0, { timeout: 30000 });
+    await page.reload();
+    await page.getByRole('button', { name: 'Approve fee' }).click();
+    await expect(page.getByText('Balance · ₦20,000')).toBeVisible();
+    await studio.reload();
+    const production = studio.locator('form').filter({ has: studio.getByRole('heading', { name: 'Production' }) });
+    await production.getByRole('checkbox').first().check();
+    await production.getByLabel('Production stage').selectOption('Ready for collection');
+    await production.getByRole('button', { name: /Update stage/ }).click();
+    await studio.getByLabel(/Send garment 1/).check();
+    await studio.getByLabel(/I confirm dispatch/).check();
+    await studio.getByRole('button', { name: 'Dispatch garments' }).click();
+    await expect(studio.getByText('Report failed delivery')).toBeVisible();
+    await expectFitsViewport(studio);
+    await page.reload();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Confirm delivery' }).click();
+    await expect(page.getByText(/^Delivered ·/).first()).toBeVisible();
+    await expectFitsViewport(page);
+    await inbox.reload();
+    await expect(inbox.getByLabel('Email me order updates')).not.toBeChecked();
+    await inbox.close();
+
+    const reports = await office.newPage();
+    await reports.goto(shop + '/backoffice/reports');
+    await expect(reports.getByText('₦2,000', { exact: true })).toBeVisible();
+    await expect(reports.getByText('₦20,000', { exact: true })).toHaveCount(2);
+    await expectFitsViewport(reports);
+    for (const [label, extension] of [['PDF', 'pdf'], ['Excel', 'xlsx']]) {
+      const file = reports.waitForEvent('download', { timeout: 60000 });
+      await reports.getByRole('button', { name: 'Download ' + label }).click();
+      await (await file).saveAs('artifacts/order-report.' + extension);
+    }
+    await reports.close();
     await page.getByRole('link', { name: 'All orders' }).click();
     await expect(page.getByText('Accepted', { exact: true })).toBeVisible();
 
@@ -194,6 +245,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
     await page.getByRole('link', { name: 'View cart', exact: true }).click();
     await page.getByRole('link', { name: 'Continue with 1 available item' }).click();
+    await expect(page.getByLabel('Receive garments by')).toHaveValue('Pickup');
+    await expect(page.getByRole('button', { name: 'Place order' })).toBeEnabled();
     await page.getByRole('button', { name: 'Place order' }).click();
     await expect(page.getByText('Pending approval', { exact: true })).toBeVisible();
     await studio.reload();

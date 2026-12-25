@@ -117,6 +117,8 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await browseStyles.hover();
     await expect(browseStyles).toHaveCSS('text-decoration-line', 'none');
     await browseStyles.click();
+    // Both pages contain two garment cards. Wait for the catalog before measuring.
+    await expect(page.getByRole('heading', { name: 'Browse styles', level: 1 })).toBeVisible();
     const cards = page.locator('.garment-card');
     await expect(cards).toHaveCount(2);
     const boxes = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
