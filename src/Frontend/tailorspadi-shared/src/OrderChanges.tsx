@@ -59,14 +59,18 @@ export default function OrderChanges({ details, management, report, outcomes }: 
       }
     },
   });
+  const away = new Set(details.fulfillment.attempts.filter(row => row.away).flatMap(row => row.garments));
+  const editable = (i: number) => !away.has(i) && !garments[i].cancelled && !garments[i].fulfilled && !garments[i].onHold;
+  const atShop = (i: number) => !away.has(i) && !garments[i].cancelled && !garments[i].fulfilled;
   const actions: string[] = [];
   if (pending) actions.push('Cancel');
   if (accepted && management) {
-    actions.push('Reschedule', walkIn ? 'Set instructions' : 'Propose instructions',
-      walkIn ? 'Add charge' : 'Propose charge');
+    if (garments.some((_, i) => editable(i))) actions.push('Reschedule', walkIn ? 'Set instructions' : 'Propose instructions');
+    actions.push(walkIn ? 'Add charge' : 'Propose charge');
     if (!details.discount) actions.push('Discount', 'Percentage discount');
-    if (held) actions.push('Approve cancellation', 'Decline cancellation');
-    actions.push('Cancel');
+    if (garments.some((row, i) => row.onHold && atShop(i))) actions.push('Approve cancellation');
+    if (held) actions.push('Decline cancellation');
+    if (garments.some((_, i) => atShop(i))) actions.push('Cancel');
   }
   if (accepted && !management) {
     if (garments.some(row => !row.cancelled && !row.fulfilled && !row.onHold)) actions.push('Request cancellation');
@@ -76,11 +80,12 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const cancellationDecision = ['Approve cancellation', 'Decline cancellation', 'Withdraw'].includes(action);
   const specific = ['Reschedule', 'Set instructions', 'Propose instructions'].includes(action);
   const money = ['Discount', 'Percentage discount', 'Add charge', 'Propose charge'].includes(action);
+  const requiresReturn = specific || action === 'Cancel' || action === 'Approve cancellation';
   const targets = garments.map((row, index) => ({ ...row, index })).filter(row =>
-    !row.cancelled && !row.fulfilled && (action === 'Cancel' || row.onHold === cancellationDecision));
+    !row.cancelled && !row.fulfilled && (!requiresReturn || !away.has(row.index)) &&
+    (action === 'Cancel' || row.onHold === cancellationDecision));
   const whole = !specific && targets.length === garments.filter(row => !row.cancelled).length;
-  const offers = history.filter(event => event.offerId && (event.garment == null ||
-    !(garments[event.garment].fulfilled || garments[event.garment].cancelled || garments[event.garment].onHold)));
+  const offers = history.filter(event => event.offerId && (event.garment == null || editable(event.garment)));
   return <>
     {details.payments && <Payments report={report} details={details} account={details.payments.order} management={management} />}
     {accepted && management && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}

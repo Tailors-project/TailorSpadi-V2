@@ -83,7 +83,9 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
         }
 
         decimal subtotal = changes.Subtotal(prices);
-        if (changes.Progress(order.Quantity) is "Cancelled" or "Fulfilled")
+        // A hold is reversible. Keep its fee until cancellation is actually approved.
+        if (!Enumerable.Range(0, order.Quantity).Any(i =>
+            !changes.Cancelled.Contains(i) && !changes.Fulfilled(i) && !changes.Fulfillment.Away(i)))
         {
             changes.Fulfillment.ClearOffer(order);
         }
