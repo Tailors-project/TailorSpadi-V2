@@ -50,6 +50,16 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         Assert.Equal([40000m, -40000m, 50000m], corrected.Order.History.Select(row => row.Amount).ToArray());
         var visible = Read<OrderView>(await App.GetAsync(host, mine, buyer)).Payments!.Order;
         Assert.Equal(50000, visible.Balance.Outstanding);
+        const string reports = Business + "/reports";
+        var report = Read<ReportSummary>(await App.GetAsync(host, reports, owner));
+        Assert.Equal(100000, report.OrderValue);
+        Assert.Equal(new ReportPayments(50000, 50000, 1), report.Payments);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, reports, buyer)).Status);
+        var other = await App.OnboardTenantAsync("Second report studio");
+        string otherHost = other.Subdomain + ".localhost";
+        string otherOwner = (await App.LoginAsync(otherHost, other.Owner)).AccessToken;
+        Assert.Equal(0, Read<ReportSummary>(await App.GetAsync(otherHost, reports, otherOwner)).OrderCount);
+        Assert.NotEqual(HttpStatusCode.OK, (await App.GetAsync(otherHost, reports, owner)).Status);
         Assert.All(visible.History, row =>
         {
             Assert.Null(row.Note);
@@ -62,6 +72,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         settings = Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = false }, owner));
         Assert.Null((await ReloadAsync()).Payments);
         Assert.Null(Read<OrderView>(await App.GetAsync(host, mine, buyer)).Payments);
+        Assert.Null(Read<ReportSummary>(await App.GetAsync(host, reports, owner)).Payments);
         Assert.Null(Read<PaymentDashboard>(await App.GetAsync(host, Dashboard, owner)).Summary);
         Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, payments, over with { Amount = 100 }, owner)).Status);
         string document = mine + "/documents/confirmation";

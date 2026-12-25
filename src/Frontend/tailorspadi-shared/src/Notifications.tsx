@@ -102,7 +102,7 @@ export function Notifications({ management = false }: { management?: boolean }) 
           </label>
           {data.unread > 0 && <button disabled={update.isPending} onClick={() => update.mutate({})}>Mark all as read</button>}
         </div>
-        {update.isError && <p role="alert">{toProblem(update.error).title} Please try again.</p>}
+        {update.isError && <p role="alert">{toProblem(update.error).title}</p>}
       </div>
       {data.items.length === 0 && <p>{page === 1 ? 'Order and quotation updates will appear here.' : 'No more notifications.'}</p>}
       {data.items.map(item => {

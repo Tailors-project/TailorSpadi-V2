@@ -12,14 +12,16 @@ export default function Reports() {
   const params = custom ? { period, ...range } : { period };
   const today = shopToday();
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, 'reports', params],
+    queryKey: ['orders', session?.user.id, session?.tenant?.subdomain, 'reports', params],
     queryFn: async ({ signal }) =>
       (await api.get<ReportSummary>('/backoffice/orders/reports', { params, signal })).data,
     enabled: !custom || !!range, staleTime: 0, gcTime: 0,
   });
   const download = useMutation({
     mutationFn: async (format: 'pdf' | 'xlsx') => {
-      const report = query.data!;
+      // Recheck access and payment visibility even if another tab changed settings.
+      const { data: report } = await query.refetch({ throwOnError: true });
+      if (!report) return;
       const file = 'report-' + report.from + '-' + report.to;
       if (format === 'pdf') {
         await (await import('tailorspadi-shared/src/reportPdf')).downloadReportPdf(tenant.name, report, file);

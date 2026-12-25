@@ -23,7 +23,7 @@ export function reportSections(report: ReportSummary): ReportSection[] {
       ['Discounts', report.discounts, true],
       ['Delivery charges', report.deliveryCharges, true],
     ],
-    note: 'Order value includes agreed charges and delivery, less discounts and cancellations through the end date. Fully cancelled orders are excluded.',
+    note: 'Figures cover orders accepted in this period, including delivery, discounts and cancellations through the end date. Fully cancelled orders are excluded.',
   }];
   if (report.payments) sections.push({
     title: 'Payments',

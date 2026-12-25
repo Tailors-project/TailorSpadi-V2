@@ -39,6 +39,27 @@ public sealed class ReportTests
     }
 
     [Fact]
+    public void DeliveryChangesAffectClosingDebtButDoNotCreateAnotherOrder()
+    {
+        var changes = new OrderChanges();
+        Confirm(changes, Accepted, 100000);
+        Confirm(changes, February, 103000, 0, 3000);
+        var january = new ReportTotals(January, January.AddDays(30), Lagos, true);
+        var february = new ReportTotals(January.AddMonths(1), January.AddMonths(1), Lagos, true);
+        var combined = new ReportTotals(January, January.AddMonths(1), Lagos, true);
+        foreach (var period in new[] { january, february, combined })
+        {
+            period.Add(Customer, Accepted, JsonSerializer.Serialize(changes), "[]", null);
+        }
+
+        Assert.Equal(100000, january.Summary().Payments!.Outstanding);
+        Assert.Equal(103000, february.Summary().Payments!.Outstanding);
+        Assert.Equal(0, february.Summary().OrderCount);
+        Assert.Equal(3000, combined.Summary().DeliveryCharges);
+        Assert.Equal(103000, combined.Summary().OrderValue);
+    }
+
+    [Fact]
     public void UseClosingPricesAndCountEachDebtorOnceEvenWithSeveralOrdersAndAlterations()
     {
         var changes = new OrderChanges();
