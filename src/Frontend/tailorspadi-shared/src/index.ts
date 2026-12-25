@@ -17,4 +17,5 @@ export { brandTextColor } from './branding';
 export { NigerianLocationFields } from './NigerianLocationFields';
 export { DesignPhotos } from './DesignPhotos';
 export { stages } from './stages';
+export { useFulfillmentChoice } from './FulfillmentOptions';
 export { Orders, price, dateLabel, shopToday, type OrderSummary, type Item as OrderItem } from './Orders';

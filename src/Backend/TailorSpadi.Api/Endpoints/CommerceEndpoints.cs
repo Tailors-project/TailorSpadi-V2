@@ -120,6 +120,8 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new RecordPayment(id, input, false), ct)));
         business.MapPost("/{id:guid}/deposit", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new RecordPayment(id, input, true), ct)));
+        business.MapPut("/fulfillment", async (FulfillmentSettings input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveFulfillmentSettings(input), ct)));
         business.MapPost("/{id:guid}/stages", async (Guid id, StageInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new UpdateStage(id, input), ct)));
         business.MapGet("/workshop", async ([AsParameters] WorkshopQuery query, IMediator mediator, CancellationToken ct) =>
@@ -138,6 +140,10 @@ public static class CommerceEndpoints
 
     private static void MapOrderQueries(RouteGroupBuilder group, bool management)
     {
+        group.MapGet("/fulfillment", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetFulfillmentSettings(management), ct)));
+        group.MapPost("/{id:guid}/fulfillment", async (Guid id, FulfillmentInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new UpdateFulfillment(management, id, input), ct)));
         group.MapGet("/designs", async (int? page, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new ListDesigns(management, page ?? 1), ct)));
         group.MapGet("/designs/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>

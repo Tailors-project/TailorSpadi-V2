@@ -12,7 +12,7 @@ public sealed record DesignInput(Guid RequestId, string Name, string Description
     string? Wearer, string? Unit, Dictionary<string, decimal>? Measurements, string[]? Photos, string FabricProvider = "undecided");
 public sealed record QuoteInput(int Revision, decimal Price, DateOnly CompletionDate, string FabricProvider,
     string? Notes = null, int ValidDays = 7, string[]? RequiredMeasurements = null, decimal? FabricPrice = null);
-public sealed record QuoteDecision(int Revision, bool Accept);
+public sealed record QuoteDecision(int Revision, bool Accept, string Method = "Pickup", string? Address = null);
 public sealed record Quote(int Version, Guid Author, DateTime SentAtUtc, DateTime ExpiresAtUtc, QuoteInput Terms,
     DateTime? RespondedAtUtc = null, bool? Accepted = null);
 public sealed record DesignSummary(Guid Id, string Name, string CustomerName, int Revision, string Status, Guid? OrderId,
@@ -199,6 +199,7 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
                 throw ProblemException.Conflict("past_date", "Ask the tailor for a new completion date.");
             }
 
+            await FulfillmentHandler.InitializeAsync(db, order, input.Method, input.Address, ct);
             await PaymentSettings.InitializeAsync(db, order, ct);
             OrderDocuments.Initialize(order);
             db.Orders.Add(order);

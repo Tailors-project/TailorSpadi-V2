@@ -5,6 +5,7 @@ import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { price, shopToday, dateLabel, type Item, type OrderDetails } from './Orders';
 
+import Fulfillment from './Fulfillment';
 import Payments from './Payments';
 import Production from './Production';
 import Alterations from './Alterations';
@@ -83,6 +84,7 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   return <>
     {details.payments && <Payments report={report} details={details} account={details.payments.order} management={management} />}
     {accepted && management && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}
+    <Fulfillment details={details} management={management} report={report} />
     {management && !accepted && details.alterations.some(row => row.active) &&
       <button disabled={change.isPending} onClick={() => change.mutate({ action: details.urgent ? 'Clear urgency' : 'Mark urgent' })}>
         {details.urgent ? 'Clear urgency' : 'Mark urgent'}

@@ -38,6 +38,11 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
         decimal? releaseBalance = null;
         if (input.Stage == OrderChanges.Delivered)
         {
+            if (changes.Fulfillment.Method != "Pickup" || !changes.Fulfillment.Pickup)
+            {
+                throw ProblemException.Conflict("delivery_required", "Use the delivery section to dispatch these garments.");
+            }
+
             var shop = await db.Tenants.SingleAsync(row => row.Id == tenant, ct);
             shop.Touch(clock.GetUtcNow().UtcDateTime);
             releaseBalance = shop.PaymentTrackingDisabled ? null : PaymentBook.Read(order).Balance(order.Total).Outstanding;
@@ -57,7 +62,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             int index = target.Index;
             var garment = view.Garments[index];
             var preparation = Current(view, garment);
-            string? error = Check(garment, preparation, input, target, reason);
+            string? error = changes.Fulfillment.Away(index) ? "Awaiting delivery or return." : Check(garment, preparation, input, target, reason);
             if (error != null)
             {
                 results.Add(new(index, false, error));
@@ -84,6 +89,14 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
 
         if (results.Any(row => row.Updated))
         {
+            if (input.Stage == OrderChanges.Delivered)
+            {
+                int[] indices = results.Where(row => row.Updated).Select(row => row.Index).ToArray();
+                changes.Fulfillment.Release(order, changes, new(Guid.NewGuid(), indices, now, "Collected", 0));
+                order.FulfillmentVersion++;
+                order.FulfillmentEvent = $"Collected {indices.Length} garment(s).";
+            }
+
             order.PreparationJson = JsonSerializer.Serialize(records);
             OrderDocuments.Record(order, changes);
             order.PreparationVersion++;

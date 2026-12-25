@@ -12,6 +12,7 @@ let owner = 'shopper';
 vi.mock('tailorspadi-shared', async load => ({
   ...(await load<typeof import('tailorspadi-shared')>()),
   useAuth: () => ({ api, session: { user: { id: owner } } }),
+  useFulfillmentChoice: () => ({ ready: true, fields: null, input: { method: 'Pickup' } }),
   useTenant: () => ({ name: 'Studio' }),
 }));
 
