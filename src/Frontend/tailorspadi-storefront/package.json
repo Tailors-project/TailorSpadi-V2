@@ -10,12 +10,12 @@
   },
   "dependencies": {
     "@tanstack/react-query": "5.90.21",
-    "axios": "1.20.0",
+    "axios": "1.23.0",
     "bootstrap": "5.3.8",
     "react": "19.2.4",
     "react-dom": "19.2.4",
     "react-hook-form": "7.91.0",
-    "react-router-dom": "7.18.4",
+    "react-router-dom": "7.18.8",
     "tailorspadi-shared": "*"
   },
   "devDependencies": {
@@ -27,7 +27,7 @@
     "@vitejs/plugin-react": "5.1.4",
     "jsdom": "26.1.0",
     "typescript": "5.9.3",
-    "vite": "7.3.7",
+    "vite": "7.3.8",
     "vitest": "4.1.12"
   }
 }
