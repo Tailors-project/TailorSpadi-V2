@@ -8,7 +8,9 @@ namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record GetDocuments(bool Management, Guid OrderId, string Kind) : IQuery<DocumentBatch>;
 public sealed record PrintedVersion(int Version, DateTime AtUtc, string By, Guid? Actor, string Action,
-    JsonElement Content, bool Superseded, int[] FabricPhotos);
+    JsonElement Content, bool Superseded, int[] FabricPhotos,
+    [property: System.Text.Json.Serialization.JsonIgnore(Condition = System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    decimal? Paid);
 public sealed record PrintableDocument(string Kind, int[] Photos, PrintedVersion[] Versions);
 public sealed record DocumentBatch(List<PrintableDocument> Records, List<string> Images);
 
@@ -31,19 +33,20 @@ public sealed class DocumentQueries(IAppDbContext db, CommerceAccess access)
             throw CommerceInput.NotFound();
         }
 
+        bool showPaid = request.Kind == "confirmation" && await PaymentSettings.EnabledAsync(db, tenant, ct);
         var changes = OrderDocuments.Read(order);
         var lines = JsonSerializer.Deserialize<OrderLine[]>(order.ItemsJson)!
             .SelectMany(line => Enumerable.Repeat(line, line.Quantity)).ToArray();
         var documents = new List<PrintableDocument>();
         var images = new List<string>();
-        foreach (var group in changes.Documents.Where(row => row.Kind == request.Kind)
+        foreach (var group in changes.Documents.Where(row => row.Kind == request.Kind && (showPaid || !row.PaymentOnly))
             .GroupBy(row => row.Garment))
         {
             int? index = group.Key;
             var versions = group.Select((row, i) => new PrintedVersion(i + 1, row.AtUtc, row.Management ? "Tailor" : "Customer",
                 request.Management ? row.Actor : null, row.Action, row.Content, i + 1 < group.Count(),
                 row.Content.TryGetProperty("photoIds", out var ids)
-                    ? ids.EnumerateArray().Select(id => Image(changes.DocumentPhotos[id.GetInt32()])).ToArray() : []));
+                    ? ids.EnumerateArray().Select(id => Image(changes.DocumentPhotos[id.GetInt32()])).ToArray() : [], showPaid ? row.Paid : null));
             int[] photos = [];
             if (index.HasValue && request.Kind == "sheet")
             {

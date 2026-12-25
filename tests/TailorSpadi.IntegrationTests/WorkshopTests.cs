@@ -55,7 +55,7 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
 
         async Task<StageResult[]> MoveAsync(string stage, StageTarget[] targets, string? reason = null)
         {
-            var response = await App.PostAsync(host, order + "/stages", new StageInput(view.Revision, targets, stage, reason, true), owner);
+            var response = await App.PostAsync(host, order + "/stages", new StageInput(view.Revision, targets, stage, reason, true, view.Order.Total), owner);
             view = await ReloadAsync();
             return Read<StageResult[]>(response);
         }
@@ -96,6 +96,8 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
         Assert.False(Assert.Single(label.Versions).Content.TryGetProperty("measurements", out _));
         Assert.Equal(36, Assert.Single(view.History, row => row.Previous != null).Previous!.Values["Bust"]);
         await MoveAsync(ready, [new(0)]);
+        var unconfirmed = new StageInput(view.Revision, [new(0)], "Collected or delivered", Confirmed: true);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, order + "/stages", unconfirmed, owner)).Status);
         await MoveAsync("Collected or delivered", [new(0)]);
         Assert.Equal("Partially fulfilled", view.Progress);
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, order + "/changes",
@@ -118,6 +120,12 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
         var external = new ChangeInput(Guid.NewGuid(), view.Revision, "Accept alteration", 0, "New hem", 2500, due, Confirmed: true);
         view = Read<OrderView>(await App.PostAsync(host, order + "/changes", external, owner));
         Assert.True(Assert.Single(view.Alterations, row => row.Active).ExternalAgreement);
+        var alteration = Assert.Single(view.Alterations, row => row.Active);
+        var payment = new PaymentInput(Guid.NewGuid(), view.Revision, 2500, alteration.Id);
+        var paid = Read<PaymentView>(await App.PostAsync(host, order + "/payments", payment, owner));
+        Assert.Equal(0, Assert.Single(paid.Alterations).Balance.Outstanding);
+        Assert.Equal(150000, paid.Order.Balance.Outstanding);
+        view = await ReloadAsync();
         var duplicate = new ChangeInput(external.RequestId, view.Revision, "Request alteration", 0, "New sleeve");
         view = Read<OrderView>(await App.PostAsync(host, mine + "/changes", duplicate, buyer));
         Assert.Distinct(view.Alterations.Select(row => row.Id));

@@ -193,3 +193,24 @@ The print preview and local PDF generator share the same document fields.
 The browser loads the PDF library and embedded fonts on demand. WhatsApp
 opens a draft only after a user chooses to share. Walk-in drafts omit the
 account link.
+
+### Manual payment records
+
+The ManualPayments migration adds optional order ledger JSON and shop tracking
+preferences. A missing ledger represents no receipts. Existing billable
+alterations use their agreed charges. Each receipt records its actor, order,
+optional alteration ID and UTC timestamp. A correction appends a reversal and
+replacement linked to the same original. The correction has its own audit
+timestamp and retains the receipt date for local daily and monthly totals.
+
+The order revision guards concurrent balance changes. Tenant concurrency
+checks protect handover, payment writes and acceptance against settings
+changes. Receipt retries compare the submitted details before returning
+success. Order and alteration balances are independent. Reducing an order
+total caps the requested deposit and leaves any overage for external settlement.
+
+Customers can read their own balances and history. Notes, correction reasons
+and staff identifiers are restricted to managers. Disabling tracking suppresses
+the payment view, dashboard totals and payment-specific confirmation versions
+without deleting the underlying entries. Production sheets and labels never
+include payment amounts.

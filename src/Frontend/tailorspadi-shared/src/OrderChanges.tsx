@@ -5,6 +5,7 @@ import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { price, shopToday, dateLabel, type Item, type OrderDetails } from './Orders';
 
+import Payments from './Payments';
 import Production from './Production';
 import Alterations from './Alterations';
 
@@ -80,12 +81,13 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const offers = history.filter(event => event.offerId && (event.garment == null ||
     !(garments[event.garment].fulfilled || garments[event.garment].cancelled || garments[event.garment].onHold)));
   return <>
+    {details.payments && <Payments report={report} details={details} account={details.payments.order} management={management} />}
     {accepted && management && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}
     {management && !accepted && details.alterations.some(row => row.active) &&
       <button disabled={change.isPending} onClick={() => change.mutate({ action: details.urgent ? 'Clear urgency' : 'Mark urgent' })}>
         {details.urgent ? 'Clear urgency' : 'Mark urgent'}
       </button>}
-    {garments.some(row => row.fulfilled) && <Alterations details={details} management={management} busy={change.isPending} change={change.mutate} />}
+    {garments.some(row => row.fulfilled) && <Alterations report={report} details={details} management={management} busy={change.isPending} change={change.mutate} />}
     {accepted && offers.map(event => <section className="order-panel" key={event.offerId}>
       <h2>{event.garment == null ? 'Extra charge · ' + price(event.amount) : 'New instructions · ' + garments[event.garment].number}</h2>
       <p>{event.reason}</p>

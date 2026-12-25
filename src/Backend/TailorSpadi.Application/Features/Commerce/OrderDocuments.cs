@@ -27,6 +27,26 @@ internal static class OrderDocuments
         return changes;
     }
 
+    internal static void RecordPayment(ShopOrder order, OrderChanges changes, DateTime now, Guid actor, bool correction)
+    {
+        var previous = changes.Documents.Last(row => row.Kind == "confirmation");
+        decimal paid = PaymentBook.Read(order).Balance(order.Total).Paid;
+        if (paid != previous.Paid)
+        {
+            changes.Documents.Add(previous with
+            {
+                AtUtc = now,
+                Actor = actor,
+                Management = true,
+                Paid = paid,
+                PaymentOnly = true,
+                Action = correction ? "Payment corrected" : "Payment recorded"
+            });
+        }
+
+        order.ChangesJson = JsonSerializer.Serialize(changes);
+    }
+
     internal static void Record(ShopOrder order, OrderChanges changes)
     {
         if (order.CompletionDates.Length > 0)
@@ -129,7 +149,8 @@ internal static class OrderDocuments
 
             changes.Documents.Add(new(kind, index, change?.AtUtc ?? order.ReviewedAtUtc!.Value,
                 change?.Actor ?? order.ReviewedBy!.Value, change?.Management ?? (order.ReviewedBy != order.UserId),
-                initial ? change is null ? "Accepted" : "Existing order" : change!.Action, data));
+                initial ? change is null ? "Accepted" : "Existing order" : change!.Action, data,
+                kind == "confirmation" ? PaymentBook.Read(order).Balance(order.Total).Paid : 0));
         }
     }
 }

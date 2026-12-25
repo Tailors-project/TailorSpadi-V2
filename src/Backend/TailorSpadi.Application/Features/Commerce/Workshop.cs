@@ -8,7 +8,8 @@ using TailorSpadi.Domain.Commerce;
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record StageTarget(int Index, string? Provider = null, bool Receive = false);
-public sealed record StageInput(int Revision, StageTarget[] Targets, string Stage, string? Reason = null, bool Confirmed = false);
+public sealed record StageInput(int Revision, StageTarget[] Targets, string Stage, string? Reason = null, bool Confirmed = false,
+    decimal? AcknowledgedBalance = null);
 public sealed record StageResult(int Index, bool Updated, string Message);
 public sealed record UpdateStage(Guid Id, StageInput Input) : ICommand<List<StageResult>>;
 
@@ -34,6 +35,18 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
         }
 
         var changes = OrderDocuments.Read(order);
+        decimal? releaseBalance = null;
+        if (input.Stage == OrderChanges.Delivered)
+        {
+            var shop = await db.Tenants.SingleAsync(row => row.Id == tenant, ct);
+            shop.Touch(clock.GetUtcNow().UtcDateTime);
+            releaseBalance = shop.PaymentTrackingDisabled ? null : PaymentBook.Read(order).Balance(order.Total).Outstanding;
+            if (releaseBalance > 0 && input.AcknowledgedBalance != releaseBalance)
+            {
+                throw ProblemException.Conflict("balance_confirmation", $"Confirm handover with ₦{releaseBalance:N2} still outstanding.");
+            }
+        }
+
         var records = JsonSerializer.Deserialize<Dictionary<int, Preparation>>(order.PreparationJson)!;
         var view = OrderRequestsHandler.View(order, true);
         var results = new List<StageResult>();
@@ -65,7 +78,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             }
 
             changes.Production[index] = input.Stage;
-            changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, $"{garment.Stage} → {input.Stage}", index, reason));
+            changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, $"{garment.Stage} → {input.Stage}", index, reason, ReleasedWithBalance: releaseBalance));
             results.Add(new(index, true, input.Stage));
         }
 

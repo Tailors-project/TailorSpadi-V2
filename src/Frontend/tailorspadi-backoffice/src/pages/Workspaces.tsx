@@ -9,6 +9,7 @@ import { StudioSidebar } from './StudioSidebar';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
+const PaymentDashboard = lazy(() => import('./PaymentDashboard'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
@@ -109,6 +110,10 @@ function WorkspaceHome() {
           {workshop.data ? <span>{workshop.data.urgentOrders} urgent orders · {workshop.data.reminders.Overdue ?? 0} overdue · {workshop.data.reminders.Today ?? 0} due today</span>
             : <span>Track production and alterations</span>}
         </Link>
+        <Link to="/backoffice/payments">
+          <strong>Payments</strong>
+          <span>Review balances and manage tracking</span>
+        </Link>
         <Link to="/backoffice/styles">
           <strong>Open catalog</strong>
           <span>Manage styles, photos and pricing</span>
@@ -163,6 +168,7 @@ export function TenantBackoffice() {
         <Route path="styles/:id/edit" element={<StyleEditor />} />
         <Route path="styles/:id" element={<StyleEditor />} />
         <Route path="categories" element={<Suspense fallback={<p role="status">Loading categories…</p>}><Categories /></Suspense>} />
+        <Route path="payments" element={<Suspense fallback={<p role="status">Loading payments…</p>}><PaymentDashboard /></Suspense>} />
         <Route path="workshop" element={<Suspense fallback={<p role="status">Loading workshop…</p>}><Workshop /></Suspense>} />
         <Route path="customers" element={<Suspense fallback={<p role="status">Loading customers...</p>}><Customers /></Suspense>} />
         <Route path="customers/:kind/:id" element={<Suspense fallback={<p role="status">Loading customer...</p>}><CustomerDetail /></Suspense>} />

@@ -18,6 +18,7 @@ public sealed class ShopOrder : ITenantOwned
     public string Email { get; init; } = "";
     public string Currency { get; init; } = "NGN";
     public decimal Total { get; set; }
+    public string? PaymentsJson { get; set; }
     public string ChangesJson { get; set; } = "{}";
     public int Quantity { get; init; }
     public DateOnly? PreferredDate { get; init; }

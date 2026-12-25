@@ -4,6 +4,7 @@ import { dateLabel, stages, toProblem, useAuth } from 'tailorspadi-shared';
 
 interface Queue {
   urgentOrders: number;
+  tracking: boolean;
   reminders: Record<string, number>;
   rows: {
     orderId: string; number: string; name: string; customer: string; wearer: string;
@@ -70,6 +71,9 @@ export default function Workshop() {
         </select></label>
         <label>Due date<input type="date" name="date" defaultValue={params.get('date') ?? ''} /></label>
       </div>
+      {query.data?.tracking && <label className="design-check">
+        <input type="checkbox" name="owing" value="true" defaultChecked={params.has('owing')} />Outstanding balance
+      </label>}
       <label className="design-check"><input type="checkbox" name="urgent" value="true" defaultChecked={params.has('urgent')} />Urgent only</label>
       <div className="order-heading">
         <button className="studio-primary">Apply filters</button>

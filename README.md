@@ -52,9 +52,29 @@ backoffice use the palette saved for the business at the current shop address.
     WhatsApp sharing opens a draft for manual sending. For walk-ins, attach
     the downloaded PDF directly. The confirmation is separate from a receipt.
 
-Apply the `ShopOrders` migration using the database update command below before
-starting the updated API. The migration adds an empty table and indexes. It leaves
-existing carts, customer records and catalog prices unchanged.
+Apply migrations through `ManualPayments` with the database update command below before
+starting the updated API. Existing shops start with tracking enabled and no
+default deposit. Existing orders have no receipts until a tailor records them.
+
+## Record payments
+
+- Open **Payments** in the backoffice to see receipts today and this month,
+  total outstanding and the number of customers owing. Links lead to customer
+  records and individual orders, including completed orders with balances.
+- On an accepted order, choose **Record payment**, enter money already received
+  and save. **Pay full balance** fills the amount. Method and private notes are
+  optional. The app does not collect funds or send payment notifications.
+- Open **Payment history** and choose **Correct payment** to fix a mistake.
+  Give a reason and confirm. An incorrect duplicate can be corrected to zero.
+  The original, reversal and replacement stay together in history. Handle
+  refunds and any excess after cancellation directly with the customer.
+- A paid alteration has its own payment form. The original order amount and
+  receipts stay separate. Outstanding amounts do not stop production. At
+  handover, review the remaining order balance and confirm before release.
+- **Payment tracking** on the Payments page controls visibility for the shop.
+  Turning tracking off preserves the records. A default deposit percentage
+  applies to newly accepted orders. Use **Request deposit** or **Change deposit**
+  on an active order to set a different amount or remove the request.
 
 ## Local setup (Windows / PowerShell)
 

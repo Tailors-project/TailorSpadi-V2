@@ -383,6 +383,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<string>("PaymentsJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasColumnType("text");
@@ -816,6 +819,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("CreatedByUserId")
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("DefaultDepositPercent")
+                        .HasPrecision(5, 2)
+                        .HasColumnType("numeric(5,2)");
+
                     b.Property<string>("Description")
                         .IsRequired()
                         .HasMaxLength(1000)
@@ -838,6 +845,12 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("OnboardingStep")
                         .HasColumnType("integer");
+
+                    b.Property<int>("PaymentSettingsVersion")
+                        .HasColumnType("integer");
+
+                    b.Property<bool>("PaymentTrackingDisabled")
+                        .HasColumnType("boolean");
 
                     b.Property<string>("Phone")
                         .IsRequired()

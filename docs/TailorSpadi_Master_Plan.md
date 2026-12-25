@@ -2,7 +2,7 @@
 
 TailorSpadi gives a tailoring business a branded online shop and a private workspace. A customer can choose a style and supply measurements online, or a tailor can record the same details for a walk-in. Both paths lead to one order that the team can track from cutting to pickup or delivery.
 
-**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6A adds order placement, snapshots, walk-in entry and owner decisions. Module 6B adds reusable wearer profiles, measurement history, private shop templates and garment fabric records. Module 6C adds custom quotes, cancellations, charges, discounts and repeat drafts. Module 6D adds production tracking, reminders and post-collection alterations. Module 6E adds confirmations, workshop sheets, numbered A4 labels and PDF downloads. [Local setup and walkthrough](../README.md)
+**Current position:** Modules 1–5 cover onboarding, catalog publication and a shop-specific cart with measurements. Phase 2 ends at garment review. Module 6A adds order placement, snapshots, walk-in entry and owner decisions. Module 6B adds reusable wearer profiles, measurement history, private shop templates and garment fabric records. Module 6C adds custom quotes, cancellations, charges, discounts and repeat drafts. Module 6D adds production tracking, reminders and post-collection alterations. Module 6E adds confirmations, workshop sheets, numbered A4 labels and PDF downloads. Module 7A adds manual receipts, deposit requests and balances. [Local setup and walkthrough](../README.md)
 
 ## Phase 1 — Establish the platform
 
@@ -75,7 +75,7 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ## Phase 3 — Make, track and fulfill garments
 
-[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Modules 6A and 6B cover submission, acceptance, wearers, measurements and fabric. Module 6C covers custom work and order changes. Module 6D covers the workshop. Module 6E covers document history and printing. Modules 7A–7D remain planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
+[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Modules 6A and 6B cover submission, acceptance, wearers, measurements and fabric. Module 6C covers custom work and order changes. Module 6D covers the workshop. Module 6E covers document history and printing. Module 7A covers optional manual payment tracking. Modules 7B–7D remain planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
 
 | Module | Deliverable | Completion check |
 | --- | --- | --- |

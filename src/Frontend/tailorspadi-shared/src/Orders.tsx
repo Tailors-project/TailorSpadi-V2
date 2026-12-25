@@ -49,6 +49,7 @@ export interface Item extends Preparation {
 }
 
 export interface OrderDetails {
+  payments?: import('./Payments').PaymentView;
   progress: string;
   urgent: boolean;
   alterations: { id: string; garment: number; work: string; photos: string[]; status: string;
@@ -150,6 +151,7 @@ function OrderDetail({ path, id, management }: { path: string; id: string; manag
   const { api, session } = useAuth();
   const query = useQuery({
     queryKey: ['orders', session?.user.id, path, id],
+    gcTime: 0,
     queryFn: async ({ signal }) => (await api.get<OrderDetails>(path + '/' + id, { signal })).data,
     staleTime: 0,
   });

@@ -84,6 +84,9 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
 
         decimal subtotal = changes.Subtotal(prices);
         order.Total = order.Status == OrderStatus.Cancelled ? 0 : subtotal - changes.DiscountFor(subtotal) + changes.Charges();
+        var payments = PaymentBook.Read(order);
+        payments.UpdateCharges(changes);
+        payments.Save(order);
         OrderDocuments.Record(order, changes);
         order.PreparationVersion++;
         try

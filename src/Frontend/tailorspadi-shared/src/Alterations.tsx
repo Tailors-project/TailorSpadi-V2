@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import Payments from './Payments';
 import { DesignPhotos } from './DesignPhotos';
 import { price, dateLabel, shopToday, type OrderDetails } from './Orders';
 import type { Command } from './OrderChanges';
@@ -8,6 +9,7 @@ interface Props {
   management: boolean;
   busy: boolean;
   change: (input: Command) => void;
+  report: (message: string) => void;
 }
 
 export default function Alterations(props: Props) {
@@ -16,6 +18,7 @@ export default function Alterations(props: Props) {
     <h2>Alterations</h2>
     <p>Each alteration has its own charge. The original order total stays the same.</p>
     {details.alterations.map(row => {
+      const account = details.payments?.alterations.find(item => item.alterationId === row.id);
       const decide = (action: string, reason?: string) =>
         change({ action, reason, garment: row.garment, alterationId: row.id });
       return <article key={row.id} className="order-panel">
@@ -23,6 +26,7 @@ export default function Alterations(props: Props) {
         <p>{row.work}</p>
         <DesignPhotos photos={row.photos} />
         {row.due && <p>Due {dateLabel(row.due)} · {row.charge ? price(row.charge) : 'Free'}</p>}
+        {account && <Payments report={props.report} details={details} account={account} management={management} />}
         {row.externalAgreement && <p>Tailor confirmed agreement outside the app.</p>}
         {management && row.status === 'Requested' && <>
           <Offer {...props} request={row} />

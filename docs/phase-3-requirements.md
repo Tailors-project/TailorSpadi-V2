@@ -1,10 +1,10 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Module 6E covers confirmations, production sheets and labels. Modules 7A–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Module 6E covers confirmations, production sheets and labels. Module 7A covers optional manual payments. Modules 7B–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
-The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Payment records and detailed delivery workflows belong to later slices. Submission, review and subsequent changes appear in order history.
+The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Detailed delivery workflows belong to Module 7B. Submission, review and subsequent changes appear in order history.
 
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CartJourneyTests` against disposable PostgreSQL. The tests cover duplicate submission, stale prices, changes to reviewed measurement fields or values, unavailable cart lines, stable garment numbers, customer privacy, shop isolation and competing reviews.
 - Run `npm test` to check the forms, including recovery from a cart conflict without losing the requested date.
@@ -22,7 +22,7 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Open **Custom designs** in a customer account. Request a design with a description, reference photos and selected saved or new measurements. Check the quote under **Orders → Custom designs and quotes** as a manager. A revision, extension or resend publishes a new version. Only the latest unanswered quote is actionable. Acceptance creates one accepted order.
 - Open **Order actions**. Pending customers can cancel immediately. On accepted orders request cancellation for one garment, withdraw, then submit again and approve as manager. Check that unrelated garments stay editable. Review the original dates and reasons in history.
 - Test fixed and percentage discounts against the garment subtotal. Online charges and instruction changes require customer approval. For walk-ins record external agreement. Use **Repeat order** to prepare a new draft with fresh measurements, dates and pricing. Online catalog copies go to the cart, custom designs need fresh quotes, and manager copies use the walk-in form.
-- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CustomWorkTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts`. Payment settlement warnings, delivery restrictions and notifications depend on the later modules that introduce those records.
+- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CustomWorkTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts`. Payment settlement warnings are covered by 7A. Delivery restrictions and notifications follow in 7B and 7C.
 
 ## Module 6D checks
 
@@ -33,10 +33,17 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 
 ## Module 6E checks
 
-- Accept a multi-garment order and open its confirmation on both accounts. Compare prices, charges, discounts and due dates. Print A4 and download the PDF. Verify the WhatsApp draft contains a customer link only for online orders. Payment fields await Module 7A.
+- Accept a multi-garment order and open its confirmation on both accounts. Compare prices, charges, discounts and due dates. Print A4 and download the PDF. Verify the WhatsApp draft contains a customer link only for online orders. Check paid and outstanding amounts with tracking on and off.
 - Select individual garments and batch labels. Check wearer names and garment numbers. Confirm that workshop sheets omit pricing, contact fields and private notes, and labels omit measurements.
 - Correct a measurement. Reprint the original sheet marked **Superseded** and search for its garment number in Workshop to find the current details. A customer and an owner in another shop must be denied.
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~WorkshopTests` and `npm run test:e2e -- tests/browser/orders.spec.ts --timeout=360000`.
+
+## Module 7A checks
+
+- Record an amount only, correct it with a reason and check customer history. Confirm that notes and correction reasons remain private. Repeat the original request and race two final payments. Only one payment should settle the balance.
+- Set a default deposit, override it and cancel part of a discounted order. Check the revised deposit cap and any excess. Compare receipts today and this month with the dashboard in Lagos time.
+- Verify that an outstanding balance requires acknowledgement for partial handover. Record a separate payment for an approved alteration. Disable and restore tracking, checking both order views, document versions, the dashboard and preserved entries.
+- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~PaymentTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts --timeout=360000`.
 
 ## Payment records
 

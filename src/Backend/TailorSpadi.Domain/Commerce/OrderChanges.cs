@@ -2,7 +2,7 @@ namespace TailorSpadi.Domain.Commerce;
 
 public sealed record OrderChange(Guid RequestId, Guid Actor, bool Management, DateTime AtUtc, string Action,
     int? Garment, string Reason, decimal Amount = 0, DateOnly? Date = null, DateOnly? PreviousDate = null,
-    Guid? Proposal = null, decimal DiscountBasis = 0, MeasurementSnapshot? Previous = null, Guid? AlterationId = null);
+    Guid? Proposal = null, decimal DiscountBasis = 0, MeasurementSnapshot? Previous = null, Guid? AlterationId = null, decimal? ReleasedWithBalance = null);
 
 public sealed record MeasurementSnapshot(string Wearer, string Unit, string[] Required, Dictionary<string, decimal> Values, string? Guide);
 
@@ -13,7 +13,7 @@ public sealed record Alteration(Guid Id, int Garment, string Work, string[] Phot
 }
 
 public sealed record DocumentRevision(string Kind, int? Garment, DateTime AtUtc, Guid Actor,
-    bool Management, string Action, System.Text.Json.JsonElement Content);
+    bool Management, string Action, System.Text.Json.JsonElement Content, decimal Paid = 0, bool PaymentOnly = false);
 
 public sealed class OrderChanges
 {

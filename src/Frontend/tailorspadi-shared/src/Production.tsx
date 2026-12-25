@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import type { Command } from './OrderChanges';
-import type { OrderDetails } from './Orders';
+import { price, type OrderDetails } from './Orders';
 import { stages } from './stages';
 
 interface Result { index: number; updated: boolean; message: string }
@@ -14,6 +14,7 @@ export default function Production({ details, busy, change, report, outcomes }: 
   const { garments, items, revision, urgent, order } = details;
   const { api } = useAuth();
   const client = useQueryClient();
+  const outstanding = details.payments?.order.balance.outstanding;
   const available = garments.flatMap((row, i) => row.cancelled || row.onHold || row.fulfilled ? [] : [i]);
   const [selected, select] = useState(available.length === 1 ? available : []);
   const [providers, setProviders] = useState<Record<number, string>>({});
@@ -23,7 +24,8 @@ export default function Production({ details, busy, change, report, outcomes }: 
     mutationFn: async (data: FormData) => {
       const targets = selected.map(index => ({ index, provider: providers[index] || undefined, receive: data.has('receive' + index) }));
       return (await api.post<Result[]>('/backoffice/orders/' + order.id + '/stages',
-        { revision, targets, stage, reason: data.get('reason'), confirmed: data.has('confirmed') })).data;
+        { revision, targets, stage, reason: data.get('reason'), confirmed: data.has('confirmed'),
+          acknowledgedBalance: data.has('confirmed') ? outstanding : undefined })).data;
     },
     onMutate: () => report(''),
     onError: error => report(toProblem(error).title),
@@ -81,7 +83,10 @@ export default function Production({ details, busy, change, report, outcomes }: 
         </label>
         {backwards && <label>Reason for moving back<textarea required name="reason" maxLength={500} /></label>}
         {stage === 'Collected or delivered' && <label className="design-check">
-          <input key={selected.join(',')} type="checkbox" name="confirmed" required />I confirm handover of the selected ready garments. This cannot be undone.
+          <input key={selected.join(',') + '/' + outstanding} type="checkbox" name="confirmed" required />
+          <span>{!!outstanding && <strong>Outstanding balance · {price(outstanding)}. </strong>}
+            I confirm handover of the selected ready garments{outstanding ? ' with this balance still owed' : ''}. This cannot be undone.
+          </span>
         </label>}
         <button className="studio-primary" disabled={!selected.length}>Update stage ({selected.length})</button>
       </fieldset>}

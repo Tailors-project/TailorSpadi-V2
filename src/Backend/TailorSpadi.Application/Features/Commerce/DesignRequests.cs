@@ -199,6 +199,7 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
                 throw ProblemException.Conflict("past_date", "Ask the tailor for a new completion date.");
             }
 
+            await PaymentSettings.InitializeAsync(db, order, ct);
             OrderDocuments.Initialize(order);
             db.Orders.Add(order);
             design.OrderId = order.Id;

@@ -50,7 +50,9 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
     public async ValueTask<OrderView> Handle(GetOrder request, CancellationToken ct)
     {
         var order = await Orders(request.Management).AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.Id, ct);
-        return View(order ?? throw CommerceInput.NotFound(), request.Management);
+        var view = View(order ?? throw CommerceInput.NotFound(), request.Management);
+        return order.CompletionDates.Length > 0 && await PaymentSettings.EnabledAsync(db, order.TenantId, ct)
+            ? view with { Payments = PaymentView.Read(order, request.Management) } : view;
     }
 
     public async ValueTask<OrderSummary> Handle(SubmitOrder request, CancellationToken ct)
@@ -187,7 +189,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             Quantity = lines.Sum(item => item.Quantity)
         };
         await MeasurementSettings.RememberAsync(db, order.TenantId, lines.SelectMany(line => line.RequiredMeasurements), Now, ct);
-        Review(order, input.Garments.SelectMany(item => Enumerable.Repeat(item.CompletionDate, item.Quantity)).ToArray(), null);
+        await ReviewAsync(order, input.Garments.SelectMany(item => Enumerable.Repeat(item.CompletionDate, item.Quantity)).ToArray(), null, ct);
         return await SaveAsync(order, ct);
     }
 
@@ -205,7 +207,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             throw AlreadyReviewed();
         }
 
-        Review(order, dates, reason);
+        await ReviewAsync(order, dates, reason, ct);
         try
         {
             await db.SaveChangesAsync(ct);
@@ -218,7 +220,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         return View(order, true);
     }
 
-    private void Review(ShopOrder order, DateOnly[] dates, string? reason)
+    private async Task ReviewAsync(ShopOrder order, DateOnly[] dates, string? reason, CancellationToken ct)
     {
         if (order.Status != OrderStatus.Pending)
         {
@@ -231,6 +233,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             throw ProblemException.BadRequest("invalid_dates", "Choose today or a future completion date for every garment.");
         }
 
+        await PaymentSettings.InitializeAsync(db, order, ct);
         OrderDocuments.Initialize(order);
     }
 

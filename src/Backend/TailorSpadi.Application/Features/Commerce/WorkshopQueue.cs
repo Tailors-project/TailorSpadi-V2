@@ -8,10 +8,10 @@ using TailorSpadi.Domain.Commerce;
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record WorkshopQuery(string? Search, string? Stage, string? Reminder, DateOnly? Date,
-    bool? Urgent, bool? Archived, int? Page) : IQuery<WorkshopPage>;
+    bool? Urgent, bool? Archived, int? Page, bool? Owing = null) : IQuery<WorkshopPage>;
 public sealed record WorkshopRow(Guid OrderId, string Number, string Name, string Customer, string Wearer,
     string Stage, DateOnly? Due, string? Reminder, string? Blocker, bool Urgent);
-public sealed record WorkshopPage(List<WorkshopRow> Rows, int UrgentOrders, Dictionary<string, int> Reminders);
+public sealed record WorkshopPage(List<WorkshopRow> Rows, int UrgentOrders, Dictionary<string, int> Reminders, bool Tracking);
 
 public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time)
     : IQueryHandler<WorkshopQuery, WorkshopPage>
@@ -26,6 +26,7 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
             throw ProblemException.BadRequest("invalid_filter", "Check the page and shorten your search.");
         }
 
+        bool tracking = await PaymentSettings.EnabledAsync(db, tenant, ct);
         var rows = new List<WorkshopRow>();
         var reminders = new Dictionary<string, int>();
         int urgent = 0;
@@ -42,6 +43,7 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
             .AsAsyncEnumerable().WithCancellation(ct))
         {
             var view = OrderRequestsHandler.View(order, true);
+            var book = tracking && request.Owing == true ? PaymentBook.Read(order) : null;
             bool active = order.Status == OrderStatus.Pending || order.Status == OrderStatus.Accepted && view.Progress != "Fulfilled";
             if (view.Urgent && (active || view.Alterations.Any(row => row.Active)))
             {
@@ -61,10 +63,10 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
                 Include(working, view.Items[garment.ItemIndex].Name, stage, garment.CompletionDate, working ? blocker : null);
                 foreach (var alteration in view.Alterations.Where(row => row.Garment == index))
                 {
-                    Include(alteration.Active, "Alteration · " + alteration.Work, "Alteration · " + alteration.Status, alteration.Due, null);
+                    Include(alteration.Active, "Alteration · " + alteration.Work, "Alteration · " + alteration.Status, alteration.Due, null, alteration.Id);
                 }
 
-                void Include(bool open, string name, string status, DateOnly? due, string? warning)
+                void Include(bool open, string name, string status, DateOnly? due, string? warning, Guid? alterationId = null)
                 {
                     if (open == (request.Archived == true))
                     {
@@ -76,6 +78,13 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
                     if (reminder != null)
                     {
                         reminders[reminder] = reminders.GetValueOrDefault(reminder) + 1;
+                    }
+
+                    if (book != null && (order.CompletionDates.Length == 0
+                        || alterationId.HasValue && !book.Alterations.ContainsKey(alterationId.Value)
+                        || book.Balance(order.Total, alterationId).Outstanding == 0))
+                    {
+                        return;
                     }
 
                     if (rows.Count >= 21 || request.Urgent == true && !view.Urgent
@@ -92,7 +101,7 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
             }
         }
 
-        return new(rows, urgent, reminders);
+        return new(rows, urgent, reminders, tracking);
     }
 
     private static string? Bucket(int days) => days switch
