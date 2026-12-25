@@ -21,6 +21,7 @@ public interface IAppDbContext
     DbSet<PlatformCategory> PlatformCategories { get; }
     DbSet<DesignRequest> DesignRequests { get; }
     DbSet<ShopOrder> Orders { get; }
+    DbSet<Notification> Notifications { get; }
     DbSet<ShoppingCart> Carts { get; }
     DbSet<WalkInCustomer> WalkInCustomers { get; }
     DbSet<CustomerAddress> CustomerAddresses { get; }
