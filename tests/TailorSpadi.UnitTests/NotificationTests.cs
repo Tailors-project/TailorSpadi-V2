@@ -63,6 +63,57 @@ public sealed class NotificationTests
         Assert.NotEqual(quote.Key, reply.Key);
     }
 
+    [Theory]
+    [InlineData("Fabric received")]
+    [InlineData("Garment updated")]
+    public void OnlyNewlyMissingMeasurementsNotifyTheCustomer(string action)
+    {
+        var line = new OrderLine(null, "Dress", 1, 5000, null, [], "", ["Waist"], [], "in");
+        var order = new ShopOrder
+        {
+            UserId = Guid.NewGuid(),
+            ItemsJson = JsonSerializer.Serialize(new[] { line }),
+            Quantity = 1
+        };
+        var today = new DateOnly(2026, 4, 1);
+        Assert.True(order.TryReview(Guid.NewGuid(), DateTime.UtcNow, today, [today], null));
+        var changes = new OrderChanges();
+        changes.Events.Add(Change(action, 0));
+        order.ChangesJson = JsonSerializer.Serialize(changes);
+        var preparation = new Preparation("Customer", ["waist"], [], "in", "customer", null, null, null, null);
+        static string Snapshot(Preparation value) =>
+            JsonSerializer.Serialize(new Dictionary<int, Preparation> { [0] = value });
+
+        order.PreparationJson = Snapshot(preparation);
+        Assert.Empty(OrderAlerts.ForOrder(order, false, false, "{}", false));
+
+        var updated = preparation with { RequiredMeasurements = ["Waist", "Length"] };
+        order.PreparationJson = Snapshot(updated);
+        var alert = Assert.Single(OrderAlerts.ForOrder(order, false, false, "{}", false, Snapshot(preparation)));
+        Assert.Equal("Measurements needed for garment #01", alert.Message);
+        Assert.False(alert.Management);
+
+        order.PreparationJson = Snapshot(updated with { Wearer = "New wearer" });
+        Assert.Empty(OrderAlerts.ForOrder(order, false, false, "{}", false, Snapshot(updated)));
+        order.PreparationJson = Snapshot(updated with { Measurements = new() { ["length"] = 42 } });
+        Assert.Empty(OrderAlerts.ForOrder(order, false, false, "{}", false, Snapshot(updated)));
+    }
+
+    [Theory]
+    [InlineData("Awaiting approval", "Alteration awaiting your approval")]
+    [InlineData("In progress", "Alteration accepted")]
+    public void AlterationNoticeDescribesTheNextAction(string status, string message)
+    {
+        var changes = new OrderChanges();
+        var id = Guid.NewGuid();
+        changes.Events.Add(Change("Accept alteration", 0) with { AlterationId = id });
+        changes.Alterations.Add(new(id, 0, "Private work details", [], status));
+        var order = new ShopOrder { UserId = Guid.NewGuid(), ChangesJson = JsonSerializer.Serialize(changes) };
+        var alert = Assert.Single(OrderAlerts.ForOrder(order, false, false, "{}", false));
+        Assert.False(alert.Management);
+        Assert.Equal(message + " · garment #01", alert.Message);
+    }
+
     private static OrderChange Change(string action, int garment) =>
         new(Guid.NewGuid(), Guid.NewGuid(), true, DateTime.UtcNow, action, garment, "private", ReleasedWithBalance: 380);
 }

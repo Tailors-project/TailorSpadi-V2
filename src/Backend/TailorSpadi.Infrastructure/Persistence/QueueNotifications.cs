@@ -16,7 +16,7 @@ internal static class QueueNotifications
             var order = row.Entity;
             foreach (var alert in OrderAlerts.ForOrder(order, row.State == EntityState.Added,
                 row.Property(o => o.ReviewedAtUtc).IsModified, row.Property(o => o.ChangesJson).OriginalValue,
-                row.Property(o => o.FulfillmentVersion).IsModified))
+                row.Property(o => o.FulfillmentVersion).IsModified, row.Property(o => o.PreparationJson).OriginalValue))
             {
                 await QueueAsync(db, order.TenantId, order.UserId!.Value, order.Id.ToString(),
                     alert with { Message = $"{order.Number} · {alert.Message}" }, now, ct);

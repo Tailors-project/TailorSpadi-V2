@@ -107,7 +107,9 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             line.Measurements, line.Unit ?? "in", line.FabricProvider, null, null, null, line.MeasurementGuide ?? "");
     }
 
-    internal static bool Missing(Preparation current) => current.RequiredMeasurements.Any(name =>
+    internal static bool Missing(Preparation current) => MissingFields(current).Any();
+
+    internal static IEnumerable<string> MissingFields(Preparation current) => current.RequiredMeasurements.Where(name =>
         !current.Measurements.Any(pair => pair.Value > 0 && name.Equals(pair.Key, StringComparison.OrdinalIgnoreCase)));
 
     private static string? Check(GarmentView garment, Preparation current, StageInput input, StageTarget target, string reason)

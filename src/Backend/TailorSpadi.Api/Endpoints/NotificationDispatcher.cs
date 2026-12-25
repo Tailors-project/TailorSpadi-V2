@@ -59,7 +59,7 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
         }
         else
         {
-            await SendEmailAsync(db, scope.ServiceProvider, row, now, ct);
+            await SendEmailAsync(db, scope.ServiceProvider, row, ct);
         }
 
         await db.SaveChangesAsync(ct);
@@ -67,7 +67,7 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
         return true;
     }
 
-    private async Task SendEmailAsync(AppDbContext db, IServiceProvider services, Notification row, DateTime now, CancellationToken ct)
+    private async Task SendEmailAsync(AppDbContext db, IServiceProvider services, Notification row, CancellationToken ct)
     {
         var target = await (from m in db.TenantMemberships.IgnoreQueryFilters()
                             join u in db.Users on m.UserId equals u.Id
@@ -98,11 +98,12 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
             string preferences = urls.Tenant(target.Subdomain, row.Management ? "/backoffice/notifications" : "/customer/notifications");
             await sender.SendAsync(new(target.Email, "TailorsPadi order update",
                 $"{row.Message}\n\nView details\n{link}\n\nManage order emails\n{preferences}"), timeout.Token);
-            row.EmailedAtUtc = now;
+            row.EmailedAtUtc = clock.GetUtcNow().UtcDateTime;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)
         {
-            row.NextAttemptUtc = now.AddSeconds(Math.Min(3600, 5 * Math.Pow(2, Math.Min(10, row.Attempts - 1))));
+            double delay = Math.Min(3600, 5 * Math.Pow(2, Math.Min(10, row.Attempts - 1)));
+            row.NextAttemptUtc = clock.GetUtcNow().UtcDateTime.AddSeconds(delay);
             logger.LogWarning("Notification email attempt {Attempt} failed ({ErrorType})", row.Attempts, ex.GetType().Name);
         }
     }
