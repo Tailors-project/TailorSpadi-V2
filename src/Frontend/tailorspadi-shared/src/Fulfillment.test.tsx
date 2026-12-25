@@ -56,7 +56,7 @@ it('keeps cancellation requests available while courier-held garments cannot be 
   const details = {
     revision: 5, order: { id: 'one', status: 'Accepted' }, items: [{ name: 'Gown' }],
     garments: [{ itemIndex: 0, number: 'G1', stage: 'Ready for collection', onHold: false }],
-    history: [{ offerId: 'offer', garment: 0, reason: 'Shorter hem' }],
+    history: [{ atUtc: '2026-01-01', status: 'Propose instructions', offerId: 'offer', garment: 0, reason: 'Shorter hem' }],
     fulfillment: { delivery: true, method: 'Delivery', attempts: [
       { id: 'trip', status: 'Failed', away: true, atUtc: '2026-01-01', garments: [0] },
     ] },
