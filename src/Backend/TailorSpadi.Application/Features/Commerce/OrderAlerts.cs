@@ -17,7 +17,7 @@ public static class OrderAlerts
     }
 
     public static IEnumerable<OrderAlert> ForOrder(ShopOrder order, bool added, bool reviewed, string previousChanges,
-        bool fulfillmentChanged)
+        bool fulfillmentChanged, string previousPreparation = "{}")
     {
         if (!order.UserId.HasValue)
         {
@@ -65,19 +65,26 @@ public static class OrderAlerts
         var before = JsonSerializer.Deserialize<OrderChanges>(previousChanges)!;
         var after = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
         var events = after.Events.Skip(before.Events.Count).ToArray();
-        if (events.Any(e => e.Action == "Garment updated") && order.Status == OrderStatus.Accepted)
+        var edits = events.Where(e => e.Garment.HasValue && e.Action is "Garment updated" or "Fabric received")
+            .DistinctBy(e => e.Garment).ToArray();
+        if (edits.Length > 0 && order.Status == OrderStatus.Accepted)
         {
             var view = OrderRequestsHandler.View(order, true);
-            foreach (var e in events.Where(e => e.Action == "Garment updated" && e.Garment.HasValue))
+            var previous = JsonSerializer.Deserialize<Dictionary<int, Preparation>>(previousPreparation)!;
+            foreach (var e in edits)
             {
                 int index = e.Garment!.Value;
-                if (WorkshopHandler.Missing(WorkshopHandler.Current(view, view.Garments[index])))
+                var garment = view.Garments[index];
+                var prior = WorkshopHandler.Current(view, garment with { Preparation = previous.GetValueOrDefault(index) });
+                var missing = WorkshopHandler.MissingFields(WorkshopHandler.Current(view, garment));
+                if (missing.Except(WorkshopHandler.MissingFields(prior), StringComparer.OrdinalIgnoreCase).Any())
                 {
                     yield return new($"{order.Id}:{e.RequestId}", "Measurements needed for " + Garments([index]));
                 }
             }
         }
-        foreach (var group in events.GroupBy(e => (Label: Label(e.Action), e.Management)))
+
+        foreach (var group in events.GroupBy(e => (Label: Label(e, after), e.Management)))
         {
             if (group.Key.Label is not string label)
             {
@@ -93,10 +100,10 @@ public static class OrderAlerts
     private static string Garments(int[] indexes) =>
         (indexes.Length == 1 ? "garment " : "garments ") + string.Join(", ", indexes.Select(i => $"#{i + 1:D2}"));
 
-    private static string? Label(string action) => action switch
+    private static string? Label(OrderChange change, OrderChanges after) => change.Action switch
     {
-        _ when action.EndsWith("→ " + OrderChanges.Ready, StringComparison.Ordinal) => "Ready for pickup or delivery",
-        _ when action.EndsWith("→ Fitting", StringComparison.Ordinal) => "Ready for fitting",
+        _ when change.Action.EndsWith("→ " + OrderChanges.Ready, StringComparison.Ordinal) => "Ready for pickup or delivery",
+        _ when change.Action.EndsWith("→ Fitting", StringComparison.Ordinal) => "Ready for fitting",
         "Reschedule" => "Completion date changed",
         "Cancel" => "Cancellation confirmed",
         "Request cancellation" => "Cancellation requested",
@@ -104,6 +111,8 @@ public static class OrderAlerts
         "Approve cancellation" => "Cancellation approved",
         "Decline cancellation" => "Cancellation declined",
         "Request alteration" => "Alteration requested",
+        "Accept alteration" when after.Alterations.Any(a => a.Id == change.AlterationId && a.Status == "Awaiting approval")
+            => "Alteration awaiting your approval",
         "Accept alteration" => "Alteration accepted",
         "Approve alteration" => "Alteration approved",
         "Decline alteration" => "Alteration declined",
