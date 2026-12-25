@@ -25,7 +25,7 @@ public sealed class FulfillmentTests(PostgresFixture postgres) : DatabaseTestBas
         Read<FulfillmentSettings>(await App.PutAsync(host, Business + Endpoint, new FulfillmentSettings(false, true, settings.Version), owner));
         var due = new DateOnly(2099, 6, 1);
         var design = Read<DesignView>(await App.PostAsync(host, Customer + "/designs",
-            new DesignInput(Guid.NewGuid(), "Gown", "Lace sleeves", 2, due, "Ada Obi", null, null, []), buyer));
+            new DesignInput(Guid.NewGuid(), "Gown", "Lace sleeves", 3, due, "Ada Obi", null, null, []), buyer));
         string path = $"/designs/{design.Request.Id}";
         Read<DesignView>(await App.PostAsync(host, Business + path + "/quotes", new QuoteInput(1, 50000, due, "tailor"), owner));
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, Customer + path + "/answer", new QuoteDecision(2, true), buyer)).Status);
@@ -44,19 +44,19 @@ public sealed class FulfillmentTests(PostgresFixture postgres) : DatabaseTestBas
         var stage = new StageInput(view.Revision, [new(0), new(1)], OrderChanges.Ready);
         Assert.All(Read<StageResult[]>(await App.PostAsync(host, order + "/stages", stage, owner)), result => Assert.True(result.Updated));
         view = Read<OrderView>(await App.GetAsync(host, order, owner));
-        Assert.Equal(100000, view.Order.Total);
-        var blocked = new FulfillmentInput(Guid.NewGuid(), view.Revision, "Dispatch", [0], Confirmed: true, AcknowledgedBalance: 100000);
+        Assert.Equal(150000, view.Order.Total);
+        var blocked = new FulfillmentInput(Guid.NewGuid(), view.Revision, "Dispatch", [0], Confirmed: true, AcknowledgedBalance: 150000);
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, order + Endpoint, blocked, owner)).Status);
-        var shortcut = new StageInput(view.Revision, [new(0)], OrderChanges.Delivered, Confirmed: true, AcknowledgedBalance: 100000);
+        var shortcut = new StageInput(view.Revision, [new(0)], OrderChanges.Delivered, Confirmed: true, AcknowledgedBalance: 150000);
         Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, order + "/stages", shortcut, owner)).Status);
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Decline"), false);
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, mine + Endpoint,
             new FulfillmentInput(Guid.NewGuid(), view.Revision, "Pickup"), buyer)).Status);
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Quote", Fee: 3000));
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Approve"), false);
-        Assert.Equal(103000, view.Order.Total);
+        Assert.Equal(153000, view.Order.Total);
         Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, order + Endpoint, blocked with { Revision = view.Revision }, owner)).Status);
-        var dispatch = blocked with { Revision = view.Revision, AcknowledgedBalance = 103000 };
+        var dispatch = blocked with { Revision = view.Revision, AcknowledgedBalance = 153000 };
         await ActAsync(dispatch);
         await ActAsync(dispatch);
         var first = Assert.Single(view.Fulfillment.Attempts);
@@ -74,14 +74,26 @@ public sealed class FulfillmentTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, order + Endpoint, extra, owner)).Status);
         await ActAsync(extra with { Reviewed = true });
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Approve"), false);
-        await ActAsync(new(Guid.NewGuid(), view.Revision, "Dispatch", [0], Confirmed: true, AcknowledgedBalance: 104000));
+        await ActAsync(new(Guid.NewGuid(), view.Revision, "Dispatch", [0], Confirmed: true, AcknowledgedBalance: 154000));
         var confirm = new FulfillmentInput(Guid.NewGuid(), view.Revision, "Deliver", AttemptId: view.Fulfillment.Attempts[^1].Id, Confirmed: true);
         await ActAsync(confirm, false);
         Assert.Equal("Partially fulfilled", view.Progress);
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, order + Endpoint,
             confirm with { RequestId = Guid.NewGuid(), Revision = view.Revision }, owner)).Status);
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Quote", Fee: 0));
-        await ActAsync(new(Guid.NewGuid(), view.Revision, "Dispatch", [1], Confirmed: true, AcknowledgedBalance: 104000));
+        await ActAsync(new(Guid.NewGuid(), view.Revision, "Dispatch", [1], Confirmed: true, AcknowledgedBalance: 154000));
+        // The last garment at the shop has a separate fee. Keep it on hold, then
+        // remove it on cancellation even while another dispatch is outstanding.
+        await ActAsync(new(Guid.NewGuid(), view.Revision, "Quote", Fee: 2000, Reviewed: true));
+        await ActAsync(new(Guid.NewGuid(), view.Revision, "Approve"), false);
+        view = Read<OrderView>(await App.PostAsync(host, mine + "/changes",
+            new ChangeInput(Guid.NewGuid(), view.Revision, "Request cancellation", 2, "No longer needed"), buyer));
+        Assert.Equal(6000, view.Order.DeliveryFee);
+        view = Read<OrderView>(await App.PostAsync(host, order + "/changes",
+            new ChangeInput(Guid.NewGuid(), view.Revision, "Approve cancellation", 2, Confirmed: true), owner));
+        Assert.Null(view.Fulfillment.Fee);
+        Assert.Equal(4000, view.Order.DeliveryFee);
+        Assert.Equal(104000, view.Order.Total);
         await ActAsync(new(Guid.NewGuid(), view.Revision, "Deliver", AttemptId: view.Fulfillment.Attempts[^1].Id, Confirmed: true));
         Assert.Equal("Fulfilled", view.Progress);
         Assert.Equal(4000, view.Order.DeliveryFee);
