@@ -24,7 +24,7 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.Id && row.TenantId == tenant
             && (manager || row.UserId == actor), ct) ?? throw CommerceInput.NotFound();
         var input = request.Input;
-        var changes = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
+        var changes = OrderDocuments.Read(order);
         if (input.RequestId == Guid.Empty)
         {
             throw Invalid();
@@ -84,7 +84,7 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
 
         decimal subtotal = changes.Subtotal(prices);
         order.Total = order.Status == OrderStatus.Cancelled ? 0 : subtotal - changes.DiscountFor(subtotal) + changes.Charges();
-        order.ChangesJson = JsonSerializer.Serialize(changes);
+        OrderDocuments.Record(order, changes);
         order.PreparationVersion++;
         try
         {

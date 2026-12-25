@@ -156,6 +156,7 @@ export function TenantBackoffice() {
           </Suspense>
         } />
         <Route path="orders/designs/:id?" element={<Orders management designs />} />
+        <Route path="orders/:id/documents" element={<Orders management documents />} />
         <Route path="orders/:id?" element={<Orders management />} />
         <Route path="styles" element={<CatalogList />} />
         <Route path="styles/create" element={<NewStyle />} />

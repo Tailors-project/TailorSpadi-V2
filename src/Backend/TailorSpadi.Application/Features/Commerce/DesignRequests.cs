@@ -194,11 +194,12 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
                 Total = line.Price * line.Quantity,
                 ItemsJson = JsonSerializer.Serialize(new[] { line })
             };
-            if (!order.TryReview(quote.Author, now, Today(now), Enumerable.Repeat(terms.CompletionDate, line.Quantity).ToArray(), null))
+            if (!order.TryReview(design.UserId, now, Today(now), Enumerable.Repeat(terms.CompletionDate, line.Quantity).ToArray(), null))
             {
                 throw ProblemException.Conflict("past_date", "Ask the tailor for a new completion date.");
             }
 
+            OrderDocuments.Initialize(order);
             db.Orders.Add(order);
             design.OrderId = order.Id;
         }

@@ -16,7 +16,7 @@ public sealed record AcceptOrder(Guid Id, AcceptOrderInput Input) : ICommand<Ord
 public sealed record DeclineOrder(Guid Id, DeclineOrderInput Input) : ICommand<OrderView>;
 
 public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access, CustomerDirectory directory,
-    CustomerService customers, TimeProvider clock, BusinessTime time, IImageProcessor images) :
+    CustomerService customers, TimeProvider clock, BusinessTime time, IImageProcessor images, IFileStorage storage) :
     IQueryHandler<ListOrders, List<OrderSummary>>, IQueryHandler<GetOrder, OrderView>,
     ICommandHandler<SubmitOrder, OrderSummary>, ICommandHandler<CreateWalkInOrder, OrderSummary>,
     ICommandHandler<AcceptOrder, OrderView>, ICommandHandler<DeclineOrder, OrderView>
@@ -86,7 +86,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         var profile = await customers.ProfileAsync(null, ct);
         var lines = items.Select(item => new OrderLine(item.StyleId, item.StyleName, item.Quantity, item.AcceptedPrice,
             item.ProductionDays, item.Options, item.Instructions, item.RequiredMeasurements, item.Measurements, item.Unit,
-            item.Wearer ?? $"{profile.FirstName} {profile.LastName}".Trim(), item.FabricProvider, item.FabricPrice, item.MeasurementGuide)).ToArray();
+            item.Wearer ?? $"{profile.FirstName} {profile.LastName}".Trim(), item.FabricProvider, item.FabricPrice, item.MeasurementGuide, CoverId: item.CoverId)).ToArray();
         var order = new ShopOrder
         {
             TenantId = tenant,
@@ -102,6 +102,24 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             Total = view.Total,
             Quantity = items.Sum(item => item.Quantity)
         };
+
+        var covers = items.Where(item => item.CoverId.HasValue).Select(item => item.CoverId!.Value).Distinct().ToArray();
+        if (covers.Length > 0)
+        {
+            var changes = new OrderChanges();
+            var keys = await db.CatalogImages.AsNoTracking().Where(image => image.TenantId == tenant && covers.Contains(image.Id))
+                .Select(image => new { image.Id, image.StorageKey }).ToListAsync(ct);
+            foreach (var image in keys)
+            {
+                var bytes = await storage.ReadAsync(image.StorageKey, ct);
+                if (bytes != null)
+                {
+                    changes.Covers[image.Id] = "data:image/webp;base64," + Convert.ToBase64String(bytes);
+                }
+            }
+
+            order.ChangesJson = JsonSerializer.Serialize(changes);
+        }
 
         var contents = new CartContents(cart);
         var purchased = items.Select(item => item.Id).ToHashSet();
@@ -212,6 +230,8 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
         {
             throw ProblemException.BadRequest("invalid_dates", "Choose today or a future completion date for every garment.");
         }
+
+        OrderDocuments.Initialize(order);
     }
 
     private async Task<ShopOrder?> PreviousAsync(Guid requestId, bool management, CancellationToken ct)

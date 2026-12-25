@@ -42,6 +42,15 @@ backoffice use the palette saved for the business at the current shop address.
    Customers can then request alterations from **My orders**. Review the
    request in the workshop. Paid online work defaults to customer approval.
    Alteration charges stay separate from the original order.
+9. Open **Print documents and labels** on an accepted order. Select a
+   confirmation, production sheets or garment labels. Select one garment to
+   print a replacement label. Choose **Print A4** or **Download PDF**.
+   Version history opens older copies marked **Superseded**. To check current
+   details, enter the garment number from any label or sheet in **Workshop**.
+   For completed work, select **Archive** before searching.
+10. Customers can open **Order confirmation and PDF** under **My orders**.
+    WhatsApp sharing opens a draft for manual sending. For walk-ins, attach
+    the downloaded PDF directly. The confirmation is separate from a receipt.
 
 Apply the `ShopOrders` migration using the database update command below before
 starting the updated API. The migration adds an empty table and indexes. It leaves

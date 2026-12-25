@@ -172,3 +172,24 @@ embedded images. A dedicated indexed projection would reduce read costs for
 large shops. Fulfilled garments remain in the archive while their active
 alterations appear separately in the queue. Each alteration has a server-issued
 identifier, a separate amount and its own approval state.
+
+### Order documents
+
+Accepted orders store separate confirmation, production sheet and label revisions
+in the existing order change record. Each mutation compares the projected fields
+and saves changed revisions alongside the order. Existing accepted orders start
+with their current details. Earlier document copies cannot be reconstructed.
+New catalog orders retain a copy of the style cover at submission. Immutable
+design photos and revision-specific fabric images are referenced by index in
+the response to avoid duplicating image bytes for repeated garments.
+
+Customers can read only their own confirmations. The shop management policy
+protects sheets, labels and Workshop search. Labels and sheets share a
+stable garment number. Staff with management access can search for it in
+active work or the archive. Shop branding and display units use
+the current shop settings on reprint.
+
+The print preview and local PDF generator share the same document fields.
+The browser loads the PDF library and embedded fonts on demand. WhatsApp
+opens a draft only after a user chooses to share. Walk-in drafts omit the
+account link.

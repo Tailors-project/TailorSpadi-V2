@@ -35,7 +35,7 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             throw CommerceInput.NotFound();
         }
 
-        var changes = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
+        var changes = OrderDocuments.Read(order);
         if (changes.Blocked(request.Index))
         {
             throw ChangeOrderHandler.Outdated();
@@ -83,7 +83,7 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
         order.PreparationJson = JsonSerializer.Serialize(records);
         changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now,
             input.Receive && previous?.ReceivedAtUtc is null ? "Fabric received" : "Garment updated", request.Index, ""));
-        order.ChangesJson = JsonSerializer.Serialize(changes);
+        OrderDocuments.Record(order, changes);
         order.PreparationVersion++;
         await MeasurementSettings.RememberAsync(db, tenant, fields, now, ct);
         try

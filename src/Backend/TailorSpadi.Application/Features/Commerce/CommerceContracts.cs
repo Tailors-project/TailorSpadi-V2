@@ -24,7 +24,7 @@ public sealed record CartItemView(
     string Instructions, Guid? ProfileId, decimal AcceptedPrice, decimal? CurrentPrice, bool IsAvailable,
     bool PriceChanged, string[] RequiredMeasurements, string[] MissingMeasurements, Dictionary<string, decimal> Measurements,
     string? Unit, Guid[] MergedLineIds, int? ProductionDays = null, string? Wearer = null, DateTime? ConfirmedAtUtc = null,
-    string FabricProvider = "undecided", decimal? FabricPrice = null, string? MeasurementGuide = null, bool Defer = false);
+    string FabricProvider = "undecided", decimal? FabricPrice = null, string? MeasurementGuide = null, bool Defer = false, Guid? CoverId = null);
 public sealed record CartView(List<CartItemView> Items, int Quantity, decimal Total, string Currency, long Revision)
 {
     // Catalog and profile edits can change what will be shared without changing the cart revision.

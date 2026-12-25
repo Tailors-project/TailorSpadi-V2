@@ -27,6 +27,26 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
         string mine = customer + "/" + accepted.Request.OrderId;
         async Task<OrderView> ReloadAsync() => Read<OrderView>(await App.GetAsync(host, order, owner));
         var view = await ReloadAsync();
+        var sheets = Read<DocumentBatch>(await App.GetAsync(host, order + "/documents/sheet", owner)).Records;
+        Assert.Equal(3, sheets.Count);
+        Assert.Distinct(sheets.Select(sheet => sheet.Versions[0].Content.GetProperty("number").GetString()));
+        var original = Assert.Single(sheets[0].Versions);
+        Assert.Equal("Customer", original.By);
+        Assert.Equal("Ada Obi", original.Content.GetProperty("wearer").GetString());
+        Assert.False(original.Content.TryGetProperty("price", out _));
+        Assert.False(original.Content.TryGetProperty("phone", out _));
+        string sheetPath = order + "/documents/sheet";
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(host, sheetPath)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, sheetPath, buyer)).Status);
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(host, mine + "/documents/sheet", buyer)).Status);
+        var confirmation = Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, mine + "/documents/confirmation", buyer)).Records);
+        Assert.Equal(150000, Assert.Single(confirmation.Versions).Content.GetProperty("total").GetDecimal());
+        var outsider = await App.LoginAsync(host, await App.RegisterCustomerAsync(host));
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(host, mine + "/documents/confirmation", outsider.AccessToken)).Status);
+        var other = await App.OnboardTenantAsync("Second Workshop", "second-workshop");
+        string second = other.Subdomain + ".localhost";
+        Assert.Equal(HttpStatusCode.NotFound, (await App.GetAsync(second, sheetPath, (await App.LoginAsync(second, other.Owner)).AccessToken)).Status);
+
         async Task ChangeAsync(bool manager, string action, int? index, Guid? alteration = null, decimal amount = 0)
         {
             var input = new ChangeInput(Guid.NewGuid(), view.Revision, action, index, "Sleeve length", amount, due, AlterationId: alteration);
@@ -61,6 +81,19 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
         var correction = prepare with { Revision = view.Revision, FabricProvider = "customer", Measurements = new() { ["Bust"] = 38 } };
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PutAsync(host, order + "/garments/0", correction, owner)).Status);
         view = Read<OrderView>(await App.PutAsync(host, order + "/garments/0", correction with { CorrectionReason = "Refit" }, owner));
+        var updated = Read<DocumentBatch>(await App.GetAsync(host, order + "/documents/sheet", owner)).Records;
+        Assert.True(updated[0].Versions[0].Superseded);
+        Assert.Single(updated[2].Versions);
+        var latest = updated[0].Versions[^1];
+        Assert.False(latest.Superseded);
+        Assert.Equal(38, latest.Content.GetProperty("measurements").GetProperty("Bust").GetDecimal());
+        Assert.Equal("Measurements corrected", latest.Action);
+        var label = Read<DocumentBatch>(await App.GetAsync(host, order + "/documents/label", owner)).Records[0];
+        Assert.Equal(original.Content.GetProperty("number").GetString(), label.Versions[0].Content.GetProperty("number").GetString());
+        string garmentNumber = view.Garments[0].Number;
+        var exact = Read<WorkshopPage>(await App.GetAsync(host, business + "/workshop?search=" + garmentNumber, owner));
+        Assert.Equal(garmentNumber, Assert.Single(exact.Rows).Number);
+        Assert.False(Assert.Single(label.Versions).Content.TryGetProperty("measurements", out _));
         Assert.Equal(36, Assert.Single(view.History, row => row.Previous != null).Previous!.Values["Bust"]);
         await MoveAsync(ready, [new(0)]);
         await MoveAsync("Collected or delivered", [new(0)]);

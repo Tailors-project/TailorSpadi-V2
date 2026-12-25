@@ -15,7 +15,7 @@ public sealed record DeclineOrderInput(string Reason, int Revision);
 public sealed record OrderLine(Guid? StyleId, string Name, int Quantity, decimal Price, int? ProductionDays,
     Dictionary<string, string> Options, string Instructions, string[] RequiredMeasurements,
     Dictionary<string, decimal> Measurements, string? Unit, string? Wearer = null, string FabricProvider = "undecided",
-    decimal? FabricPrice = null, string? MeasurementGuide = null, string[]? Photos = null, string? QuoteNotes = null);
+    decimal? FabricPrice = null, string? MeasurementGuide = null, string[]? Photos = null, string? QuoteNotes = null, Guid? CoverId = null);
 
 public sealed record OrderSummary(Guid Id, string Number, string CustomerName, string Status, int Quantity,
     decimal Total, string Currency, DateTime SubmittedAtUtc);

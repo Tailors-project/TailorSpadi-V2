@@ -33,7 +33,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             throw ProblemException.BadRequest("invalid_stage", "Select a stage and each garment only once.");
         }
 
-        var changes = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
+        var changes = OrderDocuments.Read(order);
         var records = JsonSerializer.Deserialize<Dictionary<int, Preparation>>(order.PreparationJson)!;
         var view = OrderRequestsHandler.View(order, true);
         var results = new List<StageResult>();
@@ -72,7 +72,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
         if (results.Any(row => row.Updated))
         {
             order.PreparationJson = JsonSerializer.Serialize(records);
-            order.ChangesJson = JsonSerializer.Serialize(changes);
+            OrderDocuments.Record(order, changes);
             order.PreparationVersion++;
             try
             {

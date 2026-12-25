@@ -140,6 +140,8 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new ChangeOrder(management, id, input), ct)));
         group.MapGet("", async (int? page, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new ListOrders(management, page ?? 1), ct)));
+        group.MapGet("/{id:guid}/documents/{kind}", async (Guid id, string kind, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetDocuments(management, id, kind), ct)));
         group.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetOrder(management, id), ct)));
     }

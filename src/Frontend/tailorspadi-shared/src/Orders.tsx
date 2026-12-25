@@ -19,6 +19,7 @@ export interface OrderSummary {
 
 const DesignPhotos = lazy(async () => ({ default: (await import('./DesignPhotos')).DesignPhotos }));
 const Designs = lazy(() => import('./Designs'));
+const Documents = lazy(() => import('./Documents'));
 const OrderChanges = lazy(() => import('./OrderChanges'));
 const GarmentPreparation = lazy(() => import('./GarmentPreparation'));
 
@@ -86,9 +87,14 @@ function suggestedDate(days: number | null) {
   return date.toISOString().slice(0, 10);
 }
 
-export function Orders({ management = false, designs = false }: { management?: boolean; designs?: boolean }) {
+export function Orders({ management = false, designs = false, documents = false }: {
+  management?: boolean; designs?: boolean; documents?: boolean;
+}) {
   const path = management ? '/backoffice/orders' : '/customer/orders';
   const { id } = useParams();
+  if (documents) return <Suspense fallback={<p role="status">Loading documents…</p>}>
+    <Documents management={management} path={path} />
+  </Suspense>;
   if (designs) return <Suspense fallback={<p role="status">Loading designs…</p>}><Designs management={management} /></Suspense>;
   return id ? <OrderDetail key={id} id={id} path={path} management={management} />
     : <OrderList path={path} management={management} />;
@@ -199,6 +205,10 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         <strong>{details.urgent && 'Urgent · '}{details.progress}</strong>
         {management && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
       </div>}
+      {garments.some(row => row.completionDate) &&
+        <Link className="page-action" to={(management ? '/backoffice/orders/' : '/customer/orders/') + order.id + '/documents'}>
+          {management ? 'Print documents and labels' : 'Order confirmation and PDF'}
+        </Link>}
       {preferredDate && <p>Preferred completion · {dateLabel(preferredDate)}</p>}
       {details.declineReason && <p className="order-panel">Reason for declining · {details.declineReason}</p>}
       {pending && !management && <p>Your tailor will review the order and confirm completion dates.</p>}

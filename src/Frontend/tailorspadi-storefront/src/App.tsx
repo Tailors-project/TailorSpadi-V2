@@ -114,6 +114,7 @@ function Shell() {
             }
           >
             <Route path="/customer/orders/designs/:id?" element={<Orders designs />} />
+            <Route path="/customer/orders/:id/documents" element={<Orders documents />} />
             <Route path="/customer/orders/:id?" element={<Orders />} />
             <Route path="/customer" element={<CustomerAccount />} />
           </Route>

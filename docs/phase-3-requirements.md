@@ -1,10 +1,10 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Modules 6E–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Module 6E covers confirmations, production sheets and labels. Modules 7A–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
-The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Document generation, payment records and detailed delivery workflows belong to later slices. Submission, review and subsequent changes appear in order history.
+The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers shop-specific online and walk-in orders. Payment records and detailed delivery workflows belong to later slices. Submission, review and subsequent changes appear in order history.
 
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~CartJourneyTests` against disposable PostgreSQL. The tests cover duplicate submission, stale prices, changes to reviewed measurement fields or values, unavailable cart lines, stable garment numbers, customer privacy, shop isolation and competing reviews.
 - Run `npm test` to check the forms, including recovery from a cart conflict without losing the requested date.
@@ -30,6 +30,13 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Select several garments, skip to ready and confirm the result for each. Test a hold, missing measurements, an undecided provider and combined receipt. Move work back with a reason and verify measurement corrections retain prior values in the shop history.
 - Confirm handover of ready garments. Check that an alteration appears as separate active work. Decline a paid proposal and verify the original total and fulfillment remain intact.
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~WorkshopTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts --timeout=360000`.
+
+## Module 6E checks
+
+- Accept a multi-garment order and open its confirmation on both accounts. Compare prices, charges, discounts and due dates. Print A4 and download the PDF. Verify the WhatsApp draft contains a customer link only for online orders. Payment fields await Module 7A.
+- Select individual garments and batch labels. Check wearer names and garment numbers. Confirm that workshop sheets omit pricing, contact fields and private notes, and labels omit measurements.
+- Correct a measurement. Reprint the original sheet marked **Superseded** and search for its garment number in Workshop to find the current details. A customer and an owner in another shop must be denied.
+- Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~WorkshopTests` and `npm run test:e2e -- tests/browser/orders.spec.ts --timeout=360000`.
 
 ## Payment records
 
@@ -113,8 +120,8 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 63. Generate branded order confirmations on acceptance for print, PDF and manual WhatsApp sharing. Include shop contacts, customer name and phone, order number and date, garments, quantities, prices, fees, dates and totals. Include paid and outstanding amounts only when enabled. Distinguish confirmation from proof of payment.
 64. Printable production sheets per garment include wearer, identification, style, fabric, photos, measurements with units, instructions and due date. Exclude financial and contact details.
 65. Assign a unique human-readable garment number per physical item, including identical units in one order.
-66. Include optional-use QR codes on sheets and labels. Resolve an opaque reference only after authentication and authorisation.
-67. Offer single, batch and replacement labels printable on ordinary A4 paper. Include business, garment number, style, date and QR code. Exclude measurements, contacts and finances.
+66. Identify garments by their printed number. Authorised shop users can search for this number in Workshop, including archived work.
+67. Offer single, batch and replacement labels printable on ordinary A4 paper. Include business, garment number, style and date. Exclude measurements, contacts and finances.
 68. Print the wearer's full name on labels and production sheets.
 69. Default wearer to customer. Allow different wearers per garment without separate accounts. The ordering customer retains payment and communication responsibility.
 70. Customers can save reusable wearer profiles with full name and optional label. Profile edits leave submitted orders unchanged.
@@ -161,7 +168,7 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 105. Report order value by acceptance date, money received by actual receipt date and balances as of the end of the selected period. Use the business's local timezone. External refunds are outside these figures.
 106. Allow cancellation requests in transit. Require confirmed return to the tailor before approval, even after failed delivery. Never cancel delivered garments. Review existing fees before charging for a new delivery attempt.
 107. If a delivery-only customer declines a fee, allow a revised offer, free delivery or normal cancellation. Production can continue. Block dispatch until the arrangement is resolved.
-108. Automatically version affected documents when details change. Show the latest version by default. Preserve prior versions for authorised users, mark them **Superseded** on viewing or reprinting and record who changed what and when. Print the version, print date and QR code on production sheets. Existing QR codes open the latest authorised garment details, even on paper copies that cannot be updated.
+108. Automatically version affected documents when details change. Show the latest version by default. Preserve prior versions for authorised users, mark them **Superseded** on viewing or reprinting and record who changed what and when. Print the version, print date and stable garment number on production sheets. Use the number on an older copy to find current details in Workshop.
 
 ## Proposed delivery sequence
 
@@ -173,7 +180,7 @@ Each row is a proposed implementation slice. Routes are relative to `/api`. Name
 | 6B. Wearers and materials | Extend profiles with wearer names, versions and confirmation dates. Add shop settings, templates, garment requirements, fabric terms and receipt events. | Select a family profile or walk-in, convert units, confirm old measurements and receive fabric. Verify editing a profile leaves orders intact. Check one-year threshold, fractions, placeholders and shop isolation. |
 | 6C. Custom work and changes | Add requests, versioned quotes, private attachments, charge lines, discounts and decisions. POST quote acceptance, revision, order changes and cancellation actions. | Accept an unexpired offer once. Reject expired or superseded offers. Race cancellation against acceptance. Withdraw a single garment request and resume only that garment. Revalidate repeat orders. |
 | 6D. Workshop | Add per-garment stage history, due dates, urgency and alteration links. GET work queues and order timelines. POST stage updates and corrections. | Bulk update mixed garments with clear per-item outcomes. Test skips against missing measurements, fabric and cancellation holds. Verify date changes, correction history and declined alterations. |
-| 6E. Documents | Add authorised order confirmation, sheet and label views, PDF generation and QR lookup. | Print a family order and verify each wearer, redaction and A4 layout. Deny an unrelated shopper or second shop scanning the same QR. Recheck payment visibility after 7A. |
+| 6E. Documents | Add authorised order confirmation, sheet and label views, PDF generation and garment-number lookup. | Print a family order and verify each wearer, redaction and A4 layout. Deny document access to an unrelated shopper or second shop. Recheck payment visibility after 7A. |
 | 7A. Manual payments | Add tracking settings, deposit preferences, payment entries and correction links. POST receipts and corrections against an expected order revision. | Enter amount only, retry safely and correct a mistake. Race two final payments. Verify the balance never goes negative from payment entry. Toggle tracking off and on without losing history. |
 | 7B. Fulfillment | Add fulfillment settings, address snapshots, garment allocations, fee approvals, pickup records and dispatch attempts. | Split delivery, reject dispatch while approval is pending, retry a failed delivery and confirm once. Verify outstanding balance warning, collector details, post-collection alterations and archive status. |
 | 7C. Notifications | Persist recipient events, read state, preferences and an outbox. Authorise SignalR subscriptions and add inbox queries and read actions. | Combine ready events, retry failed email, prevent duplicate alerts and isolate recipients. Verify no payment alerts. Check manual call and WhatsApp actions. |
@@ -198,4 +205,4 @@ Each row is a proposed implementation slice. Routes are relative to `/api`. Name
 | 105 · 7D | Accept ₦100,000 in January and receive ₦40,000 in January and ₦60,000 in February. January closes with ₦60,000 owed. February shows zero new order value and zero closing balance. Check dashboard and exports across local midnight. |
 | 106 · 6C, 7B | Fail delivery with the rider still holding the garment. Deny cancellation approval until return. On a retry, review the prior fee before adding another. |
 | 107 · 7B | Decline a ₦5,000 fee at a delivery-only shop. Verify no pickup option and no dispatch. Accept a revised ₦3,000 fee and verify it replaces the original. Exercise free delivery and cancellation separately. |
-| 108 · 6E | Print V1, correct a measurement and verify V2 is current. Reprint V1 with its superseded marking. Scan the original QR as authorised and unrelated users. Check current details, access denial and revision history. |
+| 108 · 6E | Print V1, correct a measurement and verify V2 is current. Reprint V1 with its superseded marking. Search using the number on the original sheet. Check current details, access denial and revision history. |

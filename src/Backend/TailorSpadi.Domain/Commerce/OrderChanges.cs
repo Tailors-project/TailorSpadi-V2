@@ -12,8 +12,14 @@ public sealed record Alteration(Guid Id, int Garment, string Work, string[] Phot
     public bool Active => Status is "Requested" or "Awaiting approval" or "In progress";
 }
 
+public sealed record DocumentRevision(string Kind, int? Garment, DateTime AtUtc, Guid Actor,
+    bool Management, string Action, System.Text.Json.JsonElement Content);
+
 public sealed class OrderChanges
 {
+    public List<DocumentRevision> Documents { get; init; } = [];
+    public Dictionary<Guid, string> Covers { get; init; } = [];
+    public List<string> DocumentPhotos { get; init; } = [];
     public List<OrderChange> Events { get; init; } = [];
     public HashSet<int> Cancelled { get; init; } = [];
     public HashSet<int> OnHold { get; init; } = [];
