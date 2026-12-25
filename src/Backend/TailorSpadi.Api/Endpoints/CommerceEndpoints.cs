@@ -112,6 +112,8 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new SendQuote(id, input), ct)));
         shop.MapPost("/designs/{id:guid}/answer", async (Guid id, QuoteDecision input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new AnswerQuote(id, input), ct)));
+        business.MapGet("/reports", async ([AsParameters] ShopReport query, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(query, ct)));
         business.MapGet("/payments", async (int? page, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new PaymentOverview(page ?? 1), ct)));
         business.MapPut("/payments/settings", async (PaymentSettings input, IMediator mediator, CancellationToken ct) =>
