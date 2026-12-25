@@ -1,6 +1,6 @@
 # Phase 3 requirements and implementation plan
 
-Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Module 6E covers confirmations, production sheets and labels. Module 7A covers optional manual payments. Modules 7B–7D remain planned. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
+Decisions 1–108 are agreed product requirements. Module 6A covers submission and acceptance. Module 6B covers wearers, measurements and fabric preparation. Module 6C covers custom work and order changes. Module 6D covers workshop stages, reminders and alterations. Module 6E covers confirmations, production sheets and labels. Module 7A covers optional manual payments. Modules 7B–7D cover fulfillment, notifications and reports. The [master plan](TailorSpadi_Master_Plan.md) defines module boundaries. The delivery sequence is a proposal.
 
 ## Module 6A verification
 
@@ -44,6 +44,13 @@ The [setup and order walkthrough](../README.md#try-the-catalog-and-cart) covers 
 - Set a default deposit, override it and cancel part of a discounted order. Check the revised deposit cap and any excess. Compare receipts today and this month with the dashboard in Lagos time.
 - Verify that an outstanding balance requires acknowledgement for partial handover. Record a separate payment for an approved alteration. Disable and restore tracking, checking both order views, document versions, the dashboard and preserved entries.
 - Run `dotnet test tests/TailorSpadi.IntegrationTests --filter FullyQualifiedName~PaymentTests` and `npm run test:e2e -- tests/browser/custom-work.spec.ts --timeout=360000`.
+
+## Modules 7B–7D verification
+
+- Use the [pickup and delivery walkthrough](../README.md#arrange-pickup-and-delivery) to check a split dispatch and confirm one garment. Verify that an unused delivery fee is cleared if the remaining garment is cancelled.
+- Open a customer inbox alongside the order. Review the fee, mark updates read and switch off order emails. Ensure a second customer cannot access the first customer's messages.
+- Compare delivery charges and closing balances on the page and in both downloads. Switch payment tracking off in another tab and export again. The download must omit payment rows.
+- Run the fulfillment, notification, payment and report tests plus the browser journeys in `orders.spec.ts` and `custom-work.spec.ts`.
 
 ## Payment records
 

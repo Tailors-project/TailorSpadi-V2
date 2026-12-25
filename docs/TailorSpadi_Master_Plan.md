@@ -75,7 +75,7 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ## Phase 3 — Make, track and fulfill garments
 
-[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Modules 6A and 6B cover submission, acceptance, wearers, measurements and fabric. Module 6C covers custom work and order changes. Module 6D covers the workshop. Module 6E covers document history and printing. Module 7A covers optional manual payment tracking. Modules 7B–7D remain planned. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
+[108 agreed decisions, proposed implementation sequence and acceptance tests](phase-3-requirements.md). Modules 6A and 6B cover submission, acceptance, wearers, measurements and fabric. Module 6C covers custom work and order changes. Module 6D covers the workshop. Module 6E covers document history and printing. Module 7A covers optional manual payment tracking. Modules 7B–7D cover pickup and delivery, customer and shop notifications, and period reports with PDF and Excel downloads. Existing shops upgrade without repeating onboarding. Manual payments cover customer orders and separate alteration balances. Platform subscriptions remain separate.
 
 | Module | Deliverable | Completion check |
 | --- | --- | --- |

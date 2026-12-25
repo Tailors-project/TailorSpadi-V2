@@ -31,7 +31,7 @@ login on the destination tenant; no tokens are passed in URLs or persistent brow
 storage. Reset tokens are removed from the browser address bar when read. Normal
 structured logs omit tokens and email bodies. For local testing, Development can
 print full email previews to the console/debugger with `Email:ShowInConsole=true`.
-Production never registers that adapter; real email delivery is deferred to Module 7.
+Production never registers that adapter; SMTP delivery uses the configured host and sender with STARTTLS.
 
 ## Tenancy and persistence
 
@@ -214,3 +214,40 @@ and staff identifiers are restricted to managers. Disabling tracking suppresses
 the payment view, dashboard totals and payment-specific confirmation versions
 without deleting the underlying entries. Production sheets and labels never
 include payment amounts.
+
+### Pickup and delivery
+
+The shop settings determine which methods a new order can use. The order
+keeps its own address, method choices, dispatch attempts and handover history.
+An approved fee contributes to the balance separately from garment discounts.
+An outstanding balance requires acknowledgement at release. Garments with a
+courier stay unavailable for a second release or cancellation approval until
+the shop confirms their return. Delivery completes the selected garments only.
+
+### Order communications
+
+The order transaction writes a notification for each authorised recipient.
+The unique event key prevents duplicate rows on retries. A composite foreign
+key binds each recipient to their membership of that shop. A background
+worker selects committed rows with PostgreSQL row locks and sends an inbox
+invalidation to the authenticated SignalR group. Clients fetch their own
+inbox over HTTPS. Long polling keeps bearer tokens in the authorization
+header. The current setup targets one API replica and periodically refreshes
+the inbox if live updates are interrupted.
+
+SMTP is optional. When configured, the worker rechecks membership and email
+preferences before sending. Failures retry with increasing delays. A crash
+after SMTP acceptance but before the database commit can repeat an email.
+Unconfigured instances keep the inbox and skip email delivery. Manual calls
+and WhatsApp drafts stay under the user's control.
+
+### Shop reporting
+
+Reports use shop-local date boundaries and the last confirmation available
+before the next day. Discounts and delivery charges follow orders accepted
+in the selected period. An older order can affect closing debt without
+counting as a new order. Receipts use their original payment dates, including
+later corrections. Tracking controls whether the query includes payment data.
+The browser refreshes the authorised summary before each PDF or Excel download.
+The current query streams historical orders to calculate balances. Review
+query times for high-volume shops before increasing the reporting workload.

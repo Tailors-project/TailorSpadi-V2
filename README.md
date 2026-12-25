@@ -52,9 +52,37 @@ backoffice use the palette saved for the business at the current shop address.
     WhatsApp sharing opens a draft for manual sending. For walk-ins, attach
     the downloaded PDF directly. The confirmation is separate from a receipt.
 
-Apply migrations through `ManualPayments` with the database update command below before
+Apply migrations through `NotificationMembership` with the database update command below before
 starting the updated API. Existing shops start with tracking enabled and no
 default deposit. Existing orders have no receipts until a tailor records them.
+
+## Arrange pickup and delivery
+
+Open **Orders → Pickup and delivery settings**. New and upgraded shops start with
+pickup only. Choose delivery only or both methods to collect addresses at checkout.
+An order keeps its delivery address when the customer's saved address changes.
+
+- Review the address and enter a fee, including zero for free delivery. Customers
+  can approve or decline a paid fee. Only mark it agreed externally if you have
+  already discussed it. Production can continue while approval is pending.
+- Select the ready garments to dispatch or collect. Acknowledge the balance if
+  money is owed. For someone collecting on a customer's behalf, verify permission
+  and enter the collector's name.
+- Either party can confirm delivery. Record the reason if it fails. Confirm
+  return before cancelling or sending the same garments again. Review the
+  previous charge before adding a new one.
+
+## Check notifications and reports
+
+Open **Notifications** to review updates, follow an order link, mark messages
+read or turn off optional email. Calls and WhatsApp messages are manual.
+Payment entries never trigger customer alerts.
+
+Open **Reports** in the shop workspace. Select a preset or a custom range
+and download the summary as PDF or Excel. Weeks start Monday. Dates follow
+Lagos time. Order value follows acceptance, payments follow receipt and balances
+show what remained due at the close of the selected period. Turning payment
+tracking off hides those payment figures in both the page and downloads.
 
 ## Record payments
 
@@ -211,7 +239,12 @@ startup rejects weak/missing keys and insecure production refresh-cookie setting
 
 For first-time platform admin access, follow [Create the first local platform admin](#create-the-first-local-platform-admin).
 
-Real email delivery is deferred to Module 7. In Development, `Email:ShowInConsole`
+For SMTP delivery in Compose set `SMTP_HOST`, `SMTP_FROM`, `SMTP_PORT`
+(default 587), and the provider's `SMTP_USERNAME` and `SMTP_PASSWORD` in
+your local environment. Use a server supporting STARTTLS. Keep credentials
+out of source control. In-app updates work without SMTP.
+
+In Development, `Email:ShowInConsole`
 prints the recipient, subject and full message to the API console and, in Debug
 builds, Visual Studio's Output window (select Debug). No SMTP server is needed.
 This local preview includes password-reset links; do not share or collect this output.
