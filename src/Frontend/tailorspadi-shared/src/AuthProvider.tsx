@@ -16,6 +16,7 @@ interface AuthContextValue {
   status: AuthStatus;
   session: SessionInfo | null;
   api: ApiClient['http'];
+  accessToken(): string;
   login(body: { email: string; password: string }, path?: string): Promise<SessionInfo>;
   applyResponse(response: SessionResponse): void;
   logout(): Promise<void>;
@@ -66,6 +67,7 @@ export function AuthProvider({ paths, children }: { paths: AuthPaths; children: 
       status: !restored ? 'loading' : state.session ? 'authenticated' : 'anonymous',
       session: state.session,
       api: client.http,
+      accessToken: () => store.get().accessToken ?? '',
       login,
       logout,
       applyResponse: (response) => store.set(response.accessToken, response.session),

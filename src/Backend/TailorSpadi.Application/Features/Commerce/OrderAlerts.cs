@@ -51,7 +51,9 @@ public static class OrderAlerts
 
         if (fulfillmentChanged && order.FulfillmentEvent is { } message)
         {
-            yield return new($"{order.Id}:fulfillment:{order.FulfillmentVersion}", message);
+            var history = JsonSerializer.Deserialize<OrderChanges>(order.ChangesJson)!;
+            bool customerAction = history.Events.LastOrDefault()?.Management == false;
+            yield return new($"{order.Id}:fulfillment:{order.FulfillmentVersion}", message, customerAction);
             yield break;
         }
 
