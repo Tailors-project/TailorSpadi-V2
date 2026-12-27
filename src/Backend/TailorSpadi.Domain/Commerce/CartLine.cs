@@ -3,13 +3,14 @@ namespace TailorSpadi.Domain.Commerce;
 public sealed record CartLine(
     Guid Id, Guid StyleId, string StyleName, string Slug, decimal AcceptedPrice,
     int Quantity, Dictionary<string, string> Options, string Instructions, Guid? ProfileId,
-    bool Removed = false, Guid[]? MergedLineIds = null)
+    bool Removed = false, Guid[]? MergedLineIds = null, bool Defer = false)
 {
     public CartLine Duplicate() => this with
     {
         Id = Guid.NewGuid(),
         Quantity = 1,
         ProfileId = null,
+        Defer = false,
         Instructions = string.Empty,
         MergedLineIds = null
     };
@@ -17,7 +18,7 @@ public sealed record CartLine(
     public CartLine SeparateOne() => this with { Id = Guid.NewGuid(), Quantity = 1, MergedLineIds = null };
 
     public bool Matches(CartLine other) =>
-        StyleId == other.StyleId && ProfileId == other.ProfileId && Instructions == other.Instructions
+        StyleId == other.StyleId && ProfileId == other.ProfileId && Defer == other.Defer && Instructions == other.Instructions
         && Options.Count == other.Options.Count
         && Options.All(option => other.Options.TryGetValue(option.Key, out string? value) && value == option.Value);
 

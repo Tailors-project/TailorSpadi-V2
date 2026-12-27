@@ -6,6 +6,13 @@ public sealed class Tenant
     public const int FinalOnboardingStep = 4;
 
     public Guid Id { get; set; }
+    public bool OffersDelivery { get; set; }
+    public bool PickupDisabled { get; set; }
+    public int FulfillmentSettingsVersion { get; set; }
+    public bool PaymentTrackingDisabled { get; set; }
+    public decimal? DefaultDepositPercent { get; set; }
+    public int PaymentSettingsVersion { get; set; }
+    public string? MeasurementSettingsJson { get; set; }
     public string BusinessName { get; set; } = string.Empty;
     public string Description { get; set; } = string.Empty;
 

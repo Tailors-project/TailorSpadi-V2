@@ -10,8 +10,17 @@ public sealed partial class CapturingEmailSender : IEmailSender
 
     public IReadOnlyCollection<EmailMessage> Messages => _messages.ToArray();
 
+    private int _failNext;
+
+    public void FailNextSend() => Interlocked.Exchange(ref _failNext, 1);
+
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
+        if (Interlocked.Exchange(ref _failNext, 0) == 1)
+        {
+            throw new InvalidOperationException("Temporary test email failure.");
+        }
+
         _messages.Enqueue(message);
         return Task.CompletedTask;
     }

@@ -3,12 +3,14 @@ import { Link, useLocation, useSearchParams } from 'react-router-dom';
 
 import { toProblem, useAuth, useTenant } from 'tailorspadi-shared';
 import { useCart, type CartLine } from './CartProvider';
+import { fabricLabel, measurementDue } from 'tailorspadi-shared';
 import { ProfilePicker } from './Measurements';
 
 import { money } from './shopApi';
 
 type LineChanges = Partial<Pick<CartLine, 'quantity' | 'instructions' | 'profileId' | 'options'>> & {
   acceptPrice?: number;
+  defer?: boolean;
 };
 
 export function CartLineEditor({
@@ -112,7 +114,12 @@ export function CartLineEditor({
           </button>
         </div>
       )}
-      {!!line.requiredMeasurements.length && (
+      <p>{fabricLabel(line.fabricProvider)}</p>
+      {line.defer && <p>Measurements will be provided later.</p>}
+      {line.wearer && <p>For {line.wearer}</p>}
+      {line.measurementGuide && <p>{line.measurementGuide}</p>}
+      {line.profileId && !line.defer && measurementDue(line.confirmedAtUtc) && <p>Review this profile before ordering. Change profile to confirm, edit or provide measurements later.</p>}
+      {(session || !!line.requiredMeasurements.length) && (
         <div className="line-section">
           <h3>Measurements</h3>
           {review && <p>Shared with {tenant.name} when you place your order</p>}
@@ -121,7 +128,7 @@ export function CartLineEditor({
               {name} · {value} {line.unit}
             </span>
           ))}
-          {!!line.missingMeasurements.length && <p>Still needed: {line.missingMeasurements.join(', ')}</p>}
+          {!!line.missingMeasurements?.length && <p>Still needed: {line.missingMeasurements.join(', ')}</p>}
           {session ? (
             <>
               {!showProfiles && (
@@ -134,7 +141,8 @@ export function CartLineEditor({
                   selected={line.profileId}
                   required={line.requiredMeasurements}
                   busy={busy}
-                  onSelect={(profileId) => save({ profileId })}
+                  deferred={line.defer}
+                  onSelect={(profileId, defer = false) => save({ profileId, defer })}
                 />
               )}
             </>

@@ -14,6 +14,7 @@ const { api } = vi.hoisted(() => ({ api: { get: vi.fn(), post: vi.fn(), put: vi.
 vi.mock('tailorspadi-shared', async (original) => ({
   ...(await original<typeof import('tailorspadi-shared')>()),
   useAuth: () => ({ api }),
+  useMeasurementSettings: () => ({ data: { unit: 'in', templates: [], fields: [] } }),
 }));
 const base = '/backoffice/catalog/styles';
 const details: StyleDetails = {

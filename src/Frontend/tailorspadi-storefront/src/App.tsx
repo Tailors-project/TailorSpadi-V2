@@ -9,6 +9,9 @@ import { CustomerAccount } from './pages/CustomerAccount';
 import { customerDestination } from './pages/customerDestination';
 import { Link, NavLink, Route, Routes, useLocation, useNavigationType } from 'react-router-dom';
 import {
+  Orders,
+  NotificationLink,
+  Notifications,
   isPlatformHost,
   AuthProvider,
   RedirectIfAuthenticated,
@@ -38,6 +41,7 @@ function Header() {
           <NavLink to="/" end>Home</NavLink>
           <NavLink to="/styles">Styles</NavLink>
           {contact && <a href="#shop-contact">Contact</a>}
+          {session && <NotificationLink />}
         </div>
         <div className="header-links">
           <NavLink to={session ? '/customer' : '/customer/login'}>{session ? 'My account' : 'Sign in'}</NavLink>
@@ -112,6 +116,10 @@ function Shell() {
               />
             }
           >
+            <Route path="/customer/orders/designs/:id?" element={<Orders designs />} />
+            <Route path="/customer/notifications" element={<Notifications />} />
+            <Route path="/customer/orders/:id/documents" element={<Orders documents />} />
+            <Route path="/customer/orders/:id?" element={<Orders />} />
             <Route path="/customer" element={<CustomerAccount />} />
           </Route>
           <Route

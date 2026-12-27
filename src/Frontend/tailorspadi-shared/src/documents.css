@@ -1,0 +1,67 @@
+.print-pages {
+  display: grid;
+  gap: 1rem;
+  margin-block: 1.5rem;
+}
+.print-pages[data-kind="label"] {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+}
+.print-page {
+  background: white;
+  border: 1px solid #bdcbc4;
+  padding: clamp(.9rem, 3vw, 2rem);
+  color: #173632;
+  font: 1rem/1.5 Arial, sans-serif;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.print-page header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .65rem;
+  padding-bottom: .8rem;
+  border-bottom: 2px solid currentColor;
+}
+.print-page header div { flex: 1; min-width: 0; }
+.print-page .print-number { font-size: 1.15em; letter-spacing: .025em; font-variant-numeric: tabular-nums; }
+.print-page header img { object-fit: contain; }
+.print-page p { margin: .2rem 0; white-space: pre-line; }
+.print-page h2 { margin: .9rem 0 .35rem; font-weight: 700; }
+.print-page > img { width: 31%; height: 9rem; object-fit: contain; margin: 1%; }
+.print-page table { width: 100%; margin-block: 1rem; table-layout: fixed; }
+.print-page :is(td, th) { padding: .55rem .25rem; border-bottom: 1px solid #cedbd3; vertical-align: top; white-space: pre-line; }
+.print-page td:nth-child(3) { text-align: right; }
+.print-page small { display: block; margin-top: .8rem; }
+.print-warning { display: block; color: #952f15; margin-top: .6rem; text-transform: uppercase; }
+@media (max-width: 30rem) {
+  .print-page header { flex-wrap: wrap; font-size: .9rem; }
+  .print-page header div { flex-basis: 8rem; }
+  .print-page table { font-size: .85rem; }
+}
+@media print {
+  @page { size: A4; margin: 12mm; }
+  body:has(.print-pages) :is(div, main, section):has(.print-pages),
+  body:has(.print-pages) {
+    display: block !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: auto !important;
+    max-width: none !important;
+    min-height: 0 !important;
+    background: white !important;
+  }
+  body:has(.print-pages) > :not(:has(.print-pages)),
+  body :has(.print-pages) > :not(.print-pages, :has(.print-pages)) { display: none !important; }
+  .print-pages { display: block; margin: 0; }
+  .print-page { padding: 0; border: 0; font-size: 10pt; color: black; }
+  .print-page + .print-page { break-before: page; }
+  .print-page tr, .print-page header, .print-page > img { break-inside: avoid; }
+  .print-pages[data-kind="label"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 3mm; }
+  .print-pages[data-kind="label"] .print-page {
+    break-inside: avoid;
+    break-before: auto;
+    border: 1px dashed #555;
+    padding: 4mm;
+  }
+}

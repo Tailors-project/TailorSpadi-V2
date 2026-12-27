@@ -78,12 +78,14 @@ internal static class CartPricing
     private static CartItemView Item(CartLine line, PublicStyle? style, MeasurementProfile? profile)
     {
         string[] required = style?.Details.RequiredMeasurements ?? [];
-        var values = profile is null ? [] : CommerceInput.ReadMeasurements(profile.ValuesJson);
+        var values = profile is null || line.Defer ? [] : CommerceInput.ReadMeasurements(profile.ValuesJson);
         var selected = required.Where(values.ContainsKey).ToDictionary(field => field, field => values[field]);
         return new(line.Id, line.StyleId, style?.Details.Name ?? line.StyleName, style?.Slug ?? line.Slug, line.Options, line.Quantity,
             line.Instructions, profile?.Id, line.AcceptedPrice, style?.Details.Price,
             Available(style),
             style?.Details.Price is decimal price && price != line.AcceptedPrice,
-            required, required.Where(field => !values.ContainsKey(field)).ToArray(), selected, profile?.Unit, line.MergedLineIds ?? []);
+            required, required.Where(field => !values.ContainsKey(field)).ToArray(), selected, line.Defer ? null : profile?.Unit, line.MergedLineIds ?? [], style?.Details.ProductionDays,
+            profile?.Wearer, profile?.ConfirmedAtUtc, style?.Details.FabricProvider ?? "undecided",
+            style?.Details.FabricPrice, style?.Details.MeasurementGuide, line.Defer, style?.Details.Photos.FirstOrDefault()?.Id);
     }
 }

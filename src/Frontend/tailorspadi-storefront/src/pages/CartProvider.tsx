@@ -17,6 +17,12 @@ export interface CartLine {
   isAvailable: boolean;
   priceChanged: boolean;
   missingMeasurements: string[];
+  defer?: boolean;
+  wearer?: string | null;
+  confirmedAtUtc?: string | null;
+  fabricProvider?: string;
+  fabricPrice?: number | null;
+  measurementGuide?: string | null;
   requiredMeasurements: string[];
   measurements: Record<string, number>;
   unit: string | null;
@@ -27,6 +33,7 @@ export interface CartView {
   total: number;
   currency: string;
   revision: number;
+  reviewToken: string;
 }
 interface Change {
   method: 'post' | 'put' | 'delete';
@@ -89,7 +96,12 @@ function useCartState() {
       void client.invalidateQueries({ queryKey: key });
     },
   });
-  return { cart, notes: drafts.notes, updateNote, mergeBlocked: blockedUser === session?.user.id, change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending };
+  // Observe refreshes even while checkout is waiting for fulfillment options.
+  // An unchanged cart can finish loading without triggering a data update.
+  return {
+    cart, notes: drafts.notes, updateNote, mergeBlocked: blockedUser === session?.user.id,
+    change: mutation.mutateAsync, busy: mutation.isPending || cart.isPending, refreshing: cart.isFetching,
+  };
 }
 const Context = createContext<ReturnType<typeof useCartState> | null>(null);
 export function CartProvider({ children }: { children: ReactNode }) {

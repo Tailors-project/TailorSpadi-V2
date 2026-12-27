@@ -14,4 +14,6 @@ public interface IImageProcessor
 
     /// <summary>Re-encodes a garment photo for storefront display at a larger resolution than a logo.</summary>
     ProcessedImage ProcessGarmentPhoto(byte[] content);
+
+    ProcessedImage ProcessFabricPhoto(byte[] content);
 }

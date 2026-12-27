@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  useAuth,
+  useAuth, TemplatePicker, useMeasurementSettings,
   type CatalogCategory,
   type StyleDetails,
   type StylePhoto,
@@ -80,6 +80,20 @@ export function GarmentFields({ value, edit, categories }: FieldsProps & { categ
           />
         </label>
       </div>
+      <label>Fabric arrangement
+        <select value={value.fabricProvider ?? 'undecided'} onChange={e => {
+          const fabricProvider = e.target.value;
+          edit(current => ({ ...current, fabricProvider, fabricPrice: null }));
+        }}>
+          <option value="undecided">Confirm with the customer</option>
+          <option value="customer">Sewing only · Customer supplies fabric</option>
+          <option value="tailor">Fabric included</option>
+        </select>
+      </label>
+      {value.fabricProvider === 'tailor' && <label>Fabric portion of total price (₦, optional)
+        <input type="number" min="0" step=".01" max={value.price ?? undefined} value={value.fabricPrice ?? ''}
+          onChange={event => change('fabricPrice', optionalNumber(event.target.value))} />
+      </label>}
       <label className="studio-check">
         <input
           type="checkbox"
@@ -266,7 +280,9 @@ export function MeasurementFields({ value, edit }: FieldsProps) {
   const [field, setField] = useState('');
   const [error, setError] = useState('');
   const selected = new Set(value.requiredMeasurements.map(name => name.toLowerCase()));
-  const suggestions = measurementSuggestions.filter(name => !selected.has(name.toLowerCase()));
+  const settings = useMeasurementSettings().data;
+  const suggestions = [...measurementSuggestions, ...(settings?.fields ?? [])].filter((name, i, fields) =>
+    !selected.has(name.toLowerCase()) && fields.findIndex(field => field.toLowerCase() === name.toLowerCase()) === i);
   const atLimit = value.requiredMeasurements.length >= 32;
   function addField(input: string) {
     if (atLimit) return;
@@ -282,6 +298,12 @@ export function MeasurementFields({ value, edit }: FieldsProps) {
   return (
     <section className="studio-panel">
       <h2>Required measurements</h2>
+      <TemplatePicker settings={settings} apply={template => edit(current =>
+        ({ ...current, requiredMeasurements: template.fields, measurementGuide: template.guide }))} />
+      <label>Measurement instructions (optional)
+        <textarea value={value.measurementGuide ?? ''} maxLength={1000} placeholder="e.g. Measure around the fullest part of the chest."
+          onChange={event => { const measurementGuide = event.target.value; edit(current => ({ ...current, measurementGuide })); }} />
+      </label>
       <p className="studio-hint">
         Choose the measurements this style needs or add your own. Leave empty for standard sizing.
       </p>

@@ -1,3 +1,4 @@
+import { fabricLabel } from 'tailorspadi-shared';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { GarmentPhoto, toProblem, useTenant, type PublicStyle } from 'tailorspadi-shared';
@@ -93,9 +94,12 @@ function Garment({ style }: { style: PublicStyle }) {
             {details.previousPrice != null && <del>{money(details.previousPrice, details.currency)}</del>}
           </p>
           {details.description && <p className="description">{details.description}</p>}
+          <p>{fabricLabel(details.fabricProvider)}</p>
+          {details.fabricPrice != null && <p>Sewing ₦{((details.price ?? 0) - details.fabricPrice).toLocaleString('en-NG', { maximumFractionDigits: 2 })} · Fabric ₦{details.fabricPrice.toLocaleString('en-NG')}</p>}
+          {details.measurementGuide && <p>{details.measurementGuide}</p>}
           {details.productionDays != null && <p>Estimated production time · {details.productionDays} days</p>}
           {!!details.requiredMeasurements.length && (
-            <p className="measurement-note">Measurements required before you place your order.</p>
+            <p className="measurement-note">Measurements are needed before sewing starts. You can provide them later.</p>
           )}
           {!style.orderable && <p>Currently unavailable</p>}
           <button

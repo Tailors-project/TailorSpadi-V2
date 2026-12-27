@@ -31,8 +31,9 @@ public sealed class PostgresTests : IAsyncLifetime
         Assert.Equal(
             [
                 "AuditLogEntry", "CatalogCategory", "CatalogImage", "CatalogStyle", "CustomerAddress",
-                "MeasurementProfile", "PasswordResetToken", "RefreshToken", "ShoppingCart", "Tenant",
-                "TenantMembership", "User", "WalkInCustomer"
+                "DesignRequest", "GalleryStyle", "MeasurementProfile", "Notification", "PasswordResetToken",
+                "PlatformCategory", "RefreshToken", "ShopOrder", "ShoppingCart", "Tenant", "TenantMembership",
+                "User", "WalkInCustomer"
             ],
             entities);
 

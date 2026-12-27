@@ -3,10 +3,13 @@
 TailorSpadi gives each tailoring business a storefront and a private backoffice.
 Owners can onboard a business, manage draft and published styles, and keep walk-in
 customer records. Shoppers can browse styles, save measurements and addresses, and
-prepare a shop-specific cart. The app uses a .NET 10 API, PostgreSQL 17 and three
-React applications. The next module adds order placement and production tracking.
+submit a shop-specific order for review. Owners can accept, decline or record walk-in
+orders. Shops can manage wearer profiles and measurement templates, then record
+measurements and fabric receipt for each accepted garment. Customers can also
+request private designs, review quotes and manage changes under **My orders**.
+The app uses a .NET 10 API, PostgreSQL 17 and three React applications.
 
-## Try the catalog and cart
+## Try the catalog, cart and orders
 
 New shops start with TailorSpadi’s deep green (`#164A41`) and gold (`#C9A227`).
 A tailor can choose different colors during onboarding. The storefront and
@@ -21,7 +24,85 @@ backoffice use the palette saved for the business at the current shop address.
    to garment review. The server calculates the total from published prices,
    flags unavailable selections and keeps each shop's cart separate.
 
-Run the database update in the setup instructions before starting the Phase 2 API.
+4. On `/cart/review`, optionally choose a preferred completion date and select
+   **Place order**. Missing measurements can follow later. Unavailable or
+   unconfirmed price changes stay in the cart. No payment is collected.
+5. In a separate owner session open `/backoffice/orders`. Review the order, set
+   the dates for each garment or apply one date to all, then accept. To decline,
+   enter a reason visible to the customer. Reopen **My orders** in the customer
+   account to see the decision.
+6. For an in-person order, save a walk-in under **Customers**, then select
+   **New order** from their record. Enter a name, agreed price and completion
+   date per garment. Saving accepts the order immediately.
+7. Open **Workshop** in the backoffice. Choose a reminder group or search
+   by customer, phone, wearer or garment number. Select an order, choose
+   garments and update their stage. Confirm fabric receipt when prompted.
+   Each selection shows its own result. A blocked garment stays in place.
+8. Mark ready garments **Collected or delivered** only after handover.
+   Customers can then request alterations from **My orders**. Review the
+   request in the workshop. Paid online work defaults to customer approval.
+   Alteration charges stay separate from the original order.
+9. Open **Print documents and labels** on an accepted order. Select a
+   confirmation, production sheets or garment labels. Select one garment to
+   print a replacement label. Choose **Print A4** or **Download PDF**.
+   Version history opens older copies marked **Superseded**. To check current
+   details, enter the garment number from any label or sheet in **Workshop**.
+   For completed work, select **Archive** before searching.
+10. Customers can open **Order confirmation and PDF** under **My orders**.
+    WhatsApp sharing opens a draft for manual sending. For walk-ins, attach
+    the downloaded PDF directly. The confirmation is separate from a receipt.
+
+Apply migrations through `NotificationMembership` with the database update command below before
+starting the updated API. Existing shops start with tracking enabled and no
+default deposit. Existing orders have no receipts until a tailor records them.
+
+## Arrange pickup and delivery
+
+Open **Orders → Pickup and delivery settings**. New and upgraded shops start with
+pickup only. Choose delivery only or both methods to collect addresses at checkout.
+An order keeps its delivery address when the customer's saved address changes.
+
+- Review the address and enter a fee, including zero for free delivery. Customers
+  can approve or decline a paid fee. Only mark it agreed externally if you have
+  already discussed it. Production can continue while approval is pending.
+- Select the ready garments to dispatch or collect. Acknowledge the balance if
+  money is owed. For someone collecting on a customer's behalf, verify permission
+  and enter the collector's name.
+- Either party can confirm delivery. Record the reason if it fails. Confirm
+  return before cancelling or sending the same garments again. Review the
+  previous charge before adding a new one.
+
+## Check notifications and reports
+
+Open **Notifications** to review updates, follow an order link, mark messages
+read or turn off optional email. Calls and WhatsApp messages are manual.
+Payment entries never trigger customer alerts.
+
+Open **Reports** in the shop workspace. Select a preset or a custom range
+and download the summary as PDF or Excel. Weeks start Monday. Dates follow
+Lagos time. Order value follows acceptance, payments follow receipt and balances
+show what remained due at the close of the selected period. Turning payment
+tracking off hides those payment figures in both the page and downloads.
+
+## Record payments
+
+- Open **Payments** in the backoffice to see receipts today and this month,
+  total outstanding and the number of customers owing. Links lead to customer
+  records and individual orders, including completed orders with balances.
+- On an accepted order, choose **Record payment**, enter money already received
+  and save. **Pay full balance** fills the amount. Method and private notes are
+  optional. The app does not collect funds or send payment notifications.
+- Open **Payment history** and choose **Correct payment** to fix a mistake.
+  Give a reason and confirm. An incorrect duplicate can be corrected to zero.
+  The original, reversal and replacement stay together in history. Handle
+  refunds and any excess after cancellation directly with the customer.
+- A paid alteration has its own payment form. The original order amount and
+  receipts stay separate. Outstanding amounts do not stop production. At
+  handover, review the remaining order balance and confirm before release.
+- **Payment tracking** on the Payments page controls visibility for the shop.
+  Turning tracking off preserves the records. A default deposit percentage
+  applies to newly accepted orders. Use **Request deposit** or **Change deposit**
+  on an active order to set a different amount or remove the request.
 
 ## Local setup (Windows / PowerShell)
 
@@ -158,7 +239,34 @@ startup rejects weak/missing keys and insecure production refresh-cookie setting
 
 For first-time platform admin access, follow [Create the first local platform admin](#create-the-first-local-platform-admin).
 
-Real email delivery is deferred to Module 7. In Development, `Email:ShowInConsole`
+For local email testing, start the development stack with Mailpit.
+
+```powershell
+docker compose -f compose.yaml -f compose.mailpit.yaml up --build -d --wait
+docker compose -f compose.yaml -f compose.mailpit.yaml logs -f mailpit
+```
+
+Open [the local inbox](http://127.0.0.1:8025) to inspect recipients, subjects,
+links and bodies. Mailpit captures messages locally. Its SMTP port stays inside
+Compose and the override clears provider credentials. Treat the inbox as private
+because it can contain reset links. Use the same two Compose files for subsequent
+stack updates. Production SMTP still requires STARTTLS.
+
+Run the order journeys against this stack with optional inbox and responsive checks.
+
+```powershell
+$env:E2E_MAILPIT = '1'
+$env:E2E_RESPONSIVE = '1'
+npm.cmd run test:e2e -- "browser/(orders|custom-work|platform-landing|style-gallery)\.spec\.ts" --timeout=900000
+Remove-Item Env:E2E_MAILPIT, Env:E2E_RESPONSIVE
+```
+
+For SMTP delivery in Compose set `SMTP_HOST`, `SMTP_FROM`, `SMTP_PORT`
+(default 587), and the provider's `SMTP_USERNAME` and `SMTP_PASSWORD` in
+your local environment. Use a server supporting STARTTLS. Keep credentials
+out of source control. In-app updates work without SMTP.
+
+In Development, `Email:ShowInConsole`
 prints the recipient, subject and full message to the API console and, in Debug
 builds, Visual Studio's Output window (select Debug). No SMTP server is needed.
 This local preview includes password-reset links; do not share or collect this output.
@@ -204,6 +312,10 @@ local configuration with `docker compose up -d --wait`; it uses Production mode.
 4. Open [local admin sign-in](https://tailorspadi.localhost:8443/admin/login), sign in with the credentials you entered, and select **Manage style gallery**.
 
 ## Verification
+
+Use the [Phase 3 testing guide](docs/phase-3-testing-guide.md) for the order walkthrough,
+manual payment checks, Mailpit setup and responsive tests. Record results in the
+[Phase 3 test tracker](docs/phase-3-test-tracker.xlsx).
 
 ```powershell
 dotnet restore TailorSpadi.sln --locked-mode

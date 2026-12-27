@@ -1,10 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useAuth, useTenant } from 'tailorspadi-shared';
+import { useAuth, useTenant, NotificationLink } from 'tailorspadi-shared';
 import { shopHref } from '../catalog/catalog';
 
 const pages = [
   { label: 'Workspace', path: '/backoffice', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
+  { label: 'Measurements', path: '/backoffice/measurements', icon: 'M3 6h18v12H3z M7 6v5 M11 6v3 M15 6v5 M19 6v3' },
+  { label: 'Orders', path: '/backoffice/orders', icon: 'M5 4h14v17H5z M9 2h6v4H9z M9 11h6 M9 16h4' },
+  { label: 'Workshop', path: '/backoffice/workshop', icon: 'M4 5h16v15H4z M4 10h16 M9 10v10 M15 10v10' },
+  { label: 'Payments', path: '/backoffice/payments', icon: 'M2 5h20v14H2z M6 9h1 M17 15h1 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0' },
+  { label: 'Reports', path: '/backoffice/reports', icon: 'M3 3v18h18 M8 17v-5 M13 17V7 M18 17V4' },
   { label: 'Catalog', path: '/backoffice/styles', icon: 'M4 4h6c2 0 2 1 2 2 0-1 1-2 3-2h5v15h-6l-2 1-2-1H4z M12 6v14' },
   { label: 'Categories', path: '/backoffice/categories', icon: 'M3 4h8l10 10-7 7L3 10z M7 7h.1' },
   { label: 'Customers', path: '/backoffice/customers', icon: 'M16 20v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M17 4a4 4 0 0 1 0 7 M18 14a5 5 0 0 1 3 5' },
@@ -45,6 +50,7 @@ export function StudioSidebar() {
         <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
           <Icon path={page.icon} />{page.label}
         </NavLink>)}
+      <NotificationLink management />
       <div className="studio-utilities">
         <a href={shopHref('/')}><Icon path="M14 3h7v7 M21 3l-11 11 M10 5H4v15h15v-6" />View shop</a>
         <button type="button" onClick={() => void logout()}><Icon path="M9 4H4v16h5 M10 12h11 M17 8l4 4-4 4" />Sign out</button>

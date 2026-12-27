@@ -1,3 +1,4 @@
+import { Checkout } from './Checkout';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -8,7 +9,7 @@ import { money } from './shopApi';
 import { Retry } from './Catalog';
 
 export function CartPage({ review = false }: { review?: boolean }) {
-  const { cart, change, busy, mergeBlocked, notes, updateNote } = useCart();
+  const { cart, change, busy, refreshing, mergeBlocked, notes, updateNote } = useCart();
   const client = useQueryClient();
   const [removed, setRemoved] = useState<CartLine | null>(null);
   const [error, setError] = useState('');
@@ -43,7 +44,7 @@ export function CartPage({ review = false }: { review?: boolean }) {
       {mergeBlocked && (
         <div className="notice" role="status">
           Your saved cart is too full to include your guest items. Remove some items, then try again.{' '}
-          <button disabled={busy || cart.isFetching} onClick={() => void cart.refetch()}>Retry merge</button>
+          <button disabled={busy || refreshing} onClick={() => void cart.refetch()}>Retry merge</button>
         </div>
       )}
       {removed && (
@@ -80,7 +81,8 @@ export function CartPage({ review = false }: { review?: boolean }) {
               Total <strong>{money(data.total, data.currency)}</strong>
             </p>
             {review ? (
-              <p>Your selections are saved. Order placement is coming soon.</p>
+              unsaved ? <Link className="page-action" to="/cart">Save or discard your instructions</Link>
+                : <Checkout items={available} report={setError} />
             ) : unsaved ? (
               <p role="status">
                 <a href={'#line-' + unsaved.id}>Save or discard your instructions for {unsaved.styleName}</a> before continuing.

@@ -64,6 +64,9 @@ export function reviewChanges(style: ManagedStyle, categories: CatalogCategory[]
       value.productionDays === null ? 'Unspecified' : `${value.productionDays} days`,
     );
     result.set('Availability', value.available ? 'Available' : 'Unavailable');
+    result.set('Fabric arrangement', value.fabricProvider ?? 'undecided');
+    result.set('Fabric portion', String(value.fabricPrice ?? 'Combined'));
+    result.set('Measurement instructions', value.measurementGuide ?? '');
     result.set('Required measurements', value.requiredMeasurements.join(', ') || 'None');
     const imageLabel = (id: string | null) => {
       const position = value.photos.findIndex((photo) => photo.id === id);

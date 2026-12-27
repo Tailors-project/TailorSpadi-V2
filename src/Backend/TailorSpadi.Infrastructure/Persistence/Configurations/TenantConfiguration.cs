@@ -11,6 +11,7 @@ public sealed class TenantConfiguration : IEntityTypeConfiguration<Tenant>
     {
         builder.ToTable("Tenants");
         builder.HasKey(tenant => tenant.Id);
+        builder.Property(tenant => tenant.DefaultDepositPercent).HasPrecision(5, 2);
         builder.Property(tenant => tenant.BusinessName).HasMaxLength(100).IsRequired();
         builder.Property(tenant => tenant.Description).HasMaxLength(1000).IsRequired();
         builder.Property(tenant => tenant.Subdomain).HasMaxLength(63);

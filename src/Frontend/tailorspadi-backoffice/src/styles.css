@@ -16,7 +16,7 @@ main { max-width: 960px; }
 .tenant-business .site-header a { color: var(--tenant-on-primary); }
 .tenant-logo { width: 64px; height: 64px; object-fit: contain; background: #fff; border-radius: .5rem; padding: 4px; }
 .tenant-business .placeholder-card { border-top: 4px solid var(--tenant-secondary); }
-.tenant-business main a:where(:not(.page-action, .btn, .studio-primary, .studio-style-row, .workspace-tasks a)) {
+.tenant-business main a:where(:not(.page-action, .btn, .studio-primary, .studio-style-row, .order-panel, .workspace-tasks a)) {
   color: color-mix(in srgb, var(--tenant-primary) 45%, black);
   text-decoration: underline;
 }

@@ -15,6 +15,7 @@ public static class CommerceEndpoints
             return await next(context);
         });
         MapCart(commerce);
+        MapOrders(commerce);
         MapCustomer(commerce);
         MapDirectory(commerce);
         return app;
@@ -94,6 +95,73 @@ public static class CommerceEndpoints
         });
     }
 
+    private static void MapOrders(IEndpointRouteBuilder app)
+    {
+        var shop = app.MapGroup("/api/customer/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantUser);
+        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.ManageBusiness);
+        settings.MapGet("", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetMeasurementSettings(), ct)));
+        settings.MapPut("", async (MeasurementSettings input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveMeasurementSettings(input), ct)));
+        business.MapPut("/{id:guid}/garments/{index:int}", async (Guid id, int index, PreparationInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new PrepareGarment(id, index, input), ct)));
+        shop.MapPost("/designs", async (DesignInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SubmitDesign(input), ct)));
+        business.MapPost("/designs/{id:guid}/quotes", async (Guid id, QuoteInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SendQuote(id, input), ct)));
+        shop.MapPost("/designs/{id:guid}/answer", async (Guid id, QuoteDecision input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new AnswerQuote(id, input), ct)));
+        business.MapGet("/reports", async ([AsParameters] ShopReport query, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(query, ct)));
+        business.MapGet("/payments", async (int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new PaymentOverview(page ?? 1), ct)));
+        business.MapPut("/payments/settings", async (PaymentSettings input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new UpdatePaymentSettings(input), ct)));
+        business.MapPost("/{id:guid}/payments", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new RecordPayment(id, input, false), ct)));
+        business.MapPost("/{id:guid}/deposit", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new RecordPayment(id, input, true), ct)));
+        business.MapPut("/fulfillment", async (FulfillmentSettings input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveFulfillmentSettings(input), ct)));
+        business.MapPost("/{id:guid}/stages", async (Guid id, StageInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new UpdateStage(id, input), ct)));
+        business.MapGet("/workshop", async ([AsParameters] WorkshopQuery query, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(query, ct)));
+        MapOrderQueries(shop, false);
+        MapOrderQueries(business, true);
+        shop.MapPost("", async (CheckoutInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SubmitOrder(input), ct)));
+        business.MapPost("", async (WalkInOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new CreateWalkInOrder(input), ct)));
+        business.MapPost("/{id:guid}/accept", async (Guid id, AcceptOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new AcceptOrder(id, input), ct)));
+        business.MapPost("/{id:guid}/decline", async (Guid id, DeclineOrderInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new DeclineOrder(id, input), ct)));
+    }
+
+    private static void MapOrderQueries(RouteGroupBuilder group, bool management)
+    {
+        group.MapGet("/fulfillment", async (IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetFulfillmentSettings(management), ct)));
+        group.MapPost("/{id:guid}/fulfillment", async (Guid id, FulfillmentInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new UpdateFulfillment(management, id, input), ct)));
+        group.MapGet("/designs", async (int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ListDesigns(management, page ?? 1), ct)));
+        group.MapGet("/designs/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetDesign(management, id), ct)));
+        group.MapPost("/{id:guid}/repeat", async (Guid id, long? cartRevision, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new RepeatOrder(id, management, cartRevision), ct)));
+        group.MapPost("/{id:guid}/changes", async (Guid id, ChangeInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ChangeOrder(management, id, input), ct)));
+        group.MapGet("", async (int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new ListOrders(management, page ?? 1), ct)));
+        group.MapGet("/{id:guid}/documents/{kind}", async (Guid id, string kind, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetDocuments(management, id, kind), ct)));
+        group.MapGet("/{id:guid}", async (Guid id, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new GetOrder(management, id), ct)));
+    }
+
     private static void MapDirectory(IEndpointRouteBuilder app)
     {
         var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.ManageBusiness);
@@ -101,6 +169,10 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
         directory.MapGet("/{kind}/{id:guid}", async (string kind, Guid id, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetShopCustomer(kind, id), ct)));
+        directory.MapPost("/{id:guid}/wearers", async (Guid id, MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkInWearer(id, null, input), ct)));
+        directory.MapPut("/{id:guid}/wearers/{wearer:guid}", async (Guid id, Guid wearer, MeasurementInput input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new SaveWalkInWearer(id, wearer, input), ct)));
         directory.MapPost("", async (WalkInInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new SaveWalkIn(null, input), ct)));
         directory.MapPut("/{id:guid}", async (Guid id, WalkInInput input, IMediator mediator, CancellationToken ct) =>

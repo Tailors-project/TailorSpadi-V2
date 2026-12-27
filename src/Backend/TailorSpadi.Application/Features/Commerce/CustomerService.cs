@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -7,7 +8,7 @@ using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
-public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILocationDirectory locations)
+public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILocationDirectory locations, TimeProvider clock)
 {
     public async Task<CustomerDetails> ProfileAsync(CustomerEdit? edit, CancellationToken ct)
     {
@@ -41,16 +42,19 @@ public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILo
     {
         Guid owner = access.UserId;
         var profile = id.HasValue ? await FindMeasurementAsync(id.Value, owner, ct) : new MeasurementProfile { UserId = owner };
-        profile.Name = CommerceInput.Text(input.Name, 80, "profile name");
-        CommerceInput.CheckUnit(input.Unit);
-        profile.Unit = input.Unit;
-        profile.ValuesJson = CommerceInput.Measurements(input.Values);
+        var updated = MeasurementRecords.Update(profile.Id, id.HasValue ? ToView(profile) : null, input, clock.GetUtcNow().UtcDateTime);
+        profile.Name = updated.Name;
+        profile.Wearer = updated.Wearer;
+        profile.Unit = updated.Unit;
+        profile.ValuesJson = JsonSerializer.Serialize(updated.Values);
+        profile.ConfirmedAtUtc = updated.ConfirmedAtUtc;
+        profile.HistoryJson = JsonSerializer.Serialize(updated.History);
         if (!id.HasValue)
         {
             db.MeasurementProfiles.Add(profile);
         }
 
-        await db.SaveChangesAsync(ct);
+        await MeasurementRecords.SaveAsync(db, ct);
         return ToView(profile);
     }
 
@@ -102,5 +106,6 @@ public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILo
         ?? throw CommerceInput.NotFound();
 
     private static MeasurementView ToView(MeasurementProfile profile) =>
-        new(profile.Id, profile.Name, profile.Unit, CommerceInput.ReadMeasurements(profile.ValuesJson));
+        new(profile.Id, profile.Name, profile.Unit, CommerceInput.ReadMeasurements(profile.ValuesJson),
+            profile.Wearer, profile.ConfirmedAtUtc, JsonSerializer.Deserialize<MeasurementVersion[]>(profile.HistoryJson)!);
 }

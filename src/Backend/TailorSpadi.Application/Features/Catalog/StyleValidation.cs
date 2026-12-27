@@ -102,6 +102,18 @@ internal static class StyleValidation
             }
         }
 
+        if (details.FabricProvider is not ("customer" or "tailor" or "undecided")
+            || details.FabricPrice is { } fabric && (details.FabricProvider != "tailor" || !ValidPrice(fabric)
+                || details.Price is null || fabric > details.Price))
+        {
+            throw Error("fabricPrice", "Choose a fabric provider and keep fabric cost within the total price.");
+        }
+
+        if (details.MeasurementGuide is { } guide && (guide.Length > 1000 || guide.Contains('\0')))
+        {
+            throw Error("measurementGuide", "Keep measurement instructions within 1000 characters.");
+        }
+
         string[] required = details.RequiredMeasurements ?? [];
         if (required.Length > 32 || !ValidNames(required))
         {

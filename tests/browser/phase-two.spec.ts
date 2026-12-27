@@ -1,103 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
+import { expectFitsViewport, openShop, ShopApi, signIn, type StyleDraft } from './shop-fixture';
 
-const phone = '+2348012345678';
 const shirt = 'Linen Senator';
-
-interface StyleDraft {
-  id: string;
-  version: number;
-  draft: Record<string, unknown>;
-}
-
-// Use the browser's trusted HTTPS connection and wildcard localhost resolution for API setup as well as UI.
-class ShopApi {
-  token = '';
-
-  constructor(readonly page: Page) {}
-
-  async send<T = unknown>(method: string, path: string, data?: unknown, image?: string): Promise<T> {
-    return await this.page.evaluate(
-      async ({ method, path, data, image, token }) => {
-        const headers = new Headers();
-        if (token) headers.set('Authorization', 'Bearer ' + token);
-        let body: FormData | string | undefined;
-        if (image) {
-          const bytes = Uint8Array.from(atob(image), (character) => character.charCodeAt(0));
-          body = new FormData();
-          body.append('file', new Blob([bytes], { type: 'image/png' }), 'shirt.png');
-        } else if (data !== undefined) {
-          headers.set('Content-Type', 'application/json');
-          body = JSON.stringify(data);
-        }
-        const response = await fetch(path, { method, headers, body, credentials: 'omit' });
-        if (!response.ok) throw new Error(method + ' ' + path + ' returned ' + response.status);
-        const text = await response.text();
-        return text ? JSON.parse(text) : null;
-      },
-      { method, path, data, image, token: this.token },
-    );
-  }
-
-  async login(email: string, password: string) {
-    this.token = '';
-    this.token = (
-      await this.send<{ accessToken: string }>('POST', '/api/auth/login', { email, password })
-    ).accessToken;
-  }
-}
-
-async function openShop(
-  api: ShopApi,
-  baseURL: string,
-  email: string,
-  password: string,
-  businessName: string,
-) {
-  await api.page.goto(baseURL);
-  await api.send('POST', '/api/auth/register-tailor', {
-    firstName: 'Studio',
-    lastName: 'Owner',
-    email,
-    phone,
-    password,
-    confirmPassword: password,
-  });
-  await api.login(email, password);
-  const details = await api.send<{ draftId: string }>('PUT', '/api/onboarding/business', {
-    businessName,
-    description: 'Made-to-measure linen garments.',
-    phone,
-    whatsApp: phone,
-    email,
-    address: '12 Test Lane',
-    city: 'Lagos',
-    state: 'Lagos',
-    country: 'Nigeria',
-  });
-  await api.send('PUT', '/api/onboarding/branding', { primaryColor: '#302f2a', secondaryColor: '#d9bd8e' });
-  const complete = await api.send<{ subdomain: string }>('POST', '/api/onboarding/complete', {
-    draftId: details.draftId,
-    slugBase: null,
-  });
-  const shop = new URL(baseURL);
-  shop.hostname = complete.subdomain + '.' + shop.hostname;
-  await api.page.goto(shop.origin);
-  await api.login(email, password);
-  return shop.origin;
-}
-
-async function signIn(page: Page, url: string, email: string, password: string) {
-  await page.goto(url);
-  await page.getByLabel('Email', { exact: true }).fill(email);
-  await page.getByLabel('Password', { exact: true }).fill(password);
-  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-}
-
-async function expectFitsViewport(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
-}
 
 test('publish a garment, browse on mobile, then review a measured cart on a second device', async ({
   browser,
@@ -187,7 +93,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await studio.getByRole('button', { name: 'Preview', exact: true }).click();
     await expect(studio.getByRole('heading', { name: 'Mobile preview' })).toBeVisible();
     await studio.getByRole('button', { name: 'Style page', exact: true }).click();
-    await expect(studio.getByText('Measurements required before you place your order.')).toBeVisible();
+    await expect(studio.getByText('Measurements are needed before sewing starts. You can provide them later.')).toBeVisible();
     const previewPhoto = studio.locator('.studio-phone img').first();
     await expect
       .poll(() => previewPhoto.evaluate((node) => (node as HTMLImageElement).naturalWidth))
@@ -211,6 +117,8 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await browseStyles.hover();
     await expect(browseStyles).toHaveCSS('text-decoration-line', 'none');
     await browseStyles.click();
+    // Both pages contain two garment cards. Wait for the catalog before measuring.
+    await expect(page.getByRole('heading', { name: 'Browse styles', level: 1 })).toBeVisible();
     const cards = page.locator('.garment-card');
     await expect(cards).toHaveCount(2);
     const boxes = await Promise.all([cards.nth(0).boundingBox(), cards.nth(1).boundingBox()]);
@@ -238,7 +146,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
       .filter({ has: page.getByRole('heading', { name: shirt }) })
       .click();
     await expect(page.getByRole('button', { name: /Cream.*Unavailable/ })).toHaveCount(0);
-    await expect(page.getByText('Measurements required before you place your order.')).toBeVisible();
+    await expect(page.getByText('Measurements are needed before sewing starts. You can provide them later.')).toBeVisible();
     const publicUrl = page.url();
     const inquiry = await page.getByRole('link', { name: 'Contact the tailor' }).getAttribute('href');
     const message = new URL(inquiry!).searchParams.get('text');
@@ -281,7 +189,7 @@ test('publish a garment, browse on mobile, then review a measured cart on a seco
     await page.getByRole('button', { name: 'Create profile' }).click();
     await page.getByLabel('Profile name').fill('My shirts');
     await page.getByLabel('Measurement unit').selectOption('in');
-    await page.getByLabel('Length (in)', { exact: true }).fill('38');
+    await page.getByRole('textbox', { name: 'Length (in) · Chest' }).fill('38');
     await page.getByRole('button', { name: 'Save profile' }).click();
     await expect(page.getByText(/Chest.*38 in/)).toBeVisible();
     await page.getByLabel('Instructions for this garment').fill('Add a chest pocket');

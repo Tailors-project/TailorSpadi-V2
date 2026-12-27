@@ -10,6 +10,9 @@ public sealed class WalkInCustomer : ITenantOwned
     public string Name { get; set; } = string.Empty;
     public string Phone { get; set; } = string.Empty;
     public string Email { get; set; } = string.Empty;
+    public string WearersJson { get; set; } = "[]";
+    public DateTime? ConfirmedAtUtc { get; set; }
+    public string HistoryJson { get; set; } = "[]";
     public string Unit { get; set; } = "cm";
     public string MeasurementsJson { get; set; } = "{}";
 }

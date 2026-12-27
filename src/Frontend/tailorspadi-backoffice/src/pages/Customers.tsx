@@ -2,67 +2,79 @@ import { Link, useParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
-import { useAuth } from 'tailorspadi-shared';
+import { useAuth, History, LengthInput, convertLength, lengthValue, confirmLengths, measurementDue,
+  useMeasurementSettings, TemplatePicker, type Version, type Wearer, type Unit } from 'tailorspadi-shared';
 import { problemText } from '../catalog/catalog';
 import { useUnsavedChanges } from '../catalog/useUnsavedChanges';
 
-interface Customer {
+export interface Customer {
   id: string;
   name: string;
   email: string | null;
   phone: string | null;
   kind: 'member' | 'walk-in';
   unit: 'cm' | 'in' | null;
+  wearers?: Wearer[];
+  history?: Version[];
+  confirmedAtUtc?: string | null;
   measurements: Record<string, number>;
 }
 const customersPath = '/backoffice/customers';
 
-function WalkInEditor({ customer, close }: { customer?: Customer; close: () => void }) {
+function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close: () => void; wearer?: Wearer | 'new' }) {
+  const settings = useMeasurementSettings().data;
+  const profile = wearer && wearer !== 'new' ? wearer : undefined;
+  const values = wearer ? profile?.values : customer?.measurements;
+  const sourceUnit = wearer ? profile?.unit : customer?.unit;
+  const confirmed = wearer ? profile?.confirmedAtUtc : customer?.confirmedAtUtc;
   const client = useQueryClient();
   const { api } = useAuth();
   const { register, handleSubmit, formState: { isDirty } } = useForm({
     defaultValues: {
-      name: customer?.name ?? '',
+      name: wearer ? profile?.wearer ?? '' : customer?.name ?? '',
+      label: profile?.name ?? '',
       email: customer?.email ?? '',
       phone: customer?.phone ?? '',
     },
   });
-  const [unit, setUnit] = useState<'cm' | 'in'>(customer?.unit ?? 'cm');
-  const [fields, setFields] = useState(() =>
-    Object.entries(customer?.measurements ?? {}).map(([name, amount]) => ({ name, value: String(amount) })),
+  const [confirm, setConfirm] = useState(false);
+  const [chosen, setUnit] = useState<Unit>();
+  const unit = chosen ?? settings?.unit ?? sourceUnit ?? 'in';
+  const [fields, setFields] = useState<{ name: string; value: string; unit: Unit }[]>(() =>
+    Object.entries(values ?? {}).map(([name, amount]) => ({ name, value: String(amount), unit: sourceUnit ?? unit })),
   );
   const [error, setError] = useState('');
-  const original = Object.entries(customer?.measurements ?? {});
-  useUnsavedChanges(isDirty || unit !== (customer?.unit ?? 'cm') || fields.length !== original.length ||
+  const original = Object.entries(values ?? {});
+  useUnsavedChanges(isDirty || fields.length !== original.length ||
     fields.some(({ name, value }, index) => name !== original[index][0] || value !== String(original[index][1])));
-  function changeUnit(next: 'cm' | 'in') {
-    if (next === unit) return;
-    const factor = next === 'cm' ? 2.54 : 1 / 2.54;
-    setFields((current) =>
-      current.map((field) => ({
-        ...field,
-        value: field.value ? String(Number((Number(field.value) * factor).toFixed(4))) : '',
-      })),
-    );
-    setUnit(next);
-  }
   const save = useMutation({
-    mutationFn: async (details: { name: string; email: string; phone: string }) => {
+    mutationFn: async (details: { name: string; email: string; phone: string; label: string }) => {
       const measurements: Record<string, number> = Object.create(null);
       const names = new Set<string>();
+      const storedUnit = fields.every(field => field.unit === sourceUnit) ? sourceUnit ?? unit : unit;
       for (const field of fields) {
         const key = field.name.trim();
-        if (!key || !(Number(field.value) > 0) || names.has(key.toLowerCase())) {
+        if (!key || !(lengthValue(field.value) > 0) || names.has(key.toLowerCase())) {
           throw new Error('Give each measurement a distinct name and a value greater than zero.');
         }
-        measurements[key] = Number(field.value);
+        measurements[key] = convertLength(lengthValue(field.value), field.unit, storedUnit);
         names.add(key.toLowerCase());
       }
+      if (!confirmLengths(measurements, storedUnit)) throw new Error('Check the values or measurement unit before saving.');
+      const verification = { confirm, expectedConfirmation: confirmed, expectUndated: confirmed === null };
+      if (wearer && customer) {
+        const path = customersPath + '/' + customer.id + '/wearers';
+        const data = { wearer: details.name, name: details.label, values: measurements, unit: storedUnit, ...verification };
+        if (profile) await api.put(path + '/' + profile.id, data);
+        else await api.post(path, data);
+        return;
+      }
       const body = {
+        ...verification,
         name: details.name.trim(),
         email: details.email.trim() || null,
         phone: details.phone.trim() || null,
-        unit,
+        unit: storedUnit,
         measurements,
       };
       if (customer) await api.put(customersPath + '/' + customer.id, body);
@@ -74,7 +86,7 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
     },
     onError: (caught) =>
       setError(
-        caught instanceof Error && caught.message.startsWith('Give each measurement')
+        caught instanceof Error && /^(Give each measurement|Check the values)/.test(caught.message)
           ? caught.message
           : problemText(caught),
       ),
@@ -87,13 +99,13 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
         save.mutate(data);
       })}
     >
-      <h2>{customer ? 'Edit ' + customer.name : 'New walk-in customer'}</h2>
+      <h2>{wearer ? 'Wearer profile' : customer ? 'Edit ' + customer.name : 'New walk-in customer'}</h2>
       <fieldset disabled={save.isPending}>
         <label>
-          Customer name
+          {wearer ? 'Wearer’s full name' : 'Customer name'}
           <input autoFocus required maxLength={160} autoComplete="off" {...register('name', { required: true })} />
         </label>
-        <div className="studio-fields">
+        {wearer ? <label>Profile label (optional)<input {...register('label')} maxLength={80} placeholder="e.g. Daughter" /></label> : <div className="studio-fields">
           <label>
             Phone
             <input type="tel" {...register('phone')} />
@@ -102,12 +114,16 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
             Email
             <input type="email" {...register('email')} />
           </label>
-        </div>
+        </div>}
         <h3>Walk-in measurements</h3>
         <p className="studio-hint">Only this shop can access these measurements.</p>
+        <TemplatePicker settings={settings} apply={template => {
+          const missing = template.fields.filter(name => !fields.some(field => field.name.toLowerCase() === name.toLowerCase()));
+          setFields([...fields, ...missing.map(name => ({ name, value: '', unit }))]);
+        }} />
         <label>
           Measurement unit
-          <select value={unit} onChange={(e) => changeUnit(e.target.value as 'cm' | 'in')}>
+          <select value={unit} onChange={(e) => setUnit(e.target.value as 'cm' | 'in')}>
             <option value="cm">Centimetres</option>
             <option value="in">Inches</option>
           </select>
@@ -125,20 +141,10 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
                 }}
               />
             </label>
-            <label>
-              Value ({unit})
-              <input
-                type="number"
-                min=".0001"
-                step="any"
-                required
-                value={field.value}
-                onChange={(e) => {
-                  const value = e.target.value;
-                  setFields((current) => current.map((item, i) => (i === index ? { ...item, value } : item)));
-                }}
-              />
-            </label>
+            <LengthInput field={field.name || 'measurement ' + (index + 1)} label={'Value (' + unit + ')'} required unit={unit}
+              value={field.unit === unit || !Number.isFinite(lengthValue(field.value)) ? field.value :
+                String(convertLength(lengthValue(field.value), field.unit, unit))}
+              change={value => setFields(current => current.map((item, i) => i === index ? { ...item, value, unit } : item))} />
             <button
               type="button"
               onClick={() => setFields((current) => current.filter((_, i) => i !== index))}
@@ -147,9 +153,13 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
             </button>
           </div>
         ))}
-        <button type="button" onClick={() => setFields((current) => [...current, { name: '', value: '' }])}>
+        <button type="button" onClick={() => setFields((current) => [...current, { name: '', value: '', unit }])}>
           Add measurement
         </button>
+        {original.length > 0 && measurementDue(confirmed) && <label className="studio-check">
+          <input type="checkbox" checked={confirm} onChange={e => setConfirm(e.target.checked)} />
+          I confirm these measurements are up to date
+        </label>}
         {error && (
           <p className="studio-error" role="alert">
             {error}
@@ -157,7 +167,7 @@ function WalkInEditor({ customer, close }: { customer?: Customer; close: () => v
         )}
         <div className="studio-actions studio-form-end">
           <button className="studio-primary" type="submit">
-            Save customer
+            {wearer ? 'Save wearer' : 'Save customer'}
           </button>
           <button type="button" onClick={close}>
             Cancel
@@ -252,6 +262,8 @@ export function CustomerDetail() {
   const { kind, id } = useParams();
   const { api } = useAuth();
   const [editing, setEditing] = useState(false);
+  const [wearer, setWearer] = useState<Wearer | 'new'>();
+  const unit = useMeasurementSettings(kind === 'walk-in').data?.unit ?? 'in';
   const query = useQuery({
     queryKey: ['backoffice', 'customers', 'detail', kind, id],
     queryFn: async ({ signal }) => (await api.get<Customer>(`${customersPath}/${kind}/${id}`, { signal })).data,
@@ -268,11 +280,15 @@ export function CustomerDetail() {
             <h1>{person.name}</h1>
             <p>{person.kind === 'walk-in' ? 'Walk-in customer' : 'Shop member'}</p>
           </div>
-          {person.kind === 'walk-in' && !editing && (
-            <button className="studio-primary" onClick={() => setEditing(true)}>Edit customer</button>
+          {person.kind === 'walk-in' && !editing && !wearer && (
+            <div className="order-heading">
+              <Link className="studio-primary" to={'/backoffice/orders/new?customer=' + person.id}>New order</Link>
+              <button onClick={() => setEditing(true)}>Edit customer</button>
+            </div>
           )}
         </header>
-        {editing && person.kind === 'walk-in' ? <WalkInEditor key={person.id} customer={person} close={() => setEditing(false)} /> : (
+        {wearer && person.kind === 'walk-in' ? <WalkInEditor customer={person} wearer={wearer} close={() => setWearer(undefined)} /> :
+          editing && person.kind === 'walk-in' ? <WalkInEditor key={person.id} customer={person} close={() => setEditing(false)} /> : (
           <div className="customer-details">
             <section className="studio-panel">
               <h2>Contact details</h2>
@@ -285,9 +301,21 @@ export function CustomerDetail() {
               <h2>Walk-in measurements</h2>
               {Object.keys(person.measurements).length ? <dl>
                 {Object.entries(person.measurements).map(([name, amount]) => (
-                  <div key={name}><dt>{name}</dt><dd>{amount} {person.unit}</dd></div>
+                  <div key={name}><dt>{name}</dt><dd>{convertLength(amount, person.unit ?? unit, unit)} {unit}</dd></div>
                 ))}
               </dl> : <p>No measurements recorded yet.</p>}
+              {Object.keys(person.measurements).length > 0 && measurementDue(person.confirmedAtUtc) && <p>Review and save to confirm these measurements.</p>}
+              <History versions={person.history} unit={unit} />
+              <h2>Other wearers</h2>
+              {person.wearers?.map(row => <section key={row.id}>
+                <h3>{row.wearer} {row.name && ' · ' + row.name}</h3>
+                {Object.entries(row.values).map(([field, value]) =>
+                  <p key={field}>{field} · {convertLength(value, row.unit, unit)} {unit}</p>)}
+                {measurementDue(row.confirmedAtUtc) && <p>Review and save to confirm these measurements.</p>}
+                <History versions={row.history} unit={unit} />
+                <button onClick={() => setWearer(row)}>Edit wearer</button>
+              </section>)}
+              <button onClick={() => setWearer('new')}>Add wearer</button>
             </section>}
           </div>
         )}
