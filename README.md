@@ -313,9 +313,13 @@ local configuration with `docker compose up -d --wait`; it uses Production mode.
 
 ## Verification
 
-Use the [Phase 3 testing guide](docs/phase-3-testing-guide.md) for the order walkthrough,
-manual payment checks, Mailpit setup and responsive tests. Record results in the
-[Phase 3 test tracker](docs/phase-3-test-tracker.xlsx).
+Save a separate copy of each phase's Excel tracker for every test run.
+
+| Phase | Scope | Instructions | Results |
+| --- | --- | --- | --- |
+| 1 | Setup, sign-in and shop onboarding | [Phase 1 guide](docs/phase-1-testing-guide.md) | [Phase 1 tracker](docs/phase-1-test-tracker.xlsx) |
+| 2 | Storefront, styles, measurements and cart | [Phase 2 guide](docs/phase-2-testing-guide.md) | [Phase 2 tracker](docs/phase-2-test-tracker.xlsx) |
+| 3 | Orders, manual payments, fulfilment, email and responsive testing | [Phase 3 guide](docs/phase-3-testing-guide.md) | [Phase 3 tracker](docs/phase-3-test-tracker.xlsx) |
 
 ```powershell
 dotnet restore TailorSpadi.sln --locked-mode
