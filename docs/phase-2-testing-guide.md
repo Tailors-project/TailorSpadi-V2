@@ -2,6 +2,8 @@
 
 Use this guide to verify the journey from an empty tailor shop to a customer reviewing a measured cart. Phase 2 ends at **Review your garments**. Order submission and production tracking begin in Module 6. [Project master plan](TailorSpadi_Master_Plan.md)
 
+Save a copy of the [Phase 2 tracker](phase-2-test-tracker.xlsx). Fill in **Run**, then follow **Cases** in order. After 5.5, run V01 and V02 before changing the shirt price. Stop at garment review. Use fictional details and close contact drafts without sending.
+
 ## Prepare the environment
 
 1. Follow the [Windows local setup](../README.md#local-setup-windows--powershell), including HTTPS setup and the database migration. Open `https://tailorspadi.localhost:8443/health/ready` and confirm it returns HTTP 200. The default local image store is sufficient.
@@ -45,6 +47,13 @@ Keep **Linen Senator** published in A at 18,000 and available to order until ste
 
 ## Mobile and desktop pass
 
+After 5.5, use a separate test customer for each width to preserve the two-shirt cart. Return to the original customer for 5.6.
+
+| ID | What to do | What to check |
+| --- | --- | --- |
+| V01 | At 390 px, browse the catalog, select a style, add it and reach garment review. | Two cards fit per row. Long names wrap. Photo and cart controls work without sideways scrolling. Shop branding matches. |
+| V02 | Repeat at 1280 px. Compare the homepage, style page and backoffice. | Both photos and measurement fields are readable. Shop branding matches throughout. |
+
 Repeat the browse, select, add-to-cart and review journey at **390 px** and **1280 px** viewport widths while the styles are published. On mobile, check that two catalog cards fit per row, long names wrap, photo controls are tappable and the cart actions remain reachable without horizontal scrolling. On desktop, check that both photos and measurement fields are readable. Compare the shop identity on the homepage, style detail and backoffice screens.
 
 ## Automated verification
@@ -62,7 +71,7 @@ The [browser journey](../tests/browser/phase-two.spec.ts) verifies publication, 
 
 ## Regression checks after the independent review
 
-Run the following against the rebuilt local stack. Run the database and browser suites sequentially on machines with limited memory.
+For R01 to R05, use fresh test data with published styles. Run the following against the rebuilt local stack. Run the database and browser suites sequentially on machines with limited memory.
 
 ```powershell
 dotnet test tests/TailorSpadi.IntegrationTests --no-build --filter "FullyQualifiedName~CatalogApiTests|FullyQualifiedName~CommerceApiTests|FullyQualifiedName~CartJourneyTests|FullyQualifiedName~CloudinaryFileStorageTests"
@@ -71,11 +80,11 @@ npm run test:e2e -- tests/browser/cart-recovery.spec.ts tests/browser/sign-in-de
 
 | Area | Reproduction and expected recovery |
 | --- | --- |
-| Garment notes | Type instructions without saving. Review should be unavailable until you save or discard. Simulate a conflicting edit from another device. The text should survive the conflict and a retry should use the refreshed cart revision. |
-| Cart limits | Merge one guest shirt with 999 identical saved shirts. Both lines should remain editable. When a merge would exceed 200 lines, the saved cart should open so the shopper can remove a line and retry. |
-| Measurement profiles | Edit two different profiles in succession. Each editor should show the selected profile's values. Delete the edited profile and verify that its editor closes. A duplicate measurement added by mistake should remain removable. |
-| Photos | Fail a batch upload midway. The editor should offer retry or skip before preview and publication. Publish twelve photo-less garments after a photographed style and verify the older photo remains in the gallery. Draft-only photos must stay private. |
-| Slow login | Delay a successful sign-in response to 16 seconds. The browser should send one login request and return to the requested cart. |
+| R01 · Garment notes | Type instructions without saving. Review should be unavailable until you save or discard. Simulate a conflicting edit from another device. The text should survive the conflict and a retry should use the refreshed cart revision. |
+| R02 · Cart limits | Merge one guest shirt with 999 identical saved shirts. Both lines should remain editable. When a merge would exceed 200 lines, the saved cart should open so the shopper can remove a line and retry. |
+| R03 · Measurement profiles | Edit two different profiles in succession. Each editor should show the selected profile's values. Delete the edited profile and verify that its editor closes. A duplicate measurement added by mistake should remain removable. |
+| R04 · Photos | Fail a batch upload midway. The editor should offer retry or skip before preview and publication. Publish twelve photo-less garments after a photographed style and verify the older photo remains in the gallery. Draft-only photos must stay private. |
+| R05 · Slow login | Delay a successful sign-in response to 16 seconds. The browser should send one login request and return to the requested cart. |
 
 The storefront adds the published garment directly. Shoppers can specify preferences in the garment instructions. Historical option selections remain readable. Order placement and final validation belong to Module 6.
 
