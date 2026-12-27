@@ -1,17 +1,18 @@
 using System.Net;
 using System.Net.Mail;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Hosting;
 using TailorSpadi.Application.Abstractions;
 
 namespace TailorSpadi.Infrastructure.Email;
 
-public sealed class SmtpEmailSender(IConfiguration configuration) : IEmailSender
+public sealed class SmtpEmailSender(IConfiguration configuration, IHostEnvironment environment) : IEmailSender
 {
     public async Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         using var client = new SmtpClient(configuration["Email:Host"], configuration.GetValue("Email:Port", 587))
         {
-            EnableSsl = true
+            EnableSsl = !(environment.IsDevelopment() && configuration["Email:Host"] == "mailpit")
         };
         if (configuration["Email:Username"] is { Length: > 0 } user)
         {

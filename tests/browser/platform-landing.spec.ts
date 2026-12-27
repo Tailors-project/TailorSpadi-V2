@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectFitsViewport } from './shop-fixture';
 
 test('featured styles rotate and keep manual playback settings when the feed refreshes', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
@@ -13,6 +14,7 @@ test('featured styles rotate and keep manual playback settings when the feed ref
   await page.goto('/');
   const hero = page.locator('.hero-gallery');
   await expect(hero.locator('figcaption')).toContainText('Linen tunic');
+  await expectFitsViewport(page);
   await expect(hero.locator('.hero-portrait a')).toHaveAttribute('href', /\/styles\/linen-tunic$/);
   await page.clock.fastForward(7000);
   await expect(hero.locator('figcaption')).toContainText('Forest Embroidered Agbada');

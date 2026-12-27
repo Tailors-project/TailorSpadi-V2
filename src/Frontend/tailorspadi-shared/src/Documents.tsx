@@ -37,11 +37,14 @@ export default function Documents({ management, path }: { management: boolean; p
     {query.isError && <p role="alert">Document unavailable. Check your shop and account.
       <button onClick={() => void query.refetch()}>Retry</button>
     </p>}
-    {query.isSuccess && !query.isFetching && <Preview key={url} records={query.data.records} images={query.data.images} management={management} orderId={id} />}
+    {query.data && <Preview key={url} records={query.data.records} images={query.data.images}
+      unavailable={query.isFetching || query.isError} management={management} orderId={id} />}
   </section>;
 }
 
-function Preview({ records, images, management, orderId }: { records: DocumentRecord[]; images: string[]; management: boolean; orderId?: string }) {
+function Preview({ records, images, management, orderId, unavailable }: {
+  records: DocumentRecord[]; images: string[]; management: boolean; orderId?: string; unavailable: boolean;
+}) {
   const tenant = useTenant();
   const kind = records[0].kind;
   const settings = useMeasurementSettings(kind === 'sheet');
@@ -51,8 +54,16 @@ function Preview({ records, images, management, orderId }: { records: DocumentRe
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(false);
   const date = dateLabel(shopToday());
+  // Keep the selected reprint across background refreshes, even when payment history is hidden.
+  if (unavailable) return null;
+  const selected = records.map((record, i) => versions[i] == null
+    ? record.versions.at(-1)
+    : record.versions.find(v => v.version === versions[i]));
+  if (selection.some(i => !selected[i])) return <p role="alert">A selected version is no longer available.
+    <button onClick={() => setVersions({})}>Show current versions</button>
+  </p>;
   const papers = records.flatMap((record, i) => selection.includes(i)
-    ? [paper(record, record.versions[versions[i] ?? -1] ?? record.versions.at(-1)!, tenant, images, settings.data?.unit)] : []);
+    ? [paper(record, selected[i]!, tenant, images, settings.data?.unit)] : []);
   const current = papers[0];
   async function download() {
     setBusy(true);
@@ -67,7 +78,12 @@ function Preview({ records, images, management, orderId }: { records: DocumentRe
     }
   }
 
-  if (kind === 'sheet' && settings.isPending) return <p role="status">Loading shop units…</p>;
+  if (kind === 'sheet') {
+    if (settings.isFetching || settings.isPending) return <p role="status">Loading shop units…</p>;
+    if (settings.isError) return <p role="alert">Could not confirm the shop’s measurement unit.
+      <button onClick={() => void settings.refetch()}>Retry</button>
+    </p>;
+  }
   return <>
     {kind !== 'confirmation' && <fieldset className="order-panel">
       <legend>{kind === 'label' ? 'Choose labels' : 'Choose garments'}</legend>
@@ -88,9 +104,9 @@ function Preview({ records, images, management, orderId }: { records: DocumentRe
     {records.map((record, i) => record.versions.length > 1 && selection.includes(i) &&
       <details className="order-panel" key={i} open={versions[i] != null}>
         <summary>Version history · {record.versions[0].content.number}</summary>
-        {record.versions.map((v, index) => <label className="design-check" key={index}>
-          <input type="radio" name={'version-' + i} checked={(versions[i] ?? record.versions.length - 1) === index}
-            onChange={() => setVersions({ ...versions, [i]: index })} />
+        {record.versions.map(v => <label className="design-check" key={v.version}>
+          <input type="radio" name={'version-' + i} checked={selected[i]?.version === v.version}
+            onChange={() => setVersions({ ...versions, [i]: v.version })} />
           <span>V{v.version} · {v.superseded ? 'Superseded' : 'Current'} · {v.action}
             <br /><small>{v.by} · {new Date(v.atUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</small>
             {v.actor && <small className="d-block">Account {v.actor}</small>}

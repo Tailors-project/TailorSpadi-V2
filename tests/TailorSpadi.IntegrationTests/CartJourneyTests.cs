@@ -1,7 +1,12 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.DependencyInjection;
 using TailorSpadi.Application.Features.Catalog;
 using TailorSpadi.Application.Features.Commerce;
+using TailorSpadi.Infrastructure.Persistence;
 using TailorSpadi.IntegrationTests.Support;
 
 namespace TailorSpadi.IntegrationTests;
@@ -250,7 +255,7 @@ public sealed class CartJourneyTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, settings, buyer)).Status);
         var defaults = Read<MeasurementSettings>(await App.GetAsync(host, settings, owner));
         Assert.Equal("in", defaults.Unit);
-        Assert.True(defaults.ReviewNeeded);
+        Assert.False(defaults.ReviewNeeded);
         Assert.NotEmpty(defaults.Templates);
         var update = defaults with { Unit = "cm", Templates = [new("Shirt", ["Chest"], null), new("Top", ["chest"], null)] };
         var saved = Read<MeasurementSettings>(await App.PutAsync(host, settings, update, owner));
@@ -308,6 +313,63 @@ public sealed class CartJourneyTests(PostgresFixture postgres) : DatabaseTestBas
         Assert.Equal("in", Read<MeasurementSettings>(await App.GetAsync(otherHost, settings, otherOwner)).Unit);
         Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync(otherHost, path, values, otherOwner)).Status);
         Assert.Equal(HttpStatusCode.NotFound, (await App.PutAsync(otherHost, garment, receipt, otherOwner)).Status);
+    }
+
+    [Fact]
+    public async Task PhaseThreeUpgradePreservesMeasuredCartAndOnlyRequestsOneSettingsReview()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        string buyer = (await App.LoginAsync(host, await App.RegisterCustomerAsync(host))).AccessToken;
+        var shirt = await PublishAsync(host, owner, StyleDetails.Empty with
+        {
+            Name = "Legacy shirt", Price = 18000, RequiredMeasurements = ["Chest"]
+        });
+        var profile = Read<MeasurementView>(await App.PostAsync(host, "/api/customer/measurements",
+            new { name = "Work", unit = "cm", values = new { Chest = 81.28m } }, buyer));
+        var cart = Read<CartView>(await App.PostAsync(host, Items,
+            new { styleId = shirt.Id, quantity = 2, profileId = profile.Id, instructions = "Add a pocket" }, buyer, cookieGuard: true));
+        var line = Assert.Single(cart.Items);
+        Assert.Equal(81.28m, line.Measurements["Chest"]);
+
+        // Recreate the pre-order schema in this test's disposable database, including the old style JSON.
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        await db.GetService<IMigrator>().MigrateAsync("20261216090000_NigerianLocations");
+        await db.Database.ExecuteSqlRawAsync("""
+            UPDATE "CatalogStyles" SET
+                "PublishedJson" = ("PublishedJson"::jsonb - 'fabricProvider' - 'FabricProvider')::text,
+                "DraftJson" = ("DraftJson"::jsonb - 'fabricProvider' - 'FabricProvider')::text
+            """);
+        await db.Database.MigrateAsync();
+
+        const string settings = "/api/backoffice/measurement-settings";
+        const string orders = "/api/backoffice/orders";
+        var defaults = Read<MeasurementSettings>(await App.GetAsync(host, settings, owner));
+        Assert.True(defaults.ReviewNeeded);
+        Assert.Equal("in", defaults.Unit);
+        Assert.Equal(3, defaults.Templates.Length);
+        var payments = Read<PaymentDashboard>(await App.GetAsync(host, orders + "/payments", owner));
+        Assert.True(payments.Settings.Enabled);
+        Assert.Null(payments.Settings.DefaultPercent);
+        var methods = Read<FulfillmentSettings>(await App.GetAsync(host, orders + "/fulfillment", owner));
+        Assert.True(methods.Pickup);
+        Assert.False(methods.Delivery);
+        Read<MeasurementSettings>(await App.PutAsync(host, settings, defaults, owner));
+        await db.Database.MigrateAsync();
+        var reviewed = Read<MeasurementSettings>(await App.GetAsync(host, settings, owner));
+        Assert.False(reviewed.ReviewNeeded);
+        Assert.Equal(defaults.Templates.Select(t => t.Name), reviewed.Templates.Select(t => t.Name));
+        var restored = Read<CartView>(await App.GetAsync(host, Cart, buyer));
+        Assert.Equal(36000, restored.Total);
+        var item = Assert.Single(restored.Items);
+        Assert.Equal(line.Id, item.Id);
+        Assert.Equal(profile.Id, item.ProfileId);
+        Assert.Equal("cm", item.Unit);
+        Assert.Equal(81.28m, item.Measurements["Chest"]);
+        Assert.Equal("Add a pocket", item.Instructions);
+        Assert.Equal("undecided", item.FabricProvider);
     }
 
     private async Task<ManagedStyle> PublishAsync(string host, string owner, StyleDetails details, ManagedStyle? style = null)

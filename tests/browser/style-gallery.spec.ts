@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { expectFitsViewport } from './shop-fixture';
 
 test('the style gallery rotates independently of the login form', async ({ page }) => {
   await page.clock.install();
@@ -66,6 +67,7 @@ test('admin can preview a file and publish its caption and position', async ({ p
   await page.goto('/admin/style-gallery');
   await page.getByLabel('Outfit photo').setInputFiles('src/Frontend/tailorspadi-shared/public/style-gallery/ivory-senator.webp');
   await expect(page.getByAltText('Selected outfit')).toBeVisible();
+  await expectFitsViewport(page);
   await page.getByLabel('Style name').fill(slide.name);
   await page.getByLabel('Photo description').fill(slide.alt);
   await page.getByRole('button', { name: 'Upload and publish' }).click();

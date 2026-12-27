@@ -78,7 +78,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         string document = mine + "/documents/confirmation";
         var hidden = Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, document, buyer)).Records);
         Assert.Null(Assert.Single(hidden.Versions).Paid);
-        Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = true }, owner));
+        settings = Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = true }, owner));
         Assert.Equal(50000, (await ReloadAsync()).Payments!.Order.Balance.Paid);
         var discount = new ChangeInput(Guid.NewGuid(), corrected.Revision, "Discount", Amount: 10000);
         view = Read<OrderView>(await App.PostAsync(host, order + "/changes", discount, owner));
@@ -93,7 +93,21 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         Assert.Equal(50000, summary.Month);
         Assert.Equal(0, summary.CustomersOwing);
         Assert.Equal(5000, Assert.Single(summary.Rows).Excess);
-        Assert.Equal(50000, Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, document, buyer)).Records).Versions[^1].Paid);
+        var original = Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, document, buyer)).Records).Versions;
+        Assert.Equal(50000, original[^1].Paid);
+        settings = Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = false }, owner));
+        foreach (var (documentPath, token) in new[] { (document, buyer), (order + "/documents/confirmation", owner) })
+        {
+            var versions = Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, documentPath, token)).Records).Versions;
+            Assert.Equal(new[] { 1, original[^2].Version, original[^1].Version }, versions.Select(row => row.Version));
+            Assert.All(versions, row => Assert.Null(row.Paid));
+            Assert.True(versions[^2].Superseded);
+            Assert.False(versions[^1].Superseded);
+        }
+
+        await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = true }, owner);
+        var restored = Assert.Single(Read<DocumentBatch>(await App.GetAsync(host, document, buyer)).Records).Versions;
+        Assert.Equal(original.Select(row => (row.Version, row.Action, row.Paid)), restored.Select(row => (row.Version, row.Action, row.Paid)));
     }
 
     [Fact]

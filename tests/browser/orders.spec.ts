@@ -3,6 +3,19 @@ import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
 import { expectFitsViewport, openShop, ShopApi, signIn, type StyleDraft } from './shop-fixture';
 
+async function orderEmails(recipient: string): Promise<string[]> {
+  const inbox = 'http://127.0.0.1:8025/api/v1';
+  const response = await fetch(inbox + '/search?query=' + encodeURIComponent('to:' + recipient));
+  expect(response.ok).toBe(true);
+  const { messages }: { messages: { ID: string; Subject: string }[] } = await response.json();
+  const orders = messages.filter(message => message.Subject === 'TailorsPadi order update');
+  return Promise.all(orders.map(async ({ ID }) => {
+    const email = await (await fetch(inbox + '/message/' + ID)).json();
+    expect(email.To.map((to: { Address: string }) => to.Address)).toEqual([recipient]);
+    return email.Text as string;
+  }));
+}
+
 test('submit a measured-later order, review dates and record a walk-in', async ({ browser, page, baseURL }) => {
   const id = randomUUID();
   const owner = 'browser-' + randomUUID() + '@example.test';
@@ -23,7 +36,11 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await api.send('POST', catalog + '/' + draft.id + '/publish', { version: saved.version });
     await page.setViewportSize({ width: 360, height: 820 });
     await page.goto(shop + '/styles');
+    await page.getByRole('heading', { name: 'Linen shirt' }).waitFor();
+    await expectFitsViewport(page);
     await page.getByRole('heading', { name: 'Linen shirt' }).click();
+    await page.getByRole('button', { name: 'Add to cart', exact: true }).waitFor();
+    await expectFitsViewport(page);
     await page.getByRole('button', { name: 'Add to cart', exact: true }).click();
     await page.getByRole('link', { name: 'View cart', exact: true }).click();
     await page.getByRole('button', { name: 'Increase quantity of Linen shirt' }).click();
@@ -45,6 +62,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await page.getByRole('button', { name: 'Place order' }).click();
     await expect(page.getByText('Pending approval', { exact: true })).toBeVisible();
     await expect(page.getByText('Measurements pending · Chest')).toHaveCount(2);
+    await page.getByRole('link', { name: 'Skip to order total and actions' }).click();
+    await expect(page.locator('#order-total')).toBeInViewport();
     await expectFitsViewport(page);
     const studio = await office.newPage();
     await signIn(studio, shop + '/login', owner, password);
@@ -58,6 +77,13 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await studio.screenshot({ path: 'artifacts/order-review.png', fullPage: true });
     await studio.getByRole('button', { name: 'Accept order' }).click();
     await expect(studio.getByRole('status')).toHaveText('Accepted');
+    if (process.env.E2E_MAILPIT) {
+      await expect.poll(() => orderEmails(owner)).toContainEqual(expect.stringContaining('New order'));
+      await expect.poll(() => orderEmails(customer)).toContainEqual(expect.stringContaining('Order accepted'));
+      const accepted = (await orderEmails(customer)).find(text => text.includes('Order accepted'))!;
+      expect(accepted).toContain(page.url().split('#')[0]);
+      expect(accepted).toContain(shop + '/customer/notifications');
+    }
     await studio.locator('section.order-panel').first().getByRole('button', { name: 'Edit measurements and fabric' }).click();
     await studio.getByLabel('Wearer’s full name').fill('Tola Okafor');
     await studio.getByRole('textbox', { name: 'Chest (in)', exact: true }).fill('34 1/8');
@@ -96,9 +122,17 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await page.getByRole('link', { name: 'Back to order' }).click();
 
     await studio.getByRole('link', { name: 'Print documents and labels' }).click();
+    // Start with an empty settings cache to exercise a failed unit lookup.
+    await studio.reload();
     const kind = studio.getByRole('combobox', { name: 'Document type' });
+    const settingsUrl = '**/api/backoffice/measurement-settings';
+    await studio.route(settingsUrl, route => route.fulfill({ status: 503, json: {} }));
     await kind.selectOption('sheet');
     const documents = studio.locator('article.print-page');
+    await expect(studio.getByText(/Could not confirm the shop/)).toBeVisible();
+    await expect(documents).toHaveCount(0);
+    await studio.unroute(settingsUrl);
+    await studio.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(documents).toHaveCount(2);
     await expect(documents.first()).toContainText('Tola Okafor');
     await expect(documents.first()).toContainText('34.125 in');
@@ -110,6 +144,11 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await (await sheetPdf).saveAs('artifacts/6e-sheets.pdf');
     await studio.getByText(/Version history/).first().click();
     await studio.getByRole('radio', { name: /V1 · Superseded/ }).first().check();
+    await studio.route('**/documents/sheet', route => route.fulfill({ status: 503, json: {} }), { times: 1 });
+    await studio.evaluate(() => window.dispatchEvent(new Event('visibilitychange')));
+    await expect(studio.getByText(/Document unavailable/)).toBeVisible();
+    await expect(documents).toHaveCount(0);
+    await studio.getByRole('button', { name: 'Retry', exact: true }).click();
     await expect(documents.first()).toContainText('Superseded');
     await expect(documents.first()).not.toContainText('34.125 in');
     const garmentNumber = await documents.first().locator('.print-number').innerText();
@@ -155,6 +194,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await inbox.getByLabel('Email me order updates').uncheck();
     await expect(inbox.getByLabel('Email me order updates')).toBeEnabled();
     await expect(inbox.getByLabel('Email me order updates')).not.toBeChecked();
+    const emailsBeforeOptOut = process.env.E2E_MAILPIT ? await orderEmails(customer) : [];
     await expectFitsViewport(inbox);
 
     await studio.getByLabel(/Delivery fee/).fill('2000');
@@ -257,6 +297,11 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expect(studio.getByRole('status')).toHaveText('Declined');
     await page.reload();
     await expect(page.getByText(/Fully booked this month/)).toBeVisible();
+    if (process.env.E2E_MAILPIT) {
+      await expect.poll(async () => (await orderEmails(owner)).filter(text => text.includes('New order')).length).toBe(2);
+      expect(await orderEmails(customer)).toEqual(emailsBeforeOptOut);
+    }
+    await expect(page.getByText(/Awaiting customer fabric|Measurements pending/)).toHaveCount(0);
   } finally {
     await Promise.allSettled([office.close(), setup.close()]);
     removeBrowserAccounts(owner, customer);

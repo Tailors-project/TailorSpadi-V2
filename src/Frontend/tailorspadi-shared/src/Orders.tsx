@@ -217,11 +217,13 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
           {management ? 'Print documents and labels' : 'Order confirmation and PDF'}
         </Link>}
       {preferredDate && <p>Preferred completion · {dateLabel(preferredDate)}</p>}
+      {garments.length > 1 && <a className="page-action" href="#order-total">Skip to order total and actions</a>}
       {details.declineReason && <p className="order-panel">Reason for declining · {details.declineReason}</p>}
       {pending && !management && <p>Your tailor will review the order and confirm completion dates.</p>}
       <form onSubmit={event => { event.preventDefault(); if (reviewing) review.mutate(); }}>
         {garments.map(({ number: label, itemIndex, completionDate, preparation, cancelled, onHold, instructions, stage, started, fulfilled }, index) => {
           const item = items[itemIndex];
+          const active = !cancelled && !fulfilled && order.status !== 'Declined' && order.status !== 'Cancelled';
           const current = preparation ?? { ...item, wearer: item.wearer || order.customerName };
           const unit = settings?.unit ?? current.unit ?? 'in';
           const missing = current.requiredMeasurements.filter(field =>
@@ -243,11 +245,11 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
               <p>For {current.wearer} · {fabricLabel(current.fabricProvider)}</p>
               {item.fabricPrice != null && <p>Sewing {price(item.price - item.fabricPrice)} · Fabric {price(item.fabricPrice)}</p>}
               {current.receivedAtUtc ? <p>Fabric received · {new Date(current.receivedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</p>
-                : current.fabricProvider === 'customer' && <p>Awaiting customer fabric</p>}
+                : active && current.fabricProvider === 'customer' && <p>Awaiting customer fabric</p>}
               {current.measurementGuide && <p>{current.measurementGuide}</p>}
               {Object.entries(current.measurements).map(([key, value]) =>
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
-              {!cancelled && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
+              {active && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
               {management && !away.has(index) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
@@ -269,7 +271,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
         {!!order.deliveryFee && <p>Delivery · {price(order.deliveryFee)}</p>}
         {details.discount > 0 && <p>Discount · −{price(details.discount)}</p>}
         {details.charges > 0 && <p>Extra charges · {price(details.charges)}</p>}
-        <div className="order-heading"><strong>Order total</strong><strong>{price(order.total)}</strong></div>
+        <div className="order-heading" id="order-total" tabIndex={-1}><strong>Order total</strong><strong>{price(order.total)}</strong></div>
         {reviewing && <div className="order-panel">
           {declining && <label>Reason shown to the customer
             <textarea autoFocus required maxLength={500} value={reason} onChange={e => setReason(e.target.value)} />

@@ -158,6 +158,16 @@ body a.page-action:focus-visible { outline: 3px solid currentColor; outline-offs
 .order-status[data-status="Pending"] { background: #fff2cf; color: #714600; }
 .order-status[data-status="Declined"] { background: #fcebe7; color: #8d2720; }
 .order-page fieldset, .order-page label { min-width: 0; }
+.order-page #order-total { scroll-margin-top: 6rem; }
+@media (max-width: 48rem) {
+  .order-page :is(select, textarea, input:not([type="checkbox"], [type="radio"])) {
+    min-width: 0;
+    max-width: 100%;
+    font-size: 1rem;
+    scroll-margin-block: 6rem;
+  }
+  .order-page :is(button, summary, .page-action) { min-height: 44px; }
+}
 .order-page input, .order-page textarea, .cart-summary input { max-width: 100%; min-width: 0; }
 .cart-summary form { display: grid; gap: .85rem; min-width: 0; }
 .cart-summary .preparation label, .order-page .preparation label:not(.design-check) { display: grid; min-width: 0; gap: .4rem; }

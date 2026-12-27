@@ -7,6 +7,38 @@ namespace TailorSpadi.IntegrationTests;
 
 public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(postgres)
 {
+    private readonly MutableTimeProvider _clock = new();
+    protected override TimeProvider Clock => _clock;
+
+    [Fact]
+    public async Task RemindersSeparateLocalDatesAndRetainMeasurementBlockers()
+    {
+        const string orders = "/api/backoffice/orders";
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        var person = Read<CustomerEntry>(await App.PostAsync(host, "/api/backoffice/customers",
+            new { name = "Bisi", unit = "in" }, owner));
+        // Anchor the two shop days away from midnight, even on a late-night test run.
+        var now = _clock.GetUtcNow().UtcDateTime;
+        var yesterdayNoon = now.Date.AddDays(-1).AddHours(11);
+        _clock.Advance(yesterdayNoon - now);
+        var yesterday = DateOnly.FromDateTime(yesterdayNoon);
+        int[] offsets = [0, 1, 2, 3, 8, 9];
+        var garments = offsets.Select(day => new WalkInGarment($"Shirt {day}", 5000, yesterday.AddDays(day),
+            null, RequiredMeasurements: ["Chest"], Defer: true)).ToArray();
+        Read<OrderSummary>(await App.PostAsync(host, orders, new WalkInOrderInput(Guid.NewGuid(), person.Id, garments), owner));
+
+        _clock.Advance(TimeSpan.FromDays(1));
+        var queue = Read<WorkshopPage>(await App.GetAsync(host, orders + "/workshop", owner));
+        Assert.Equal(1, queue.Reminders["Overdue"]);
+        Assert.Equal(1, queue.Reminders["Today"]);
+        Assert.Equal(1, queue.Reminders["Tomorrow"]);
+        Assert.Equal(2, queue.Reminders["Upcoming"]);
+        Assert.Null(queue.Rows.Single(row => row.Name == "Shirt 9").Reminder);
+        Assert.All(queue.Rows, row => Assert.Equal("Measurements pending", row.Blocker));
+    }
+
     [Fact]
     public async Task MixedProductionProtectsHeldAndCollectedWorkAndSeparatesAlterations()
     {

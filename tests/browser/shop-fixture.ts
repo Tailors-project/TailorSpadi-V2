@@ -93,5 +93,17 @@ export async function signIn(page: Page, url: string, email: string, password: s
 }
 
 export async function expectFitsViewport(page: Page) {
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+  const original = page.viewportSize()!;
+  const widths = process.env.E2E_RESPONSIVE
+    ? [320, 360, 375, 390, 412, 430, 768, 1024, 1280, 1440, 1920]
+    : [original.width];
+  try {
+    for (const width of widths) {
+      if (page.viewportSize()?.width !== width) await page.setViewportSize({ ...original, width });
+      await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth),
+        { message: `${new URL(page.url()).pathname} overflows at ${width}px`, timeout: 5000 }).toBeLessThanOrEqual(width + 1);
+    }
+  } finally {
+    if (page.viewportSize()?.width !== original.width) await page.setViewportSize(original);
+  }
 }

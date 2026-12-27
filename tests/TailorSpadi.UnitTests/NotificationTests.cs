@@ -22,6 +22,17 @@ public sealed class NotificationTests
         Assert.Empty(OrderAlerts.ForOrder(order, false, false, order.ChangesJson, false));
     }
 
+    [Fact]
+    public void RescheduleIncludesTheNewDateAndCustomerVisibleReason()
+    {
+        var changes = new OrderChanges();
+        changes.Events.Add(Change("Reschedule", 1) with { Date = new(2027, 1, 4), Reason = "Fitting moved" });
+        var order = new ShopOrder { UserId = Guid.NewGuid(), ChangesJson = JsonSerializer.Serialize(changes) };
+        var alert = Assert.Single(OrderAlerts.ForOrder(order, false, false, "{}", false));
+        Assert.False(alert.Management);
+        Assert.Equal("Completion date changed to 04 Jan 2027 · Fitting moved · garment #02", alert.Message);
+    }
+
     [Theory]
     [InlineData("Payment recorded")]
     [InlineData("Payment corrected")]

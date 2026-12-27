@@ -39,14 +39,21 @@ public sealed class DocumentQueries(IAppDbContext db, CommerceAccess access)
             .SelectMany(line => Enumerable.Repeat(line, line.Quantity)).ToArray();
         var documents = new List<PrintableDocument>();
         var images = new List<string>();
-        foreach (var group in changes.Documents.Where(row => row.Kind == request.Kind && (showPaid || !row.PaymentOnly))
+        foreach (var group in changes.Documents.Where(row => row.Kind == request.Kind)
             .GroupBy(row => row.Garment))
         {
             int? index = group.Key;
-            var versions = group.Select((row, i) => new PrintedVersion(i + 1, row.AtUtc, row.Management ? "Tailor" : "Customer",
-                request.Management ? row.Actor : null, row.Action, row.Content, i + 1 < group.Count(),
-                row.Content.TryGetProperty("photoIds", out var ids)
-                    ? ids.EnumerateArray().Select(id => Image(changes.DocumentPhotos[id.GetInt32()])).ToArray() : [], showPaid ? row.Paid : null));
+            // A number on a printed copy must survive changes to payment visibility.
+            var visible = group.Select((row, i) => (Row: row, Version: i + 1))
+                .Where(entry => showPaid || !entry.Row.PaymentOnly).ToArray();
+            var versions = visible.Select(entry =>
+            {
+                var row = entry.Row;
+                return new PrintedVersion(entry.Version, row.AtUtc, row.Management ? "Tailor" : "Customer",
+                    request.Management ? row.Actor : null, row.Action, row.Content, entry.Version != visible[^1].Version,
+                    row.Content.TryGetProperty("photoIds", out var ids)
+                        ? ids.EnumerateArray().Select(id => Image(changes.DocumentPhotos[id.GetInt32()])).ToArray() : [], showPaid ? row.Paid : null);
+            });
             int[] photos = [];
             if (index.HasValue && request.Kind == "sheet")
             {

@@ -104,7 +104,7 @@ public static class OrderAlerts
     {
         _ when change.Action.EndsWith("→ " + OrderChanges.Ready, StringComparison.Ordinal) => "Ready for pickup or delivery",
         _ when change.Action.EndsWith("→ Fitting", StringComparison.Ordinal) => "Ready for fitting",
-        "Reschedule" => "Completion date changed",
+        "Reschedule" => FormattableString.Invariant($"Completion date changed to {change.Date:dd MMM yyyy} · {change.Reason}"),
         "Cancel" => "Cancellation confirmed",
         "Request cancellation" => "Cancellation requested",
         "Withdraw" => "Cancellation request withdrawn",

@@ -1,8 +1,10 @@
+using System.Text.Json;
 using FluentValidation;
 using Mediator;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Domain.Identity;
 using TailorSpadi.Domain.Tenancy;
 
@@ -65,6 +67,7 @@ public sealed class CompleteOnboardingHandler(
             DateTime now = clock.GetUtcNow().UtcDateTime;
 
             draft.Activate(subdomain, now);
+            draft.MeasurementSettingsJson ??= JsonSerializer.Serialize(MeasurementSettings.Starter(reviewNeeded: false));
             db.TenantMemberships.Add(new TenantMembership
             {
                 Id = Guid.NewGuid(),

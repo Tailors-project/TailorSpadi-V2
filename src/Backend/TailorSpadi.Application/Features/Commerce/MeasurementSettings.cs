@@ -9,12 +9,15 @@ namespace TailorSpadi.Application.Features.Commerce;
 public sealed record MeasurementTemplate(string Name, string[] Fields, string? Guide);
 public sealed record MeasurementSettings(string Unit, MeasurementTemplate[] Templates, string[] Fields, bool ReviewNeeded, int Version)
 {
-    internal static MeasurementSettings Read(string? json) => json is null
-        ? new("in", [
+    internal static MeasurementSettings Starter(bool reviewNeeded) =>
+        new("in", [
             new("Shirt", ["Chest", "Shoulder width", "Sleeve length", "Top length"], "Keep the tape level around the fullest part of the chest."),
             new("Trousers", ["Waist", "Hips", "Inseam", "Trouser length"], null),
             new("Dress", ["Bust", "Waist", "Hips", "Dress length"], null)
-        ], [], true, 0)
+        ], [], reviewNeeded, 0);
+
+    internal static MeasurementSettings Read(string? json) => json is null
+        ? Starter(reviewNeeded: true)
         : JsonSerializer.Deserialize<MeasurementSettings>(json)!;
 
     internal static string[] ValidateFields(string[]? input)
