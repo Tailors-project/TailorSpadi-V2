@@ -239,6 +239,28 @@ startup rejects weak/missing keys and insecure production refresh-cookie setting
 
 For first-time platform admin access, follow [Create the first local platform admin](#create-the-first-local-platform-admin).
 
+For local email testing, start the development stack with Mailpit.
+
+```powershell
+docker compose -f compose.yaml -f compose.mailpit.yaml up --build -d --wait
+docker compose -f compose.yaml -f compose.mailpit.yaml logs -f mailpit
+```
+
+Open [the local inbox](http://127.0.0.1:8025) to inspect recipients, subjects,
+links and bodies. Mailpit captures messages locally. Its SMTP port stays inside
+Compose and the override clears provider credentials. Treat the inbox as private
+because it can contain reset links. Use the same two Compose files for subsequent
+stack updates. Production SMTP still requires STARTTLS.
+
+Run the order journeys against this stack with optional inbox and responsive checks.
+
+```powershell
+$env:E2E_MAILPIT = '1'
+$env:E2E_RESPONSIVE = '1'
+npm.cmd run test:e2e -- "browser/(orders|custom-work|platform-landing|style-gallery)\.spec\.ts" --timeout=900000
+Remove-Item Env:E2E_MAILPIT, Env:E2E_RESPONSIVE
+```
+
 For SMTP delivery in Compose set `SMTP_HOST`, `SMTP_FROM`, `SMTP_PORT`
 (default 587), and the provider's `SMTP_USERNAME` and `SMTP_PASSWORD` in
 your local environment. Use a server supporting STARTTLS. Keep credentials
@@ -290,6 +312,10 @@ local configuration with `docker compose up -d --wait`; it uses Production mode.
 4. Open [local admin sign-in](https://tailorspadi.localhost:8443/admin/login), sign in with the credentials you entered, and select **Manage style gallery**.
 
 ## Verification
+
+Use the [Phase 3 testing guide](docs/phase-3-testing-guide.md) for the order walkthrough,
+manual payment checks, Mailpit setup and responsive tests. Record results in the
+[Phase 3 test tracker](docs/phase-3-test-tracker.xlsx).
 
 ```powershell
 dotnet restore TailorSpadi.sln --locked-mode
