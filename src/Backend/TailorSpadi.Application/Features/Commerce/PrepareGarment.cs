@@ -5,6 +5,8 @@ using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record FabricDetails(string? Type, string? Colour, decimal? Quantity, string? Unit, string? Notes,
@@ -21,7 +23,7 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
 {
     public async ValueTask<OrderView> Handle(PrepareGarment request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(EditOrders);
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.OrderId && row.TenantId == tenant, ct)
             ?? throw CommerceInput.NotFound();
         var input = request.Input;
@@ -95,7 +97,7 @@ public sealed class PrepareGarmentHandler(IAppDbContext db, CommerceAccess acces
             throw ProblemException.Conflict("order_changed", "Refresh before saving the garment again.");
         }
 
-        return OrderRequestsHandler.View(order, true);
+        return access.Visible(OrderRequestsHandler.View(order, true), true);
     }
 
     internal static void ValidatePrice(string provider, decimal price, decimal? fabric)

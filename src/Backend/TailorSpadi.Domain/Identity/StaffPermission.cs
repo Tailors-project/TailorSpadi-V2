@@ -31,6 +31,7 @@ public enum StaffPermission
     UpdateFinishing,
     ManageAssignedFittings,
     ViewWorkshop,
+    ManageProduction,
     AssignWork,
     ManageFittings,
     QualityChecks,

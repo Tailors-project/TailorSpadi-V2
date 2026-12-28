@@ -2,9 +2,9 @@ export interface ReportSummary {
   from: string;
   to: string;
   orderCount: number;
-  orderValue: number;
-  discounts: number;
-  deliveryCharges: number;
+  orderValue: number | null;
+  discounts: number | null;
+  deliveryCharges: number | null;
   payments?: { received: number; outstanding: number; customersOwing: number };
 }
 
@@ -15,6 +15,10 @@ export interface ReportSection {
 }
 
 export function reportSections(report: ReportSummary): ReportSection[] {
+  if (report.orderValue == null || report.discounts == null || report.deliveryCharges == null) {
+    return [{ title: 'Orders', rows: [['Orders accepted', report.orderCount, false]],
+      note: 'Fully cancelled orders are excluded.' }];
+  }
   const sections: ReportSection[] = [{
     title: 'Orders',
     rows: [

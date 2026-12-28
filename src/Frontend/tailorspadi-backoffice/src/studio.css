@@ -698,6 +698,12 @@
 }
 .studio-content :is(h1, h2, h3, td, dd, label) { overflow-wrap: anywhere; }
 
+.payment-receipt { display: none; }
+@media print {
+  body:has(> .payment-receipt) > :not(.payment-receipt) { display: none !important; }
+  body > .payment-receipt { display: block; color: black; padding: 12mm; overflow-wrap: anywhere; }
+}
+
 .staff-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));

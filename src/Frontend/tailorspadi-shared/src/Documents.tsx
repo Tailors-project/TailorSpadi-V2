@@ -1,3 +1,4 @@
+import { useAccessKey } from './businessAccess';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -10,11 +11,12 @@ import './documents.css';
 
 export default function Documents({ management, path }: { management: boolean; path: string }) {
   const { api, session } = useAuth();
+  const scope = useAccessKey();
   const { id } = useParams();
   const [kind, setKind] = useState<Kind>('confirmation');
   const url = path + '/' + id + '/documents/' + kind;
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, url],
+    queryKey: ['orders', session?.user.id, url, scope],
     queryFn: async ({ signal }) => (await api.get<{ records: DocumentRecord[]; images: string[] }>(url, { signal })).data,
     gcTime: 0,
     staleTime: 0,
@@ -37,7 +39,7 @@ export default function Documents({ management, path }: { management: boolean; p
     {query.isError && <p role="alert">Document unavailable. Check your shop and account.
       <button onClick={() => void query.refetch()}>Retry</button>
     </p>}
-    {query.data && <Preview key={url} records={query.data.records} images={query.data.images}
+    {query.isSuccess && <Preview key={url} records={query.data.records} images={query.data.images}
       unavailable={query.isFetching || query.isError} management={management} orderId={id} />}
   </section>;
 }

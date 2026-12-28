@@ -4,10 +4,15 @@ using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record PaymentInput(Guid RequestId, int Revision, decimal Amount, Guid? AlterationId = null,
     Guid? Corrects = null, string? Reason = null, string? Method = null, string? Note = null);
+public sealed record PrintReceipt(Guid OrderId, Guid EntryId) : IQuery<PaymentReceipt>;
+public sealed record PaymentReceipt(string Business, string Number, string Customer, Guid Id, decimal Amount,
+    DateTime ReceivedAtUtc, string Method, Guid? AlterationId);
 public sealed record RecordPayment(Guid OrderId, PaymentInput Input, bool Deposit) : ICommand<PaymentView>;
 public sealed record Receipt(Guid Id, decimal Amount, DateTime ReceivedAtUtc, DateTime RecordedAtUtc, string Method,
     Guid? Corrects, bool CanCorrect, string? Note, string? Reason, Guid? Actor);
@@ -29,11 +34,38 @@ public sealed record PaymentView(int Revision, AccountBalance Order, List<Accoun
 }
 
 public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock)
-    : ICommandHandler<RecordPayment, PaymentView>
+    : ICommandHandler<RecordPayment, PaymentView>, IQueryHandler<PrintReceipt, PaymentReceipt>
 {
+    public async ValueTask<PaymentReceipt> Handle(PrintReceipt request, CancellationToken ct)
+    {
+        Guid tenant = access.Require(PrintReceipts);
+        access.Require(ViewOrders);
+        var shop = await db.Tenants.AsNoTracking().SingleAsync(row => row.Id == tenant, ct);
+        if (shop.PaymentTrackingDisabled)
+        {
+            throw CommerceInput.NotFound();
+        }
+
+        var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(row =>
+            row.Id == request.OrderId && row.TenantId == tenant, ct) ?? throw CommerceInput.NotFound();
+        var entries = PaymentBook.Read(order).Entries;
+        var entry = entries.SingleOrDefault(row => row.Id == request.EntryId);
+        if (entry == null || entry.Amount <= 0 || entries.Any(row => row.Corrects == entry.Id))
+        {
+            throw CommerceInput.NotFound();
+        }
+
+        return new(shop.BusinessName, order.Number, order.CustomerName, entry.Id, entry.Amount,
+            entry.ReceivedAtUtc, entry.Method, entry.AlterationId);
+    }
+
     public async ValueTask<PaymentView> Handle(RecordPayment request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(request.Input.Corrects.HasValue ? CorrectPayments : RecordPayments);
+        if (request.Deposit)
+        {
+            access.Require(EditOrders);
+        }
         var shop = await db.Tenants.SingleAsync(row => row.Id == tenant, ct);
         if (shop.PaymentTrackingDisabled)
         {
@@ -64,7 +96,7 @@ public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access
                 throw ProblemException.Conflict("payment_retry", "This request was already saved with different details. Check the payment history.");
             }
 
-            return PaymentView.Read(order, true);
+            return PaymentView.Read(order, access.Can(CorrectPayments));
         }
 
         if (input.Revision != order.Revision)
@@ -138,7 +170,7 @@ public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access
             throw ChangeOrderHandler.Outdated();
         }
 
-        return PaymentView.Read(order, true);
+        return PaymentView.Read(order, access.Can(CorrectPayments));
     }
 
     private static ProblemException Invalid(string message) => ProblemException.BadRequest("invalid_payment", message);

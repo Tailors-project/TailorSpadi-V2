@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 internal static class MeasurementRecords
@@ -56,7 +58,7 @@ public sealed class SaveWalkInWearerHandler(IAppDbContext db, CommerceAccess acc
 {
     public async ValueTask<MeasurementView> Handle(SaveWalkInWearer request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(RecordMeasurements);
         var customer = await db.WalkInCustomers.SingleOrDefaultAsync(row =>
             row.Id == request.CustomerId && row.TenantId == tenant, ct) ?? throw CommerceInput.NotFound();
         var profiles = JsonSerializer.Deserialize<List<MeasurementView>>(customer.WearersJson)!;

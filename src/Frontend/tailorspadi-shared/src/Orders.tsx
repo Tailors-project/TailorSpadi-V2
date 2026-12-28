@@ -1,3 +1,4 @@
+import { useBusinessAccess, useAccessKey } from './businessAccess';
 import { convertLength, fabricLabel, useMeasurementSettings, type Unit } from './measurements';
 import { FulfillmentSettings } from './FulfillmentOptions';
 import type { Fabric } from './GarmentPreparation';
@@ -106,6 +107,7 @@ export function Orders({ management = false, designs = false, documents = false 
 }
 
 function OrderList({ path, management }: { path: string; management: boolean }) {
+  const can = useBusinessAccess();
   const { api, session } = useAuth();
   const [params] = useSearchParams();
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
@@ -118,15 +120,15 @@ function OrderList({ path, management }: { path: string; management: boolean }) 
     <section className="order-page">
       <div className="order-heading">
         <h1>{management ? 'Orders' : 'My orders'}</h1>
-        {management ? <Link className="studio-primary" to={path + '/new'}>New walk-in order</Link>
+        {management ? can('CreateWalkIns') && can('ViewCustomers') && <Link className="studio-primary" to={path + '/new'}>New walk-in order</Link>
           : <Link className="page-action page-back" to="/customer">My account</Link>}
       </div>
       <div className="order-heading">
         <Link className="page-action" to={path + '/designs'}>Custom designs and quotes</Link>
-        {management && <Link className="page-action" to="/backoffice/workshop">Workshop</Link>}
+        {management && can('ViewWorkshop') && <Link className="page-action" to="/backoffice/workshop">Workshop</Link>}
         {!management && <Link className="solid-action" to={path + '/designs/new'}>Request a design</Link>}
       </div>
-      {management && <FulfillmentSettings />}
+      {management && can('EditBusinessSettings') && <FulfillmentSettings />}
       {query.isPending && <p role="status">Loading orders...</p>}
       {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
       {query.data?.length === 0 && <div className="order-panel">
@@ -153,9 +155,10 @@ function OrderList({ path, management }: { path: string; management: boolean }) 
 }
 
 function OrderDetail({ path, id, management }: { path: string; id: string; management: boolean }) {
+  const scope = useAccessKey();
   const { api, session } = useAuth();
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, path, id],
+    queryKey: ['orders', session?.user.id, path, id, scope],
     gcTime: 0,
     queryFn: async ({ signal }) => (await api.get<OrderDetails>(path + '/' + id, { signal })).data,
     staleTime: 0,
@@ -165,12 +168,13 @@ function OrderDetail({ path, id, management }: { path: string; id: string; manag
       <Link className="page-action page-back" to={path}>All orders</Link>
       {query.isPending && <p role="status">Loading order...</p>}
       {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
-      {query.data && <OrderRecord details={query.data} management={management} />}
+      {query.isSuccess && <OrderRecord details={query.data} management={management} />}
     </section>
   );
 }
 
 function OrderRecord({ details, management }: { details: OrderDetails; management: boolean }) {
+  const can = useBusinessAccess();
   const { state } = useLocation();
   const { order, items, preferredDate, garments, history, revision } = details;
   const { api } = useAuth();
@@ -186,7 +190,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
   const progress = details.progress === 'Ready for collection' && away.size
     ? [...new Set(away.values())].join(' / ') : details.progress;
   const pending = order.status === 'Pending';
-  const reviewing = management && pending;
+  const reviewing = management && can('ReviewRequests') && pending;
   const [declining, setDeclining] = useState(false);
   const [reason, setReason] = useState('');
   const [dates, setDates] = useState(() => {
@@ -210,9 +214,9 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
       <OrderContact details={details} management={management} />
       {order.status === 'Accepted' && <div className="order-heading">
         <strong>{details.urgent && 'Urgent · '}{progress}</strong>
-        {management && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
+        {management && can('ViewWorkshop') && <Link className="page-action" to={'/backoffice/workshop?' + (state?.workshop ?? '')}>Workshop</Link>}
       </div>}
-      {garments.some(row => row.completionDate) &&
+      {(!management || (can('PrintOrders') && can('ViewCustomers'))) && garments.some(row => row.completionDate) &&
         <Link className="page-action" to={(management ? '/backoffice/orders/' : '/customer/orders/') + order.id + '/documents'}>
           {management ? 'Print documents and labels' : 'Order confirmation and PDF'}
         </Link>}
@@ -251,7 +255,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
                 <span className="order-measure" key={key}>{key} · {convertLength(value, current.unit ?? unit, unit)} {unit}</span>)}
               {active && missing.length > 0 && <p>Measurements pending · {missing.join(', ')}</p>}
               {!cancelled && completionDate && <strong>Due {dateLabel(completionDate)}</strong>}
-              {management && !away.has(index) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
+              {management && can('EditOrders') && !away.has(index) && !fulfilled && !onHold && !cancelled && order.status === 'Accepted' && (editing === index ?
                 <Suspense fallback={<p role="status">Loading garment...</p>}>
                   <GarmentPreparation started={started} online={!details.walkIn} key={revision} orderId={order.id} revision={revision} index={index}
                     original={item} current={current} settings={settings} close={() => setEditing(null)} />

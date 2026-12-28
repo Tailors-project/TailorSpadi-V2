@@ -1,3 +1,4 @@
+import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -175,6 +176,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
   const latest = quotes.at(-1);
   const terms = latest?.terms;
   const settings = useMeasurementSettings(management);
+  const can = useBusinessAccess();
   const [provider, setProvider] = useState(terms?.fabricProvider ?? design.fabricProvider);
   const [fields, setFields] = useState(terms?.requiredMeasurements.join(', ') ?? '');
   const [editing, setEditing] = useState(!terms);
@@ -222,7 +224,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
       </section>;
     })}
     {request.orderId && <Link className="page-action" to={root + '/' + request.orderId}>View accepted order</Link>}
-    {management && !request.orderId && (!editing ?
+    {management && can('ManageQuotes') && !request.orderId && (!editing ?
       <button className="studio-primary" onClick={() => setEditing(true)}>Revise, extend or resend quote</button> :
       <form onSubmit={e => {
         e.preventDefault();

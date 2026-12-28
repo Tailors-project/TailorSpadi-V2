@@ -13,6 +13,7 @@ public sealed record AccessChange(Guid Version, string Name, string[] Permission
     string? Confirmation = null, bool Create = false);
 public sealed record MemberAccess(Guid Id, string StaffId, string Name, string[] Roles, string[] Grants, string[] Restrictions,
     string[] Effective, string EmploymentType);
+public sealed record SavedAccess(Guid TenantId, Guid[] Recipients);
 public sealed record AccessImpact(MemberAccess Before, MemberAccess After);
 
 public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, StaffAccess staff, TimeProvider clock)
@@ -30,7 +31,7 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
         return new
         {
             staff.Actions, staff.Roles, version = staff.Shop.ConcurrencyStamp,
-            requires = Permissions.Requires.ToDictionary(item => item.Key.ToString(), item => item.Value.ToString()),
+            requires = Permissions.Requires.ToDictionary(item => item.Key.ToString(), item => item.Value.Select(permission => permission.ToString()).ToArray()),
             members = jobs.Select(row => Describe(row.Job, row.Name, staff.Roles))
         };
     }
@@ -181,7 +182,8 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
         }
         shop.Touch(now);
         await StaffInvitations.SaveAsync(db, ct);
-        return new { saved = true };
+        var affected = changes.Select(change => change.After.Id).ToHashSet();
+        return new SavedAccess(shop.Id, jobs.Where(row => affected.Contains(row.Job.Id)).Select(row => row.Job.UserId).ToArray());
 
         static IEnumerable<string> Summary(MemberAccess row) =>
             row.Roles.Select(value => "Role " + value)

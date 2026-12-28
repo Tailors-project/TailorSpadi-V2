@@ -14,6 +14,9 @@ public sealed record SessionClaims(Guid UserId, AuthScope Scope, Guid? TenantId,
 /// </summary>
 public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantContext)
 {
+    // Scoped to the current request. Never cache delegated rights in an access token.
+    public string[] StaffActions { get; private set; } = [];
+
     /// <summary>Returns null when the session is valid, otherwise a short internal reason (never shown to users).</summary>
     public async Task<string?> ValidateAsync(SessionClaims claims, CancellationToken cancellationToken)
     {
@@ -61,6 +64,17 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
             return "membership-invalid";
         }
 
+        if (membership.Role == TenantRole.TenantStaff)
+        {
+            var assignment = await (from job in db.StaffEmployments.AsNoTracking()
+                                    join shop in db.Tenants on job.TenantId equals shop.Id
+                                    where job.UserId == claims.UserId && job.TenantId == claims.TenantId && job.EndedAtUtc == null
+                                    select new { Job = job, shop.StaffRolesJson }).SingleOrDefaultAsync(cancellationToken);
+            if (assignment != null)
+            {
+                StaffActions = StaffRole.Effective(StaffRole.Read(assignment.StaffRolesJson), assignment.Job);
+            }
+        }
         return null;
     }
 }

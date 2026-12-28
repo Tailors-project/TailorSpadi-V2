@@ -1,7 +1,27 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
-import { useAuth, useTenant, NotificationLink } from 'tailorspadi-shared';
+import { useAuth, useTenant, NotificationLink, useBusinessAccess } from 'tailorspadi-shared';
 import { shopHref } from '../catalog/catalog';
+
+export function canOpen(path: string, can: (...actions: string[]) => boolean) {
+  path = path.toLowerCase().replace(/\/+$/, '');
+  const section = path.split('/')[2];
+  switch (section) {
+    case undefined: case '': return true;
+    case 'staff': return can('ViewStaff');
+    case 'measurements': return can('EditBusinessSettings');
+    case 'customers': return can('ViewCustomers');
+    case 'orders':
+      if (path === '/backoffice/orders/new') return can('CreateWalkIns') && can('ViewCustomers');
+      if (path.endsWith('/documents')) return can('PrintOrders') && can('ViewCustomers');
+      return can('ViewOrders');
+    case 'workshop': return can('ViewWorkshop');
+    case 'payments': return can('ViewFinancialReports', 'EditBusinessSettings');
+    case 'reports': return can('ViewOperations', 'ViewFinancialReports');
+    case 'styles': case 'categories': return can('ManageCatalog');
+    default: return can();
+  }
+}
 
 const pages = [
   { label: 'Workspace', path: '/backoffice', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
@@ -22,7 +42,8 @@ function Icon({ path }: { path: string }) {
     stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
-export function StudioSidebar({ canViewStaff }: { canViewStaff?: boolean } = {}) {
+export function StudioSidebar() {
+  const can = useBusinessAccess();
   const tenant = useTenant();
   const { session, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -48,11 +69,12 @@ export function StudioSidebar({ canViewStaff }: { canViewStaff?: boolean } = {})
         onClick={() => setOpen(!open)}><Icon path="M3 6h18 M3 12h18 M3 18h18" /> Menu</button>
     </div>
     <nav id="studio-links" className={'studio-links' + (open ? ' is-open' : '')} aria-label="Workspace navigation">
-      {pages.filter((item, i) => i === 0 || session?.role === 'TenantOwner' || (canViewStaff && item.label === 'Staff')).map(page =>
+      {pages.filter(item => canOpen(item.path, can)).map(page =>
         <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
           <Icon path={page.icon} />{page.label}
         </NavLink>)}
-      <NotificationLink management />
+      {session?.role === 'TenantOwner' && <NotificationLink management />}
+      {can('ViewStyles') && !can('ManageCatalog') && <a href={shopHref('/styles')}>Styles and prices</a>}
       <div className="studio-utilities">
         <a href={shopHref('/')}><Icon path="M14 3h7v7 M21 3l-11 11 M10 5H4v15h15v-6" />View shop</a>
         <button type="button" onClick={() => void logout()}><Icon path="M9 4H4v16h5 M10 12h11 M17 8l4 4-4 4" />Sign out</button>

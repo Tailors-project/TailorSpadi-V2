@@ -1,3 +1,4 @@
+import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -42,6 +43,7 @@ export default function Fulfillment({ details, management, report }: {
   const client = useQueryClient();
   const { order, garments, fulfillment: state, revision } = details;
   const path = (management ? '/backoffice/orders/' : '/customer/orders/') + order.id + '/fulfillment';
+  const can = useBusinessAccess();
   const update = useMutation({
     mutationFn: (input: object) => api.post(path, input),
     onMutate: () => report(''),
@@ -72,12 +74,12 @@ export default function Fulfillment({ details, management, report }: {
           ? <a target="_blank" rel="noopener noreferrer" href={row.tracking}>{row.tracking}</a> : row.tracking}</p>}
         {row.expected && <p>Expected · {dateLabel(row.expected)}</p>}
         {row.failure && <p>Delivery failed · {row.failure}</p>}
-        {row.away && <AttemptActions row={row} send={send} management={management} />}
+        {row.away && (!management || can('ConfirmHandover')) && <AttemptActions row={row} send={send} management={management && can('ManageDelivery')} />}
       </section>)}
       {(active || order.status === 'Pending') && <>
         <strong>{delivery ? 'Delivery to ' + state.address : 'Pickup at the shop'}</strong>
-        {delivery && <Fee details={details} management={management && active} send={send} />}
-        {active && state.delivery && <details>
+        {delivery && (!management || (active && can('ManageDelivery'))) && <Fee details={details} management={management && active} send={send} />}
+        {active && (!management || can('ManageDelivery')) && state.delivery && <details>
           <summary>{delivery ? 'Change delivery arrangements' : 'Switch to delivery'}</summary>
           <p>Changes affect the remaining garments. Any fee for the next dispatch will need a new review.</p>
           <form className="preparation" onSubmit={e => {
@@ -91,7 +93,7 @@ export default function Fulfillment({ details, management, report }: {
             if (window.confirm('Switch remaining garments to pickup and remove any unused delivery fee?')) send('Pickup');
           }}>Switch to pickup</button>}
         </details>}
-        {management && active && !!ready.length && (!delivery || state.canDispatch) &&
+        {management && can('ViewBalances') && can(delivery ? 'ManageDelivery' : 'ConfirmHandover') && active && !!ready.length && (!delivery || state.canDispatch) &&
           <Release ready={ready} details={details} send={send} />}
       </>}
       {update.isPending && <p role="status">Saving…</p>}

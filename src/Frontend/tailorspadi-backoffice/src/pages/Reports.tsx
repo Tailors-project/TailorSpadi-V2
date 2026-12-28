@@ -1,18 +1,19 @@
 import { useState } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { dateLabel, price, shopToday, toProblem, useAuth, useTenant } from 'tailorspadi-shared';
+import { useAccessKey, dateLabel, price, shopToday, toProblem, useAuth, useTenant } from 'tailorspadi-shared';
 import { reportSections, type ReportSummary } from 'tailorspadi-shared/src/reportData';
 
 export default function Reports() {
   const { api, session } = useAuth();
   const tenant = useTenant();
+  const scope = useAccessKey();
   const [period, setPeriod] = useState('month');
   const [range, setRange] = useState<{ from: string; to: string }>();
   const custom = period === 'custom';
   const params = custom ? { period, ...range } : { period };
   const today = shopToday();
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, session?.tenant?.subdomain, 'reports', params],
+    queryKey: ['orders', session?.user.id, session?.tenant?.subdomain, 'reports', params, scope],
     queryFn: async ({ signal }) =>
       (await api.get<ReportSummary>('/backoffice/orders/reports', { params, signal })).data,
     enabled: !custom || !!range, staleTime: 0, gcTime: 0,
@@ -30,7 +31,7 @@ export default function Reports() {
       }
     },
   });
-  const report = query.data;
+  const report = query.isSuccess ? query.data : undefined;
   return <section className="order-page">
     <h1>Reports</h1>
     <form className="d-flex flex-wrap gap-3 align-items-end" onSubmit={event => {

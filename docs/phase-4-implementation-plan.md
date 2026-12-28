@@ -86,6 +86,21 @@ The backend and UI reviewers inspected the staff management changes and rechecke
 | Delegates lacked a way to assign roles. Similar employee names and long role names were difficult to distinguish. | Add role assignment on eligible profiles, include staff IDs and wrap long labels. |
 | Leaving a preview could show an incorrect save message. | Show success only after confirmation. Exercise both buttons in the browser test. |
 
-### Remaining Stage 3 work
+## Stage 3 business operations
 
-The first checkpoint enforces delegated access in staff management. Permissions configured for other modules do not yet unlock their routes. Keep their owner checks until each API, response field, screen and action has permission coverage. Test cross-shop isolation and same-session restrictions again with independent reviewers before advancing to stage 4. Assignment-specific production access also requires stage 5.
+Use two browser profiles, one for the owner and one for the employee. Keep the employee signed in while changing their access. The server checks permissions on each request. The employee screen refreshes on a live access-change notification and checks again every ten seconds while the tab is active.
+
+1. Start with **Cutter**. Open an order URL copied from the owner screen. Expect a permission message. A cutter must not see the full workshop or customer directory.
+2. Add **Receptionist**. Open Customers, add a walk-in customer and record measurements. Create a walk-in order. Check that the employee can open styles and prices but cannot edit the catalog, review online requests or apply a discount.
+3. Record a fictional manual payment. Print the receipt. Verify the shop, customer, order number, amount and reference. Check that private notes and the rest of the screen are absent. No money moves through the application. The receptionist must not see payment correction or tracking controls.
+4. Refresh the owner’s Staff page after the payment and reopen the employee under **Roles & Permissions**. Restrict **View Balances** while the employee is looking at the order. Confirm payments and receipt printing disappear without another sign-in. Refresh the page. They must stay hidden.
+5. Remove the restriction and change the role to **Manager**. Review a request, manage quotes, change a production stage and check the workshop. Skip optional stages only when prerequisites are met. Check the order history for each skipped stage.
+6. Open Reports. Check that the default manager sees order counts only, including in downloads. Grant **View Financial Reports** and confirm totals appear. Remove the grant and verify the totals disappear.
+7. Restrict **View Customers**. Verify phone numbers and delivery addresses are absent from order details and history. A search using only the hidden phone number must not find the garment in the workshop.
+8. Check another shop. The first shop's permissions must give no access there. Repeat at phone width and verify the navigation, order actions and receipt preview.
+
+A payment changes the shop revision. If the owner sees “Access has changed” while editing permissions, refresh the owner’s page, reselect the employee and preview the changes again.
+
+The second review identified address history, phone searches, cached details after access changes, custom permission prerequisites, urgency controls and print cleanup. Regression checks cover role changes, privacy and manual receipts. The automated browser test uses print media emulation without sending a job to a physical printer.
+
+Learner supervision belongs to stage 4. Garment assignments, assigned-only production tasks and fittings belong to stage 5. The dashboard and subscriptions follow in stages 6 and 9–10.

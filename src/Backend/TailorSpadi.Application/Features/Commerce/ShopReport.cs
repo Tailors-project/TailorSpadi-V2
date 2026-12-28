@@ -7,6 +7,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record ShopReport(string? Period, DateOnly? From, DateOnly? To) : IQuery<ReportSummary>
@@ -23,8 +25,8 @@ public sealed record ShopReport(string? Period, DateOnly? From, DateOnly? To) : 
 }
 
 public sealed record ReportPayments(decimal Received, decimal Outstanding, int CustomersOwing);
-public sealed record ReportSummary(DateOnly From, DateOnly To, int OrderCount, decimal OrderValue,
-    decimal Discounts, decimal DeliveryCharges,
+public sealed record ReportSummary(DateOnly From, DateOnly To, int OrderCount, decimal? OrderValue,
+    decimal? Discounts, decimal? DeliveryCharges,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] ReportPayments? Payments);
 
 public sealed class ShopReportHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time)
@@ -32,10 +34,11 @@ public sealed class ShopReportHandler(IAppDbContext db, CommerceAccess access, T
 {
     public async ValueTask<ReportSummary> Handle(ShopReport request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(ViewOperations, ViewFinancialReports);
         var today = DateOnly.FromDateTime(time.ToLocalTime(clock.GetUtcNow()).Date);
         var (from, to) = request.Dates(today);
-        bool tracking = await PaymentSettings.EnabledAsync(db, tenant, ct);
+        bool financial = access.Can(ViewFinancialReports);
+        bool tracking = financial && await PaymentSettings.EnabledAsync(db, tenant, ct);
         var totals = new ReportTotals(from, to, time, tracking);
         var orders = db.Orders.AsNoTracking().Where(row => row.TenantId == tenant && row.DeclineReason == null
             && row.ReviewedAtUtc < totals.End && (tracking || row.ReviewedAtUtc >= totals.Start))
@@ -53,7 +56,8 @@ public sealed class ShopReportHandler(IAppDbContext db, CommerceAccess access, T
             totals.Add(order.Customer, order.Accepted, order.ChangesJson, order.ItemsJson, order.Payments);
         }
 
-        return totals.Summary();
+        var result = totals.Summary();
+        return financial ? result : result with { OrderValue = null, Discounts = null, DeliveryCharges = null };
     }
 }
 

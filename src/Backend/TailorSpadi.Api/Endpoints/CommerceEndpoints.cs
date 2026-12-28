@@ -98,8 +98,8 @@ public static class CommerceEndpoints
     private static void MapOrders(IEndpointRouteBuilder app)
     {
         var shop = app.MapGroup("/api/customer/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantUser);
-        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.ManageBusiness);
-        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantBackoffice);
+        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.TenantBackoffice);
         settings.MapGet("", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetMeasurementSettings(), ct)));
         settings.MapPut("", async (MeasurementSettings input, IMediator mediator, CancellationToken ct) =>
@@ -118,6 +118,8 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new PaymentOverview(page ?? 1), ct)));
         business.MapPut("/payments/settings", async (PaymentSettings input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new UpdatePaymentSettings(input), ct)));
+        business.MapGet("/{id:guid}/payments/{entryId:guid}/receipt", async (Guid id, Guid entryId, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new PrintReceipt(id, entryId), ct)));
         business.MapPost("/{id:guid}/payments", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new RecordPayment(id, input, false), ct)));
         business.MapPost("/{id:guid}/deposit", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
@@ -164,7 +166,7 @@ public static class CommerceEndpoints
 
     private static void MapDirectory(IEndpointRouteBuilder app)
     {
-        var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.TenantBackoffice);
         directory.MapGet("", async (string? search, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
         directory.MapGet("/{kind}/{id:guid}", async (string kind, Guid id, IMediator mediator, CancellationToken ct) =>

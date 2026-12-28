@@ -20,7 +20,16 @@ test('invite, verify, deactivate and leave a business', async ({ browser, page, 
   const email = 'browser-' + randomUUID() + '@example.test';
   const password = 'Sew#' + randomUUID();
   const business = 'Bella ' + randomUUID().replace(/[^a-z]/g, '').slice(0, 8);
-  const shop = await openShop(new ShopApi(page), baseURL!, owner, password, business);
+  page.setDefaultTimeout(30000);
+  const setup = new ShopApi(page);
+  const shop = await openShop(setup, baseURL!, owner, password, business);
+  const customer = await setup.send<{ id: string }>('POST', '/api/backoffice/customers', {
+    name: 'Bisi Cole', email: 'client@example.test', phone: '08012345678', unit: 'in',
+  });
+  const order = await setup.send<{ id: string }>('POST', '/api/backoffice/orders', {
+    requestId: randomUUID(), walkInId: customer.id, method: 'Pickup',
+    garments: [{ name: 'Shirt', price: 5000, quantity: 1, completionDate: '2099-01-01', fabricProvider: 'tailor' }],
+  });
   await signIn(page, shop + '/login', owner, password);
   await page.getByRole('link', { name: 'Staff', exact: true }).click();
   await page.setViewportSize({ width: 360, height: 800 });
@@ -73,6 +82,52 @@ test('invite, verify, deactivate and leave a business', async ({ browser, page, 
     await page.getByText('Confirm changes').click();
     await expect(page.getByText('Changes saved.', { exact: true })).toBeVisible();
     await expect(page.getByText('Preview changes')).toBeVisible();
+    const workspace = await browser.newPage();
+    workspace.setDefaultTimeout(30000);
+    await workspace.setViewportSize({ width: 360, height: 800 });
+    await signIn(workspace, shop + '/login', email, password);
+    await expect(workspace.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
+    await workspace.goto(shop + '/backoffice/orders/' + order.id);
+    await expect(workspace.getByRole('alert')).toContainText('permission');
+
+    const memberOption = page.getByRole('option', { name: /Ada Bello .*Cutter/ });
+    await page.getByLabel('Manage access').selectOption(await memberOption.getAttribute('value') as string);
+    await page.getByRole('checkbox', { name: 'Receptionist', exact: true }).check();
+    await page.getByText('Preview changes').click();
+    await page.getByText('Confirm changes').click();
+    await expect(page.getByText('Changes saved.', { exact: true })).toBeVisible();
+    await workspace.bringToFront();
+    await workspace.getByRole('button', { name: 'Record payment' }).click();
+    await workspace.getByLabel(/Amount received/).fill('1000');
+    await workspace.getByRole('button', { name: 'Save payment' }).click();
+    await workspace.getByText('Payment history', { exact: true }).click();
+    await expect(workspace.getByText('Correct payment', { exact: true })).toHaveCount(0);
+    await expectFitsViewport(workspace);
+    await workspace.evaluate(() => { window.print = () => {}; });
+    await workspace.getByRole('button', { name: 'Print receipt' }).click();
+    await workspace.emulateMedia({ media: 'print' });
+    await expect(workspace.locator('.payment-receipt')).toContainText('Bisi Cole');
+    await expect(workspace.locator('.studio')).toBeHidden();
+    await workspace.evaluate(() => window.dispatchEvent(new Event('afterprint')));
+    await workspace.emulateMedia({ media: 'screen' });
+    await expect(workspace.locator('.payment-receipt')).toHaveCount(0);
+
+    await page.bringToFront();
+    // Recording a payment advances the shop revision. Start the next edit from the current version.
+    await page.reload();
+    await page.getByText('Roles & Permissions', { exact: true }).click();
+    await page.getByLabel('Manage access').selectOption(await memberOption.getAttribute('value') as string);
+    await page.getByText('Payments and receipts', { exact: true }).click();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByRole('checkbox', { name: 'Restrict View Balances', exact: true }).check();
+    await page.getByText('Preview changes').click();
+    await page.getByText('Confirm changes').click();
+    await expect(page.getByText('Changes saved.', { exact: true })).toBeVisible();
+    await workspace.bringToFront();
+    await expect(workspace.getByRole('region', { name: 'Order payments' })).toHaveCount(0);
+    await expect(workspace.getByText('Bisi Cole', { exact: true }).first()).toBeVisible();
+    await workspace.close();
+    await page.bringToFront();
     await page.getByText('All Staff', { exact: true }).click();
     await page.getByText('View profile').click();
     await expectFitsViewport(page);

@@ -5,6 +5,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record WorkshopQuery(string? Search, string? Stage, string? Reminder, DateOnly? Date,
@@ -18,7 +20,7 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
 {
     public async ValueTask<WorkshopPage> Handle(WorkshopQuery request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(ViewWorkshop);
         var today = DateOnly.FromDateTime(time.ToLocalTime(clock.GetUtcNow().UtcDateTime).DateTime);
         int page = request.Page ?? 1;
         if (page is < 1 or > 1_000_000 || request.Search?.Length > 160)
@@ -26,7 +28,8 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
             throw ProblemException.BadRequest("invalid_filter", "Check the page and shorten your search.");
         }
 
-        bool tracking = await PaymentSettings.EnabledAsync(db, tenant, ct);
+        bool tracking = access.Can(ViewBalances) && await PaymentSettings.EnabledAsync(db, tenant, ct);
+        bool contacts = access.Can(ViewCustomers);
         var rows = new List<WorkshopRow>();
         var reminders = new Dictionary<string, int>();
         int urgent = 0;
@@ -92,7 +95,7 @@ public sealed class WorkshopQueueHandler(IAppDbContext db, CommerceAccess access
                     if (rows.Count >= 21 || request.Urgent == true && !view.Urgent
                         || request.Stage != null && request.Stage != status && !(request.Stage == "Alterations" && status.StartsWith("Alteration · ", StringComparison.Ordinal))
                         || request.Reminder != null && request.Reminder != reminder || request.Date.HasValue && request.Date != due
-                        || search.Length > 0 && !new[] { garment.Number, order.CustomerName, order.Phone, current.Wearer }
+                        || search.Length > 0 && !new[] { garment.Number, order.CustomerName, contacts ? order.Phone : "", current.Wearer }
                             .Any(value => value.Contains(search, StringComparison.OrdinalIgnoreCase)) || skip-- > 0)
                     {
                         return;

@@ -6,6 +6,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record DesignInput(Guid RequestId, string Name, string Description, int Quantity, DateOnly? PreferredDate,
@@ -35,7 +37,7 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
 
     private IQueryable<DesignRequest> Designs(bool management)
     {
-        Guid tenant = management ? access.RequireManager() : access.TenantId;
+        Guid tenant = management ? access.Require(ViewOrders) : access.TenantId;
         Guid user = access.UserId;
         return db.DesignRequests.Where(row => row.TenantId == tenant && (management || row.UserId == user));
     }
@@ -118,6 +120,7 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
 
     public async ValueTask<DesignView> Handle(SendQuote request, CancellationToken ct)
     {
+        access.Require(ManageQuotes);
         var design = await FindAsync(request.Id, true, ct);
         var input = request.Input;
         if (design.Revision != input.Revision || design.OrderId.HasValue)

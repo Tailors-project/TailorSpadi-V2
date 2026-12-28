@@ -1,3 +1,4 @@
+import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -28,6 +29,7 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const navigate = useNavigate();
   const { order, revision, history, garments, walkIn } = details;
   const root = management ? '/backoffice/orders' : '/customer/orders';
+  const can = useBusinessAccess();
   const path = root + '/' + order.id;
   const [action, setAction] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
@@ -63,14 +65,14 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const editable = (i: number) => !away.has(i) && !garments[i].cancelled && !garments[i].fulfilled && !garments[i].onHold;
   const atShop = (i: number) => !away.has(i) && !garments[i].cancelled && !garments[i].fulfilled;
   const actions: string[] = [];
-  if (pending) actions.push('Cancel');
+  if (pending && (!management || can('CancelOrders'))) actions.push('Cancel');
   if (accepted && management) {
-    if (garments.some((_, i) => editable(i))) actions.push('Reschedule', walkIn ? 'Set instructions' : 'Propose instructions');
-    actions.push(walkIn ? 'Add charge' : 'Propose charge');
-    if (!details.discount) actions.push('Discount', 'Percentage discount');
-    if (garments.some((row, i) => row.onHold && atShop(i))) actions.push('Approve cancellation');
-    if (held) actions.push('Decline cancellation');
-    if (garments.some((_, i) => atShop(i))) actions.push('Cancel');
+    if (can('EditOrders') && garments.some((_, i) => editable(i))) actions.push('Reschedule', walkIn ? 'Set instructions' : 'Propose instructions');
+    if (can('ManageQuotes')) actions.push(walkIn ? 'Add charge' : 'Propose charge');
+    if (can('ApplyDiscounts') && !details.discount) actions.push('Discount', 'Percentage discount');
+    if (can('CancelOrders') && garments.some((row, i) => row.onHold && atShop(i))) actions.push('Approve cancellation');
+    if (can('CancelOrders') && held) actions.push('Decline cancellation');
+    if (can('CancelOrders') && garments.some((_, i) => atShop(i))) actions.push('Cancel');
   }
   if (accepted && !management) {
     if (garments.some(row => !row.cancelled && !row.fulfilled && !row.onHold)) actions.push('Request cancellation');
@@ -88,9 +90,10 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const offers = history.filter(event => event.offerId && (event.garment == null || editable(event.garment)));
   return <>
     {details.payments && <Payments report={report} details={details} account={details.payments.order} management={management} />}
-    {accepted && management && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}
+    {accepted && management && can('ManageProduction', 'QualityChecks', 'MarkReady', 'ManageFittings') && <Production report={report} outcomes={outcomes} details={details} busy={change.isPending} change={change.mutate} />}
     <Fulfillment details={details} management={management} report={report} />
-    {management && !accepted && details.alterations.some(row => row.active) &&
+    {management && can('EditOrders') && (accepted ? !can('ManageProduction', 'QualityChecks', 'MarkReady', 'ManageFittings') :
+      details.alterations.some(row => row.active)) &&
       <button disabled={change.isPending} onClick={() => change.mutate({ action: details.urgent ? 'Clear urgency' : 'Mark urgent' })}>
         {details.urgent ? 'Clear urgency' : 'Mark urgent'}
       </button>}
@@ -164,7 +167,7 @@ export default function OrderChanges({ details, management, report, outcomes }: 
           {event.previous.required.length > 0 && ' · Required ' + event.previous.required.join(', ')} {event.previous.guide}</p>}
       </div>)}
     </details>
-    <details className="order-panel">
+    {(!management || (can('CreateWalkIns') && can('ViewCustomers'))) && <details className="order-panel">
       <summary>Repeat order</summary>
       <p>{management ? 'Open a private draft. Check the customer, prices and fabric before saving.' :
         details.items[0].styleId ? 'Add the designs to your cart at current prices. Review fabric and choose measurements again.' :
@@ -175,6 +178,6 @@ export default function OrderChanges({ details, management, report, outcomes }: 
         {design.quantity} × {design.name} · {design.instructions}
       </button>)}
       {repeat.isError && <p role="alert">{toProblem(repeat.error).title}</p>}
-    </details>
+    </details>}
   </>;
 }

@@ -5,7 +5,7 @@ import { toProblem, useAuth } from 'tailorspadi-shared';
 type Role = { name: string; permissions: string[]; disabled: boolean; custom: boolean };
 type Member = { id: string; staffId: string; name: string; roles: string[]; grants: string[]; restrictions: string[]; effective: string[]; employmentType: string };
 export type Access = {
-  roles: Role[]; actions: string[]; members: Member[]; version: string; requires: Record<string, string>;
+  roles: Role[]; actions: string[]; members: Member[]; version: string; requires: Record<string, string[]>;
 };
 type Preview = {
   confirmation: string; added: string[]; removed: string[]; pendingCount: number;
@@ -17,7 +17,7 @@ const groups = {
   'Styles and catalog': ['ViewStyles', 'ManageCatalog'],
   'Customers and measurements': ['ViewCustomers', 'EditCustomers', 'RecordMeasurements'],
   'Orders and quotations': ['ViewOrders', 'EditOrders', 'CreateWalkIns', 'ReviewRequests', 'ManageQuotes', 'ApplyDiscounts', 'CancelOrders', 'PrintOrders'],
-  'Production and assignments': ['ViewAssignedWork', 'UpdateCutting', 'UpdateSewing', 'UpdateFinishing', 'ManageAssignedFittings', 'ViewWorkshop', 'AssignWork', 'ManageFittings', 'QualityChecks', 'MarkReady', 'SkipStages'],
+  'Production and assignments': ['ViewAssignedWork', 'UpdateCutting', 'UpdateSewing', 'UpdateFinishing', 'ManageAssignedFittings', 'ViewWorkshop', 'ManageProduction', 'AssignWork', 'ManageFittings', 'QualityChecks', 'MarkReady', 'SkipStages'],
   'Payments and receipts': ['ViewBalances', 'RecordPayments', 'CorrectPayments', 'PrintReceipts'],
   'Pickup and delivery': ['ConfirmHandover', 'ManageDelivery'],
   'Reports': ['ViewOperations', 'ViewFinancialReports'],
@@ -55,6 +55,7 @@ const help: Record<string, string> = {
   UpdateSewing: 'Update sewing on assigned garments.',
   UpdateFinishing: 'Update finishing on assigned garments.',
   ManageAssignedFittings: 'Record fitting results for assigned garments.',
+  ManageProduction: 'Update production stages across the shop.',
   ViewWorkshop: 'See production work across the shop.',
   AssignWork: 'Assign and reassign production tasks.',
   ManageFittings: 'Manage fitting appointments and results across the shop.',
@@ -84,7 +85,7 @@ export default function StaffRoles({ access, refresh }: { access: Access; refres
   return <div className="d-grid gap-3" onChange={() => setSaved(false)}>
     {saved && <p role="status">Changes saved.</p>}
     <p>Business Owner has full access. Only the owner can change shared permissions and individual overrides.</p>
-    <p>Staff management permissions are active. Permissions for other business operations are saved for later activation.</p>
+    <p>Assigned work, learner supervision, the business dashboard and subscriptions will become available in later stages.</p>
     <label>Manage access
       <select value={selection} onChange={e => select(e.target.value)}>
         <option value="">Create a role</option>
@@ -129,15 +130,15 @@ function Editor({ access, member, role, refresh }: {
   function update(names: string[], include: boolean) {
     const next = new Set(permissions);
     if (include) {
-      for (const name of names) {
-        for (let key = name; key; key = access.requires[key]) {
-          next.add(key);
-        }
+      const selected = new Set(names);
+      for (const name of selected) {
+        next.add(name);
+        for (const dependency of access.requires[name] ?? []) selected.add(dependency);
       }
     } else {
       const removed = new Set(names);
       for (const key of removed) {
-        for (const action of next) if (access.requires[action] === key) removed.add(action);
+        for (const action of next) if (access.requires[action]?.includes(key)) removed.add(action);
       }
       const affected = [...removed].filter(key => !names.includes(key));
       if (affected.length && !window.confirm('Also remove ' + list(affected) + '?')) return;
@@ -184,7 +185,7 @@ function Editor({ access, member, role, refresh }: {
           </div>
           <small className="d-block">{help[key]}</small>
           {inherited.includes(key) && <small>Included by role. </small>}
-          {access.requires[key] && <small>Requires {title(access.requires[key])}.</small>}
+          {access.requires[key] && <small>Requires {list(access.requires[key])}.</small>}
         </div>)}
       </details>)}
       <button className="studio-primary" disabled={member ? !roles.length : !name.trim()} onClick={() => save.mutate(undefined)}>Preview changes</button>

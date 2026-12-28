@@ -1,26 +1,17 @@
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Domain.Catalog;
 using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Catalog;
 
-public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, ICurrentUser caller)
+public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, CommerceAccess access)
 {
     public Guid Shop => tenant.TenantId ?? throw ProblemException.NotFound("shop_required", "Open this page from a shop.");
 
-    public Guid RequireManager()
-    {
-        Guid shop = Shop;
-        if (caller.Scope != AuthScope.Tenant || caller.TenantId != shop || caller.Role is not { } role
-            || !Permissions.Has(role, Permissions.ManageBusiness))
-        {
-            throw ProblemException.Forbidden("forbidden", "You cannot manage this catalog.");
-        }
-
-        return shop;
-    }
+    public Guid RequireManager() => access.Require(StaffPermission.ManageCatalog);
 
     public async Task<CatalogStyle> OwnedStyleAsync(Guid id, int? version, CancellationToken ct)
     {

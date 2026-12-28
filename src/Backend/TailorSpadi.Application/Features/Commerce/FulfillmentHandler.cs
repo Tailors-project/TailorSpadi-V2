@@ -6,6 +6,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record FulfillmentInput(Guid RequestId, int Revision, string Action, int[]? Garments = null,
@@ -42,7 +44,11 @@ public sealed class FulfillmentHandler(IAppDbContext db, CommerceAccess access, 
     public async ValueTask<OrderView> Handle(UpdateFulfillment request, CancellationToken ct)
     {
         bool manager = request.Management;
-        Guid tenant = manager ? access.RequireManager() : access.TenantId;
+        Guid tenant = manager ? access.Require(request.Input.Action is "Collect" or "Deliver" ? ConfirmHandover : ManageDelivery) : access.TenantId;
+        if (manager && request.Input.Action is "Collect" or "Dispatch")
+        {
+            access.Require(ViewBalances);
+        }
         Guid actor = access.UserId;
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.Id && row.TenantId == tenant
             && (manager || row.UserId == actor), ct) ?? throw CommerceInput.NotFound();
@@ -55,7 +61,7 @@ public sealed class FulfillmentHandler(IAppDbContext db, CommerceAccess access, 
 
         if (changes.Events.Any(row => row.RequestId == input.RequestId && row.Actor == actor))
         {
-            return OrderRequestsHandler.View(order, manager);
+            return access.Visible(OrderRequestsHandler.View(order, manager), manager);
         }
 
         if (order.Revision != input.Revision || order.Status != OrderStatus.Accepted || changes.Progress(order.Quantity) == "Fulfilled")
@@ -99,7 +105,7 @@ public sealed class FulfillmentHandler(IAppDbContext db, CommerceAccess access, 
             throw ChangeOrderHandler.Outdated();
         }
 
-        return OrderRequestsHandler.View(order, manager);
+        return access.Visible(OrderRequestsHandler.View(order, manager), manager);
     }
 
     private static OrderChange Arrange(ShopOrder order, Fulfillment state, FulfillmentInput input, OrderChange change)

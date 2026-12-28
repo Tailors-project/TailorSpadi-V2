@@ -3,6 +3,7 @@ using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Identity;
 using TailorSpadi.Application.Features.Staff;
+using TailorSpadi.Application.Security;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
@@ -17,7 +18,7 @@ public static class CommerceRegistration
         .AddScoped<CartService>();
 }
 
-public sealed class CommerceAccess(ITenantContext tenant, ICurrentUser user)
+public sealed class CommerceAccess(ITenantContext tenant, ICurrentUser user, SessionValidator session)
 {
     public Guid TenantId => tenant.TenantId
         ?? throw ProblemException.BadRequest("tenant_required", "Open a shop to continue.");
@@ -42,6 +43,37 @@ public sealed class CommerceAccess(ITenantContext tenant, ICurrentUser user)
     }
 
     public Guid UserId => Shopper ?? throw ProblemException.Unauthorized("sign_in_required", "Sign in to continue.");
+
+    public bool Can(StaffPermission action) => user.Role == TenantRole.TenantOwner ||
+        user.Role == TenantRole.TenantStaff && session.StaffActions.Contains(action.ToString());
+
+    public Guid Require(params StaffPermission[] alternatives)
+    {
+        _ = UserId;
+        if (!alternatives.Any(Can))
+        {
+            throw ProblemException.Forbidden("staff_denied", "You no longer have permission for this action.");
+        }
+        return TenantId;
+    }
+
+    public OrderView Visible(OrderView view, bool management)
+    {
+        if (!management || Can(StaffPermission.ViewCustomers))
+        {
+            return view;
+        }
+
+        var fulfillment = view.Fulfillment;
+        fulfillment.Address = null;
+        for (int i = 0; i < fulfillment.Attempts.Count; i++)
+        {
+            fulfillment.Attempts[i] = fulfillment.Attempts[i] with { Address = null, Phone = null, Collector = null };
+        }
+        var history = view.History.Select(entry => entry.Status is "Address updated" or "Pickup selected"
+            ? entry with { Reason = null } : entry).ToList();
+        return view with { Phone = "", Email = "", WalkInId = null, History = history };
+    }
 
     public Guid RequireManager()
     {

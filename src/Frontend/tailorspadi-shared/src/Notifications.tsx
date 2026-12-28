@@ -13,8 +13,8 @@ interface Inbox {
 
 const time = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' });
 
-function useInbox(page: number, listen = false) {
-  const { api, session, accessToken } = useAuth();
+export function useShopEvents(listen: boolean, access = false) {
+  const { session, accessToken } = useAuth();
   const client = useQueryClient();
   const user = session?.user.id;
   const shop = session?.tenant?.subdomain;
@@ -23,7 +23,7 @@ function useInbox(page: number, listen = false) {
     let closed = false;
     let stop: (() => void) | undefined;
     const sync = () => {
-      if (!closed) void client.invalidateQueries({ queryKey: ['notifications', shop, user] });
+      if (!closed) void client.invalidateQueries({ queryKey: [access ? 'staff-access' : 'notifications', shop, user] });
     };
     void import('@microsoft/signalr').then(({ HubConnectionBuilder, HttpTransportType, LogLevel }) => {
       if (closed) return;
@@ -35,7 +35,7 @@ function useInbox(page: number, listen = false) {
         .configureLogging(LogLevel.None)
         .withAutomaticReconnect()
         .build();
-      connection.on('InboxChanged', sync);
+      connection.on(access ? 'AccessChanged' : 'InboxChanged', sync);
       connection.onreconnected(sync);
       connection.onclose(sync);
       stop = () => void connection.stop();
@@ -45,8 +45,14 @@ function useInbox(page: number, listen = false) {
       closed = true;
       stop?.();
     };
-  }, [listen, client, shop, user, accessToken]);
+  }, [listen, client, shop, user, accessToken, access]);
+}
 
+function useInbox(page: number, listen = false) {
+  const { api, session } = useAuth();
+  const user = session?.user.id;
+  const shop = session?.tenant?.subdomain;
+  useShopEvents(listen);
   return useQuery({
     queryKey: ['notifications', shop, user, page],
     queryFn: async ({ signal }) => (await api.get<Inbox>('/notifications', { signal, params: { page } })).data,

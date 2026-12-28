@@ -1,4 +1,5 @@
 using Mediator;
+using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.Options;
 using TailorSpadi.Application.Options;
 using TailorSpadi.Application.Common;
@@ -15,8 +16,22 @@ public static class StaffEndpoints
             .RequireAuthorization(AuthPolicies.TenantBackoffice);
         staff.MapGet("/access", async (RoleManagement roles, CancellationToken ct) =>
             Results.Ok(await roles.ReadAsync(ct)));
-        staff.MapPost("/access", async (AccessChange change, RoleManagement roles, CancellationToken ct) =>
-            Results.Ok(await roles.ChangeAsync(change, ct)));
+        staff.MapPost("/access", async (AccessChange change, RoleManagement roles, IHubContext<NotificationHub> hub, CancellationToken ct) =>
+        {
+            var result = await roles.ChangeAsync(change, ct);
+            if (result is not SavedAccess saved)
+            {
+                return Results.Ok(result);
+            }
+
+            // Only signal a refresh. Each employee must reload through the protected endpoint.
+            if (saved.Recipients.Length > 0)
+            {
+                var groups = saved.Recipients.Select(id => NotificationHub.Group(saved.TenantId, id)).ToArray();
+                await hub.Clients.Groups(groups).SendAsync("AccessChanged", ct);
+            }
+            return Results.Ok(new { saved = true });
+        });
         MapPhoto(staff, false);
         staff.MapGet("/", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetStaff(), ct)));

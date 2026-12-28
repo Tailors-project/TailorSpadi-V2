@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record GetDocuments(bool Management, Guid OrderId, string Kind) : IQuery<DocumentBatch>;
@@ -24,7 +26,7 @@ public sealed class DocumentQueries(IAppDbContext db, CommerceAccess access)
             throw CommerceInput.NotFound();
         }
 
-        Guid tenant = request.Management ? access.RequireManager() : access.TenantId;
+        Guid tenant = request.Management ? access.Require(PrintOrders) : access.TenantId;
         Guid user = access.UserId;
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.OrderId
             && row.TenantId == tenant && (request.Management || row.UserId == user), ct);
@@ -33,7 +35,11 @@ public sealed class DocumentQueries(IAppDbContext db, CommerceAccess access)
             throw CommerceInput.NotFound();
         }
 
-        bool showPaid = request.Kind == "confirmation" && await PaymentSettings.EnabledAsync(db, tenant, ct);
+        if (request.Management && request.Kind == "confirmation")
+        {
+            access.Require(ViewCustomers);
+        }
+        bool showPaid = request.Kind == "confirmation" && (!request.Management || access.Can(ViewBalances)) && await PaymentSettings.EnabledAsync(db, tenant, ct);
         var changes = OrderDocuments.Read(order);
         var lines = JsonSerializer.Deserialize<OrderLine[]>(order.ItemsJson)!
             .SelectMany(line => Enumerable.Repeat(line, line.Quantity)).ToArray();

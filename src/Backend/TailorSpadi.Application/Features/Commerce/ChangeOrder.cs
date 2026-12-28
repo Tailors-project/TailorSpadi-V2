@@ -6,6 +6,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record ChangeInput(Guid RequestId, int Revision, string Action, int? Garment = null,
@@ -19,7 +21,17 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
     public async ValueTask<OrderView> Handle(ChangeOrder request, CancellationToken ct)
     {
         bool manager = request.Management;
-        Guid tenant = manager ? access.RequireManager() : access.TenantId;
+        Guid tenant = manager ? access.Require(request.Input.Action switch
+        {
+            "Discount" or "Percentage discount" => ApplyDiscounts,
+            "Cancel" or "Approve cancellation" or "Decline cancellation" => CancelOrders,
+            "Propose charge" or "Add charge" => ManageQuotes,
+            _ => EditOrders
+        }) : access.TenantId;
+        if (manager && request.Input.Action == "Accept alteration" && request.Input.Amount > 0)
+        {
+            access.Require(ManageQuotes);
+        }
         Guid actor = access.UserId;
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.Id && row.TenantId == tenant
             && (manager || row.UserId == actor), ct) ?? throw CommerceInput.NotFound();
@@ -32,7 +44,7 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
 
         if (changes.Events.Any(row => row.RequestId == input.RequestId && row.Actor == actor))
         {
-            return OrderRequestsHandler.View(order, manager);
+            return access.Visible(OrderRequestsHandler.View(order, manager), manager);
         }
 
         if (order.Revision != input.Revision || order.Status is OrderStatus.Declined or OrderStatus.Cancelled)
@@ -105,7 +117,7 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
             throw Outdated();
         }
 
-        return OrderRequestsHandler.View(order, manager);
+        return access.Visible(OrderRequestsHandler.View(order, manager), manager);
     }
 
     private void Alter(ShopOrder order, OrderChanges changes, OrderChange change, ChangeInput input, DateOnly today)

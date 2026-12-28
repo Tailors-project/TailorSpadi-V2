@@ -29,7 +29,7 @@ public static class CatalogEndpoints
             PhotoAsync(id, photoId, false, response, mediator, ct));
 
         RouteGroupBuilder manage = endpoints.MapGroup("/api/backoffice/catalog").WithTags("Catalog management")
-            .RequireAuthorization(AuthPolicies.ManageBusiness);
+            .RequireAuthorization(AuthPolicies.TenantBackoffice);
         manage.MapGet("/styles", ([AsParameters] CatalogFilter filter, IMediator mediator, CancellationToken ct) =>
             mediator.Send(new ListManagedStyles(filter), ct).AsTask());
         manage.MapGet("/styles/{id:guid}", (Guid id, IMediator mediator, CancellationToken ct) =>

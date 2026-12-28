@@ -13,7 +13,7 @@ public sealed record StaffRole(string Name, string[] Permissions, bool Disabled 
     private static readonly StaffRole[] Defaults =
     [
         Default("Manager", ViewDashboard, ManageCatalog, EditCustomers, RecordMeasurements, EditOrders,
-            CreateWalkIns, ReviewRequests, ApplyDiscounts, CancelOrders, PrintOrders, AssignWork, ManageFittings,
+            CreateWalkIns, ReviewRequests, ApplyDiscounts, CancelOrders, PrintOrders, ManageProduction, AssignWork, ManageFittings,
             QualityChecks, MarkReady, SkipStages, RecordPayments, PrintReceipts, ManageDelivery, ViewOperations),
         Default("Receptionist", ViewStyles, EditCustomers, RecordMeasurements, CreateWalkIns, RecordPayments,
             PrintReceipts, PrintOrders, ConfirmHandover),

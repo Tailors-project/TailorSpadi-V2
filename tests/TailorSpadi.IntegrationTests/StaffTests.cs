@@ -1,4 +1,5 @@
 using System.Net;
+using TailorSpadi.Application.Features.Commerce;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.IntegrationTests.Support;
 
@@ -208,6 +209,88 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         var token = (await App.LoginAsync("localhost", person)).AccessToken;
         Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync("localhost", Respond,
             new { linkId = original, action = "review" }, token)).Status);
+    }
+
+    [Fact]
+    public async Task DelegationSeparatesPaymentsAndReportsAndRechecksAnExistingSession()
+    {
+        const string orders = "/api/backoffice/orders";
+        const string customers = "/api/backoffice/customers";
+        var shop = await App.OnboardTenantAsync("Work Studio");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        var person = await App.RegisterTailorAsync();
+        var token = (await App.LoginAsync("localhost", person)).AccessToken;
+        var invite = await App.PostAsync(host, Staff + "/invitations",
+            new { person.Email, roles = new[] { "Receptionist" }, employmentType = "Full-time" }, owner);
+        var linkId = Link(invite);
+        await App.PostAsync("localhost", Respond, new { linkId, action = "code" }, token);
+        await App.PostAsync("localhost", Respond, new { linkId, action = "accept", code = ReadCode(), workPhone = "08012345678" }, token);
+        string employee = (await App.LoginAsync(host, person)).AccessToken;
+        string id = (await App.GetAsync("localhost", Personal, token)).Str("membership", "id");
+
+        async Task Assign(string role, params string[] restrictions)
+        {
+            const string path = Staff + "/access";
+            var version = (await App.GetAsync(host, path, owner)).Str("version");
+            var roles = new[] { role };
+            string[] permissions = [];
+            var preview = await App.PostAsync(host, path, new { version, name = "", roles, member = id, permissions, restrictions }, owner);
+            var confirmation = preview.Str("confirmation");
+            var result = await App.PostAsync(host, path, new { version, name = "", roles, member = id, permissions, restrictions, confirmation }, owner);
+            Assert.Equal(HttpStatusCode.OK, result.Status);
+        }
+
+        var customer = await App.PostAsync(host, customers,
+            new { name = "Bisi", unit = "in", phone = "08012345678", email = "client@example.test" }, employee);
+        Assert.Equal(HttpStatusCode.OK, customer.Status);
+        var created = await App.PostAsync(host, orders, new WalkInOrderInput(Guid.NewGuid(), Guid.Parse(customer.Str("id")),
+            [new WalkInGarment("Shirt", 5000, new DateOnly(2099, 1, 1), null, FabricProvider: "tailor")]), employee);
+        Assert.Equal(HttpStatusCode.OK, created.Status);
+        string path = orders + "/" + created.Str("id");
+        var view = await App.GetAsync(host, path, employee);
+        int revision = view.Json.GetProperty("revision").GetInt32();
+        var payment = new PaymentInput(Guid.NewGuid(), revision, 1000, Note: "Do not print");
+        var saved = await App.PostAsync(host, path + "/payments", payment, employee);
+        Assert.Equal(HttpStatusCode.OK, saved.Status);
+        var receipt = saved.Json.GetProperty("order").GetProperty("history")[0].GetProperty("id").GetGuid();
+        string print = $"{path}/payments/{receipt}/receipt";
+        var printed = await App.GetAsync(host, print, employee);
+        Assert.Equal(HttpStatusCode.OK, printed.Status);
+        Assert.DoesNotContain("Do not print", printed.Body);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path + "/payments", payment with { Corrects = receipt }, employee)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path + "/changes",
+            new ChangeInput(Guid.NewGuid(), revision, "Discount", Amount: 50), employee)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, orders + "/reports", employee)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, "/api/backoffice/catalog/styles", employee)).Status);
+
+        await Assign("Manager");
+        var report = await App.GetAsync(host, orders + "/reports", employee);
+        Assert.Equal(HttpStatusCode.OK, report.Status);
+        Assert.DoesNotContain("5000", report.Body);
+        Assert.DoesNotContain("payments", report.Body);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, orders + "/payments", employee)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, "/api/backoffice/catalog/styles", employee)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, orders + "/workshop", employee)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PutAsync(host, orders + "/payments/settings", new PaymentSettings(false, null, 0), employee)).Status);
+
+        await Assign("Manager", "ViewBalances", "ViewCustomers");
+        var limited = await App.GetAsync(host, path, employee);
+        Assert.Equal(HttpStatusCode.OK, limited.Status);
+        var search = await App.GetAsync(host, orders + "/workshop?search=08012345678", employee);
+        Assert.Equal(0, search.Json.GetProperty("rows").GetArrayLength());
+        Assert.DoesNotContain("client@example.test", limited.Body);
+        Assert.DoesNotContain("08012345678", limited.Body);
+        Assert.DoesNotContain("payments", limited.Body);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, print, employee)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path + "/payments", payment, employee)).Status);
+        await Assign("Cutter");
+        foreach (var url in new[] { customers, orders, path, orders + "/workshop", orders + "/reports", "/api/backoffice/catalog/styles" })
+        {
+            Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, url, employee)).Status);
+        }
+        var other = await App.OnboardTenantAsync("Other Studio");
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(other.Subdomain + ".localhost", path, employee)).Status);
     }
 
     private string ReadCode() => Factory.Emails.Messages.Last().TextBody.Split('\n').Single(line => line.Length == 8 && line.All(char.IsDigit));

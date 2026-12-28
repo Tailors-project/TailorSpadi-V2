@@ -1,3 +1,4 @@
+import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import Payments from './Payments';
 import { DesignPhotos } from './DesignPhotos';
@@ -14,6 +15,7 @@ interface Props {
 
 export default function Alterations(props: Props) {
   const { details, management, busy, change } = props;
+  const can = useBusinessAccess();
   return <section className="order-panel">
     <h2>Alterations</h2>
     <p>Each alteration has its own charge. The original order total stays the same.</p>
@@ -28,7 +30,7 @@ export default function Alterations(props: Props) {
         {row.due && <p>Due {dateLabel(row.due)} · {row.charge ? price(row.charge) : 'Free'}</p>}
         {account && <Payments report={props.report} details={details} account={account} management={management} />}
         {row.externalAgreement && <p>Tailor confirmed agreement outside the app.</p>}
-        {management && row.status === 'Requested' && <>
+        {management && can('EditOrders') && row.status === 'Requested' && <>
           <Offer {...props} request={row} />
           <form onSubmit={e => {
             e.preventDefault();
@@ -38,7 +40,7 @@ export default function Alterations(props: Props) {
             <button disabled={busy}>Decline alteration</button>
           </form>
         </>}
-        {management && row.status === 'In progress' &&
+        {management && can('EditOrders') && row.status === 'In progress' &&
           <button disabled={busy} onClick={() => decide('Complete alteration')}>Complete alteration</button>}
         {!management && row.status === 'Awaiting approval' &&
           <div className="order-heading">{['Approve alteration', 'Decline alteration'].map(action =>
@@ -47,15 +49,16 @@ export default function Alterations(props: Props) {
             }}>{action}</button>)}</div>}
       </article>;
     })}
-    <details>
+    {(!management || can('EditOrders')) && <details>
       <summary>{management ? 'Add an alteration' : 'Request an alteration'}</summary>
       <Offer {...props} />
-    </details>
+    </details>}
   </section>;
 }
 
 function Offer({ details, management, busy, change, request }: Props & { request?: OrderDetails['alterations'][number] }) {
   const [photos, setPhotos] = useState<string[]>([]);
+  const can = useBusinessAccess();
   const [amount, setAmount] = useState('0');
   const [approval, setApproval] = useState(!details.walkIn);
   const paid = Number(amount) > 0;
@@ -78,7 +81,7 @@ function Offer({ details, management, busy, change, request }: Props & { request
       {management && <>
         <label>Expected completion<input required type="date" name="due" min={shopToday()} /></label>
         <label>Alteration charge (₦, enter 0 for free)
-          <input type="number" required min="0" step=".01" value={amount} onChange={e => {
+          <input type="number" disabled={!can('ManageQuotes')} required min="0" step=".01" value={amount} onChange={e => {
             setAmount(e.target.value);
             if (!Number(e.target.value)) setApproval(!details.walkIn);
           }} />
