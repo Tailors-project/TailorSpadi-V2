@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Identity;
+using TailorSpadi.Application.Features.Staff;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
@@ -9,6 +10,8 @@ public static class CommerceRegistration
 {
     public static IServiceCollection AddCommerce(this IServiceCollection services) => services
         .AddScoped<CommerceAccess>()
+        .AddScoped<StaffAccess>()
+        .AddScoped<RoleManagement>()
         .AddScoped<CustomerService>()
         .AddScoped<CustomerDirectory>()
         .AddScoped<CartService>();

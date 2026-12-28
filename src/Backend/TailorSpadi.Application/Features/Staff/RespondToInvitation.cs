@@ -40,6 +40,11 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
             throw ProblemException.Conflict("inactive_business", "This business is unavailable.");
         }
 
+        if (!StaffRole.Valid(invite.Roles, invite.EmploymentType, StaffRole.Read(shop.StaffRolesJson)))
+        {
+            throw ProblemException.Conflict("inactive_role", "Ask the owner to update this invitation.");
+        }
+
         var response = new InvitationResponse(shop.BusinessName, invite.Roles, invite.EmploymentType, invite.Message, invite.ExpiresAtUtc);
         if (input.Action == "review")
         {

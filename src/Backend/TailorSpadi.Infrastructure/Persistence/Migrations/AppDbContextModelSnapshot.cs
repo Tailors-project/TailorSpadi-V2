@@ -787,12 +787,20 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("ExitReason")
                         .HasColumnType("text");
 
+                    b.PrimitiveCollection<string[]>("Grants")
+                        .IsRequired()
+                        .HasColumnType("text[]");
+
                     b.Property<string>("InternalNotes")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<DateTime>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone");
+
+                    b.PrimitiveCollection<string[]>("Restrictions")
+                        .IsRequired()
+                        .HasColumnType("text[]");
 
                     b.Property<Guid>("Revision")
                         .IsConcurrencyToken()
@@ -1123,6 +1131,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasColumnType("character varying(7)");
 
                     b.Property<string>("StaffPrefix")
+                        .HasColumnType("text");
+
+                    b.Property<string>("StaffRolesJson")
+                        .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<string>("State")

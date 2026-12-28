@@ -22,7 +22,7 @@ function Icon({ path }: { path: string }) {
     stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round"><path d={path} /></svg>;
 }
 
-export function StudioSidebar() {
+export function StudioSidebar({ canViewStaff }: { canViewStaff?: boolean } = {}) {
   const tenant = useTenant();
   const { session, logout } = useAuth();
   const [open, setOpen] = useState(false);
@@ -48,7 +48,7 @@ export function StudioSidebar() {
         onClick={() => setOpen(!open)}><Icon path="M3 6h18 M3 12h18 M3 18h18" /> Menu</button>
     </div>
     <nav id="studio-links" className={'studio-links' + (open ? ' is-open' : '')} aria-label="Workspace navigation">
-      {pages.filter((_, i) => i === 0 || session?.role === 'TenantOwner').map(page =>
+      {pages.filter((item, i) => i === 0 || session?.role === 'TenantOwner' || (canViewStaff && item.label === 'Staff')).map(page =>
         <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
           <Icon path={page.icon} />{page.label}
         </NavLink>)}

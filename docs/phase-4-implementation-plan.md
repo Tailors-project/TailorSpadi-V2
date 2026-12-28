@@ -17,6 +17,18 @@ The [121 decisions](phase-4-requirements.md) define the product scope. Deliver e
 | 11 | Business controls, settings and launch | Rehearse suspension, closure and repeated commercial activation on empty and fictional data. |
 | 12 | Acceptance | Map results to every decision, repeat Phases 1–3 regressions and independently review backend and mobile UI. |
 
+## Independent reviews
+
+Backend and UI reviewers check each group before the next group starts. Record findings, fixes, retest results and any open decisions. A code review alone does not establish production readiness.
+
+| After stage | Review focus |
+| --- | --- |
+| 3 | Review stages 1–3 together. Check staff invitations, role changes, overrides, access boundaries, audit history and mobile screens. Begin with the role management checkpoint and repeat after business operations are connected. |
+| 6 | Check learners, production assignments, solo-tailor workflows and dashboard totals against the source data. |
+| 8 | Verify administrator separation, support approvals, expiry and revocation. |
+| 11 | Check plans, limits, manual subscription payments, lifecycle changes and launch controls. |
+| 12 | Repeat independent backend and responsive UI reviews across all 121 decisions, with regression evidence for Phases 1–3. |
+
 ## First implementation checkpoint
 
 The first migration adds audit fields and a unique membership index for owners, managers and staff. Inactive employment still occupies the slot. Former employment must move out of the current membership role when the exit workflow is implemented. Preserve any customer relationship when doing so.
@@ -51,3 +63,29 @@ Stage 2 records predefined roles. Delegated management and permissions follow in
 ### Open profile requirements
 
 Track decisions 16, 17 and 20 before final acceptance. Personal name changes and verified email changes still need account settings. Employees can copy their phone at acceptance and upload a separate staff photo after joining. The personal account has no photo to copy yet.
+
+## Stage 3 staff access checkpoint
+
+1. Sign in as the owner. Open **Staff → Roles & Permissions**. Create a role with **Edit Staff** and check that **View Staff** is included. Preview and confirm. Try to create a second role with the same name.
+2. Give two employees the role. Check their staff IDs before confirming. Keep a second browser signed in as an employee.
+3. Restrict **View Staff** for one employee. Grant **Edit Staff** again. Check the restriction remains selected and the preview lists the blocked actions. Confirm. Try opening Staff in the employee browser without signing out. The server should deny access immediately. The menu refreshes within ten seconds on an active tab.
+4. Edit the shared role. Verify the preview lists both employees and distinguishes permissions retained through another role. Go back and verify nothing changed. Confirm and check **Activity**.
+5. Invite another employee using the custom role. Archive it and choose a replacement. Check the employee and invitation counts, then confirm. The old link must fail. Copy the renewed link from **Invitations**. Restore the role and verify it is available for new assignments.
+6. Delegate role assignment. Check the delegate can change eligible employees' roles but cannot manage themselves, edit shared roles, set overrides or grant access beyond their own. Check that employees never see private notes about themselves.
+
+### First independent review
+
+The backend and UI reviewers inspected the staff management changes and rechecked the fixes. The review covered this checkpoint only.
+
+| Finding | Correction and verification |
+| --- | --- |
+| An employee with permission to read notes could see notes on their own directory record. | Exclude the viewer's own notes across employment periods. The PostgreSQL test checks the directory response. |
+| Reassigning invitations left old links valid. Expired invitations could block a fresh invitation. | Rotate pending links and allow owners to cancel expired invitations. Test that the old link fails after reassignment. |
+| Shared access changes could lose detail in the activity history. | Record gains and losses in separate entries when needed. Check a large role change under Activity. |
+| A grant could silently clear a restriction. Duplicate role names could replace a role. | Keep restrictions until explicitly cleared. Reject name collisions and show blocked permissions in the preview. |
+| Delegates lacked a way to assign roles. Similar employee names and long role names were difficult to distinguish. | Add role assignment on eligible profiles, include staff IDs and wrap long labels. |
+| Leaving a preview could show an incorrect save message. | Show success only after confirmation. Exercise both buttons in the browser test. |
+
+### Remaining Stage 3 work
+
+The first checkpoint enforces delegated access in staff management. Permissions configured for other modules do not yet unlock their routes. Keep their owner checks until each API, response field, screen and action has permission coverage. Test cross-shop isolation and same-session restrictions again with independent reviewers before advancing to stage 4. Assignment-specific production access also requires stage 5.

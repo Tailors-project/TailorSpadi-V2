@@ -135,6 +135,81 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
             new { linkId, action = "review" }, token)).Status);
     }
 
+    [Fact]
+    public async Task RolePreviewRequiresConfirmationAndRestrictionsApplyToTheCurrentSession()
+    {
+        var shop = await App.OnboardTenantAsync("Access Studio");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        var person = await App.RegisterTailorAsync();
+        string token = (await App.LoginAsync("localhost", person)).AccessToken;
+        var invitation = await App.PostAsync(host, Staff + "/invitations",
+            new { person.Email, roles = new[] { "Cutter" }, employmentType = "Contract" }, owner);
+        var linkId = Link(invitation);
+        await App.PostAsync("localhost", Respond, new { linkId, action = "code" }, token);
+        await App.PostAsync("localhost", Respond, new { linkId, action = "accept", code = ReadCode(), workPhone = "08012345678" }, token);
+        string employee = (await App.LoginAsync(host, person)).AccessToken;
+        const string path = Staff + "/access";
+        var state = await App.GetAsync(host, path, owner);
+        string version = state.Str("version");
+        string member = state.Json.GetProperty("members")[0].GetProperty("id").GetString()!;
+        var edit = new { version, name = "Cutter", permissions = new[] { "EditStaff", "ManageInternalNotes" } };
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, path,
+            new { version, edit.name, edit.permissions, create = true }, owner)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path, edit, employee)).Status);
+        var preview = await App.PostAsync(host, path, edit, owner);
+        Assert.Contains("ViewStaff", preview.Body);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, Staff, employee)).Status);
+        var confirm = new { version, edit.name, edit.permissions, confirmation = preview.Str("confirmation") };
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path, confirm, owner)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, path, confirm, owner)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync(host, $"{Staff}/{member}/profile",
+            new { workPhone = "08012345678", internalNotes = "Hidden review" }, owner)).Status);
+        var directory = await App.GetAsync(host, Staff, employee);
+        Assert.Equal(HttpStatusCode.OK, directory.Status);
+        Assert.DoesNotContain("Hidden review", directory.Body);
+        version = (await App.GetAsync(host, path, owner)).Str("version");
+        var restrict = new { version, member, name = "", roles = new[] { "Cutter" }, permissions = new[] { "EditStaff" },
+            restrictions = new[] { "ViewStaff" } };
+        preview = await App.PostAsync(host, path, restrict, owner);
+        var confirmed = new { version, member, restrict.name, restrict.roles, restrict.permissions, restrict.restrictions,
+            confirmation = preview.Str("confirmation") };
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path, confirmed, owner)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, Staff, employee)).Status);
+    }
+
+    [Fact]
+    public async Task RetiringCustomRoleRequiresReplacementAndRenewsPendingInvitations()
+    {
+        var shop = await App.OnboardTenantAsync("Role Studio");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        const string path = Staff + "/access";
+        string version = (await App.GetAsync(host, path, owner)).Str("version");
+        string name = "Desk assistant";
+        string[] permissions = ["ViewStaff"];
+        var preview = await App.PostAsync(host, path, new { version, name, permissions, create = true }, owner);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path,
+            new { version, name, permissions, create = true, confirmation = preview.Str("confirmation") }, owner)).Status);
+        var person = await App.RegisterTailorAsync();
+        var invitation = await App.PostAsync(host, Staff + "/invitations",
+            new { person.Email, roles = new[] { name }, employmentType = "Contract" }, owner);
+        var original = Link(invitation);
+        version = (await App.GetAsync(host, path, owner)).Str("version");
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, path, new { version, name, permissions, disabled = true }, owner)).Status);
+        const string replacement = "Receptionist";
+        preview = await App.PostAsync(host, path, new { version, name, permissions, disabled = true, replacement }, owner);
+        Assert.Equal(1, preview.Json.GetProperty("pendingCount").GetInt32());
+        var change = new { version, name, permissions, disabled = true, replacement, confirmation = preview.Str("confirmation") };
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path, change, owner)).Status);
+        var directory = await App.GetAsync(host, Staff, owner);
+        Assert.DoesNotContain(original.ToString(), directory.Body);
+        Assert.Contains(replacement, directory.Body);
+        var token = (await App.LoginAsync("localhost", person)).AccessToken;
+        Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync("localhost", Respond,
+            new { linkId = original, action = "review" }, token)).Status);
+    }
+
     private string ReadCode() => Factory.Emails.Messages.Last().TextBody.Split('\n').Single(line => line.Length == 8 && line.All(char.IsDigit));
     private static Guid Link(ApiResult result) => Guid.Parse(result.Str("link").Split('=').Last());
 }

@@ -54,8 +54,8 @@ export function ProfileFields({ member, personal, busy, save }: {
         <select className="form-select" name="employmentType" defaultValue={member.employmentType}>
           {employmentTypes.slice(0, 3).map(value => <option key={value}>{value}</option>)}
         </select></label>}
-      <p>Emergency contact · {member.emergencyContact || 'Not provided'}</p>
-      <label>Internal notes<textarea className="form-control" name="internalNotes" maxLength={500} defaultValue={member.internalNotes} /></label>
+      {member.emergencyContact != null && <p>Emergency contact · {member.emergencyContact || 'Not provided'}</p>}
+      {member.internalNotes != null && <label>Internal notes<textarea className="form-control" name="internalNotes" maxLength={500} defaultValue={member.internalNotes} /></label>}
     </>}
     <button className="btn btn-success" disabled={busy}>Save profile</button>
   </form></>;

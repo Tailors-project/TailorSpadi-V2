@@ -17,8 +17,28 @@ public static class Permissions
         ByRole.TryGetValue(role, out string[]? permissions) && Array.IndexOf(permissions, permission) >= 0;
 
     // ManageBusiness is deliberately outside the delegable permission catalog.
-    private static readonly Dictionary<StaffPermission, StaffPermission> Requires = new()
+    public static readonly IReadOnlyDictionary<StaffPermission, StaffPermission> Requires = new Dictionary<StaffPermission, StaffPermission>
     {
+        [StaffPermission.ManageCatalog] = StaffPermission.ViewStyles,
+        [StaffPermission.RecordMeasurements] = StaffPermission.ViewCustomers,
+        [StaffPermission.CreateWalkIns] = StaffPermission.ViewOrders,
+        [StaffPermission.ReviewRequests] = StaffPermission.ViewOrders,
+        [StaffPermission.ManageQuotes] = StaffPermission.ViewOrders,
+        [StaffPermission.ApplyDiscounts] = StaffPermission.ManageQuotes,
+        [StaffPermission.CancelOrders] = StaffPermission.ViewOrders,
+        [StaffPermission.PrintOrders] = StaffPermission.ViewOrders,
+        [StaffPermission.UpdateCutting] = StaffPermission.ViewAssignedWork,
+        [StaffPermission.UpdateSewing] = StaffPermission.ViewAssignedWork,
+        [StaffPermission.UpdateFinishing] = StaffPermission.ViewAssignedWork,
+        [StaffPermission.ManageAssignedFittings] = StaffPermission.ViewAssignedWork,
+        [StaffPermission.AssignWork] = StaffPermission.ViewWorkshop,
+        [StaffPermission.ManageFittings] = StaffPermission.ViewWorkshop,
+        [StaffPermission.PrintReceipts] = StaffPermission.ViewBalances,
+        [StaffPermission.ConfirmHandover] = StaffPermission.ViewOrders,
+        [StaffPermission.ManageDelivery] = StaffPermission.ConfirmHandover,
+        [StaffPermission.InviteStaff] = StaffPermission.ViewStaff,
+        [StaffPermission.ViewEmergencyContacts] = StaffPermission.ViewStaff,
+        [StaffPermission.ManageInternalNotes] = StaffPermission.EditStaff,
         [StaffPermission.EditOrders] = StaffPermission.ViewOrders,
         [StaffPermission.EditCustomers] = StaffPermission.ViewCustomers,
         [StaffPermission.RecordPayments] = StaffPermission.ViewBalances,

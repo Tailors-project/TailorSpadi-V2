@@ -12,7 +12,11 @@ public static class StaffEndpoints
     public static void MapStaffEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var staff = endpoints.MapGroup("/api/backoffice/staff").WithTags("Staff")
-            .RequireAuthorization(AuthPolicies.ManageBusiness);
+            .RequireAuthorization(AuthPolicies.TenantBackoffice);
+        staff.MapGet("/access", async (RoleManagement roles, CancellationToken ct) =>
+            Results.Ok(await roles.ReadAsync(ct)));
+        staff.MapPost("/access", async (AccessChange change, RoleManagement roles, CancellationToken ct) =>
+            Results.Ok(await roles.ChangeAsync(change, ct)));
         MapPhoto(staff, false);
         staff.MapGet("/", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetStaff(), ct)));

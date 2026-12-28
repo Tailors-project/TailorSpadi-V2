@@ -21,14 +21,14 @@ public sealed record InvitationView(Guid Id, string Email, string[] Roles, strin
             invite.State(now) == "Pending" ? StaffMail.Link(urls, invite) : null);
 }
 
-public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IEmailSender mail,
+public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IEmailSender mail, StaffAccess staff,
     IPublicUrlBuilder urls, TimeProvider clock) : ICommandHandler<ManageInvitation, InvitationView>
 {
-    private static readonly string[] Roles = ["Manager", "Receptionist", "Cutter", "Tailor/Sewer", "Finishing Staff", "Learner"];
-
     public async ValueTask<InvitationView> Handle(ManageInvitation request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        await staff.LoadAsync(ct);
+        staff.Require(StaffPermission.InviteStaff);
+        Guid tenant = access.TenantId;
         var now = clock.GetUtcNow().UtcDateTime;
         StaffInvitation invite;
         if (request is { Id: null, Action: "invite", Input: { } input })
@@ -65,8 +65,12 @@ public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IE
         {
             invite = await db.StaffInvitations.SingleOrDefaultAsync(row => row.Id == request.Id, ct)
                 ?? throw ProblemException.NotFound("not_found", "Invitation not found.");
+            if (!staff.Owner)
+            {
+                staff.CheckRoles(invite.Roles, invite.EmploymentType);
+            }
             if (invite.Status != "Pending" || request.Action is not ("edit" or "resend" or "cancel")
-                || (invite.State(now) == "Expired" && request.Action != "resend"))
+                || (invite.State(now) == "Expired" && request.Action is not ("resend" or "cancel")))
             {
                 throw ProblemException.Conflict("invite_closed", "Refresh invitations and check the current status.");
             }
@@ -83,26 +87,26 @@ public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IE
             if (request.Action is "invite" or "edit")
             {
                 var details = request.Input;
-                if (details?.Roles is not { Length: > 0 and <= 6 } || details.Roles.Any(role => !Roles.Contains(role))
-                    || details.EmploymentType is not ("Full-time" or "Part-time" or "Contract" or "Apprentice")
-                    || details.Roles.Contains("Learner") != (details.EmploymentType == "Apprentice"))
+                if (details?.EmploymentType is not ("Full-time" or "Part-time" or "Contract" or "Apprentice"))
                 {
                     throw ProblemException.BadRequest("invalid_roles", "Select valid roles and employment type. Learners must be apprentices.");
                 }
 
-                invite.Roles = details.Roles.Distinct().ToArray();
+                invite.Roles = details.Roles?.Distinct().ToArray() ?? [];
                 invite.EmploymentType = details.EmploymentType;
                 invite.Skills = CommerceInput.Text(details.Skills, 160, "skills", false);
                 invite.Message = CommerceInput.Text(details.Message, 500, "message", false);
             }
+            staff.CheckRoles(invite.Roles, invite.EmploymentType);
             invite.Renew(now);
         }
 
+        staff.Shop.Touch(now);
         db.Audit(clock, "staff." + request.Action, access.UserId, tenant, recordId: invite.Id);
         await SaveAsync(db, ct);
         if (request.Action != "cancel" && request.Input?.SendEmail != false)
         {
-            var shop = await db.Tenants.SingleAsync(t => t.Id == tenant, ct);
+            var shop = staff.Shop;
             var message = StaffMail.Create(urls, shop, invite);
             try
             {

@@ -10,6 +10,8 @@ public sealed class StaffEmployment : ITenantOwned
     public Guid UserId { get; init; }
     public string StaffId { get; init; } = "";
     public string[] Roles { get; set; } = [];
+    public string[] Grants { get; set; } = [];
+    public string[] Restrictions { get; set; } = [];
     public string EmploymentType { get; set; } = "";
     public string Skills { get; set; } = "";
     public string WorkPhone { get; set; } = "";

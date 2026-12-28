@@ -156,17 +156,28 @@ function WorkspaceHome() {
 }
 
 export function TenantBackoffice() {
-  const { session } = useAuth();
+  const { api, session } = useAuth();
   const owner = session?.role === 'TenantOwner';
+  const access = useQuery({
+    queryKey: ['staff-access', session?.tenant?.subdomain, session?.user.id],
+    queryFn: async ({ signal }) => (await api.get<import('./StaffRoles').Access>('/backoffice/staff/access', { signal })).data,
+    staleTime: 0, gcTime: 0, refetchInterval: owner ? false : 10000, retry: false,
+  });
+  const rights = access.isError ? undefined : access.data;
+  const canViewStaff = owner || !!rights?.actions.includes('ViewStaff');
   return <div className="studio">
     <a className="studio-skip" href="#workspace-content">Skip to workspace</a>
-    <StudioSidebar />
+    <StudioSidebar canViewStaff={canViewStaff} />
     <main className="studio-content" id="workspace-content" tabIndex={-1}>
     <Routes>
       <Route index element={<WorkspaceHome />} />
       <Route path="notifications" element={<Notifications management />} />
+      <Route path="staff" element={access.isPending ? <p role="status">Checking access...</p> :
+        access.isError ? <button onClick={() => void access.refetch()}>Retry loading access</button> :
+        canViewStaff && rights ? <Suspense fallback={<p role="status">Loading staff...</p>}>
+          <Staff access={rights} reload={async () => { await access.refetch(); }} />
+        </Suspense> : <p role="alert">You no longer have permission to view staff.</p>} />
       {owner && <>
-        <Route path="staff" element={<Suspense fallback={<p role="status">Loading staff…</p>}><Staff /></Suspense>} />
         <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={

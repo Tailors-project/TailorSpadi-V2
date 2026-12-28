@@ -707,6 +707,8 @@
 .staff-page :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; display: block; }
 .staff-list summary { padding: .6rem 0; font-weight: 600; }
 .staff-list td { vertical-align: middle; }
+.staff-list .badge { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+.staff-page :is(select, .card, fieldset) { max-width: 100%; min-width: 0; overflow-wrap: anywhere; }
 .staff-list details[open] { min-width: min(16rem, 100%); }
 @media (max-width: 900px) {
   .staff-list, .staff-list tbody, .staff-list tr, .staff-list td { display: block; }

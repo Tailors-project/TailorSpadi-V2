@@ -19,7 +19,7 @@ public sealed record StaffEdit(string? WorkPhone = null, string? Skills = null, 
     string? InternalNotes = null, string? Password = null, string? EmploymentType = null);
 public sealed record ChangeStaff(Guid Id, string Action, StaffEdit Input, bool Personal) : ICommand<Unit>;
 
-public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, CommerceAccess access, IPublicUrlBuilder urls,
+public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, CommerceAccess access, StaffAccess staff, IPublicUrlBuilder urls,
     IPasswordService passwords, TimeProvider clock)
     : IQueryHandler<GetStaff, StaffDirectory>, IQueryHandler<MyMembership, StaffProfile?>, ICommandHandler<ChangeStaff, Unit>
 {
@@ -29,7 +29,7 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
 
     private IQueryable<StaffProfile> Profiles(bool personal)
     {
-        Guid id = personal ? PlatformUser(current) : access.RequireManager();
+        Guid id = personal ? PlatformUser(current) : access.TenantId;
         return from job in db.StaffEmployments.IgnoreQueryFilters()
                where personal ? job.UserId == id && job.EndedAtUtc == null : job.TenantId == id
                join member in db.TenantMemberships.IgnoreQueryFilters() on new { job.UserId, job.TenantId }
@@ -40,16 +40,30 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
                select new StaffProfile(job.StaffId, job.Id, user.FirstName + " " + user.LastName, user.Email,
                    job.Roles, job.EmploymentType, job.JoinedAtUtc, job.ExitReason ?? (member.IsActive ? "Active" : "Deactivated"),
                    job.EndedAtUtc, !personal || member.IsActive ? job.WorkPhone : null, !personal || member.IsActive ? job.Skills : null,
-                   !personal || member.IsActive ? job.EmergencyContact : null, personal ? null : job.InternalNotes,
+                   !personal || member.IsActive ? job.EmergencyContact : null, personal || job.UserId == current.Id ? null : job.InternalNotes,
                    shop.BusinessName, shop.LogoStorageKey == null ? null : shop.Subdomain);
     }
 
     public async ValueTask<StaffDirectory> Handle(GetStaff request, CancellationToken ct)
     {
+        await staff.LoadAsync(ct);
+        staff.Require(StaffPermission.ViewStaff);
         var members = await Profiles(false).ToListAsync(ct);
+        if (!staff.Owner)
+        {
+            members = members.Select(row => row with
+            {
+                EmergencyContact = staff.Has(StaffPermission.ViewEmergencyContacts) ? row.EmergencyContact : null,
+                InternalNotes = staff.Has(StaffPermission.ManageInternalNotes) ? row.InternalNotes : null
+            }).ToList();
+            if (!staff.Has(StaffPermission.InviteStaff))
+            {
+                return new(members, []);
+            }
+        }
         var invites = await db.StaffInvitations.AsNoTracking().OrderByDescending(row => row.SentAtUtc).ToListAsync(ct);
         var now = clock.GetUtcNow().UtcDateTime;
-        return new(members, invites.Select(row => InvitationView.From(row, urls, now)).ToList());
+        return new(members, invites.Where(row => staff.Owner || row.Roles.All(name => staff.Roles.Any(r => r.Name == name && staff.CanAssign(r)))).Select(row => InvitationView.From(row, urls, now)).ToList());
     }
 
     public async ValueTask<StaffProfile?> Handle(MyMembership request, CancellationToken ct)
@@ -61,10 +75,24 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
     public async ValueTask<Unit> Handle(ChangeStaff request, CancellationToken ct)
     {
         Guid actor = request.Personal ? PlatformUser(current) : access.UserId;
-        Guid? tenant = request.Personal ? null : access.RequireManager();
+        if (!request.Personal)
+        {
+            await staff.LoadAsync(ct);
+            staff.Require(request.Action switch
+            {
+                "profile" => StaffPermission.EditStaff,
+                "remove" => StaffPermission.RemoveStaff,
+                _ => StaffPermission.ChangeStaffStatus
+            });
+        }
+        Guid? tenant = request.Personal ? null : access.TenantId;
         var job = await db.StaffEmployments.IgnoreQueryFilters().SingleOrDefaultAsync(row =>
             row.Id == request.Id && row.EndedAtUtc == null && (request.Personal ? row.UserId == actor : row.TenantId == tenant), ct)
             ?? throw ProblemException.NotFound("staff_missing", "Current employment not found.");
+        if (!request.Personal && job.UserId == actor)
+        {
+            throw ProblemException.Forbidden("staff_denied", "Use your personal membership page.");
+        }
         var member = await db.TenantMemberships.IgnoreQueryFilters().SingleAsync(row =>
             row.UserId == job.UserId && row.TenantId == job.TenantId && row.Role == TenantRole.TenantStaff, ct);
         var now = clock.GetUtcNow().UtcDateTime;
@@ -85,7 +113,10 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
                 }
                 else
                 {
-                    job.InternalNotes = CommerceInput.Text(input.InternalNotes, 500, "internal notes", false);
+                    if (staff.Has(StaffPermission.ManageInternalNotes))
+                    {
+                        job.InternalNotes = CommerceInput.Text(input.InternalNotes, 500, "internal notes", false);
+                    }
                     if (input.EmploymentType is "Full-time" or "Part-time" or "Contract" && job.EmploymentType != "Apprentice")
                     {
                         job.EmploymentType = input.EmploymentType;

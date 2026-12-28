@@ -4,16 +4,44 @@ import { toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from '../time';
 import { ProfileFields, type Profile, employmentTypes } from './StaffProfile';
 
-const roles = ['Manager', 'Receptionist', 'Cutter', 'Tailor/Sewer', 'Finishing Staff', 'Learner'];
+import StaffRoles, { type Access } from './StaffRoles';
 const path = '/backoffice/staff';
+
+function AssignRoles({ member, access, reload }: { member: Profile; access: Access; reload: () => Promise<void> }) {
+  const { api } = useAuth();
+  const [roles, setRoles] = useState(member.roles);
+  const assign = useMutation({
+    mutationFn: async (confirmation?: string) => (await api.post<{ confirmation?: string }>(path + '/access', {
+      version: access.version, member: member.id, roles, permissions: [], name: '', confirmation,
+    })).data,
+    onSuccess: async result => { if (!result.confirmation) await reload(); },
+  });
+  return <fieldset className="my-3" disabled={assign.isPending}>
+    <legend>Assign roles</legend>
+    {assign.isError && <p role="alert">{toProblem(assign.error).title}</p>}
+    {assign.data?.confirmation ? <>
+      <p>Assign {roles.join(', ')} to {member.name} ({member.staffId})?</p>
+      <button onClick={() => assign.reset()}>Go back</button>
+      <button onClick={() => assign.mutate(assign.data?.confirmation)}>Confirm roles</button>
+    </> : <>
+      {access.roles.filter(row => (row.name === 'Learner') === (member.employmentType === 'Apprentice')).map(row =>
+        <label className="d-block" key={row.name}><input type="checkbox" checked={roles.includes(row.name)}
+          onChange={e => setRoles(e.target.checked ? [...roles, row.name] : roles.filter(value => value !== row.name))} /> {row.name}</label>)}
+      <button disabled={!roles.length} onClick={() => assign.mutate(undefined)}>Review roles</button>
+    </>}
+  </fieldset>;
+}
 type Invitation = {
   id: string; email: string; employmentType: string; roles: string[]; skills: string; message: string;
   status: string; sentAtUtc: string; expiresAtUtc: string; acceptedAtUtc?: string; link?: string;
 };
 type Directory = { members: Profile[]; invitations: Invitation[] };
 
-export default function Staff() {
+export default function Staff({ access, reload }: { access: Access; reload: () => Promise<void> }) {
   const { api, session } = useAuth();
+  const owner = session?.role === 'TenantOwner';
+  const can = (key: string) => access.actions.includes(key);
+  const roles = access.roles.filter(row => !row.disabled).map(row => row.name);
   const [tab, setTab] = useState('All Staff');
   const [editing, setEditing] = useState<Invitation | 'new'>();
   const [search, setSearch] = useState('');
@@ -22,7 +50,7 @@ export default function Staff() {
   const [status, setStatus] = useState('');
   const [notice, setNotice] = useState('');
   const query = useQuery({
-    queryKey: ['staff', session?.tenant?.subdomain, session?.user.id],
+    queryKey: ['staff', access.version, session?.tenant?.subdomain, session?.user.id],
     queryFn: async ({ signal }) => (await api.get<Directory>(path, { signal })).data,
     gcTime: 0, staleTime: 0,
   });
@@ -36,9 +64,9 @@ export default function Staff() {
       setNotice(response.data?.deliveryFailed
         ? 'Invitation saved, but email delivery failed. Copy the link or resend the invitation.'
         : 'Changes saved.');
-      await query.refetch();
+      await Promise.all([query.refetch(), reload()]);
     },
-    onError: () => void query.refetch(),
+    onError: () => { void query.refetch(); void reload(); },
   });
 
   function selectTab(next: string) {
@@ -69,15 +97,16 @@ export default function Staff() {
   return <section className="order-page staff-page">
     <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
       <h1>Staff management</h1>
-      <button className="studio-primary" onClick={() => { selectTab('Invitations'); setEditing('new'); }}>Invite staff</button>
+      {can('InviteStaff') && <button className="studio-primary" onClick={() => { selectTab('Invitations'); setEditing('new'); }}>Invite staff</button>}
     </header>
     <nav aria-label="Staff sections" className="d-flex flex-wrap gap-2 mb-3">
-      {['All Staff', 'Invitations', 'Former Staff'].map(name => <button key={name} aria-pressed={tab === name}
+      {['All Staff', ...(can('InviteStaff') ? ['Invitations'] : []), 'Former Staff', ...(owner ? ['Roles & Permissions'] : [])].map(name => <button key={name} aria-pressed={tab === name}
         className={tab === name ? 'studio-primary' : ''} onClick={() => selectTab(name)}>{name}</button>)}
     </nav>
+    {tab === 'Roles & Permissions' ? <StaffRoles access={access} refresh={reload} /> : <>
     {notice && <p role="status">{notice}</p>}
     {change.isError && <p role="alert">{toProblem(change.error).title}</p>}
-    {editing && <form key={invite?.id ?? 'new'} className="card p-3 mb-3 d-grid gap-3" onSubmit={event => {
+    {can('InviteStaff') && editing && <form key={invite?.id ?? 'new'} className="card p-3 mb-3 d-grid gap-3" onSubmit={event => {
       event.preventDefault();
       const form = new FormData(event.currentTarget);
       if (!form.getAll('roles').length) { setNotice('Select at least one role.'); return; }
@@ -130,6 +159,9 @@ export default function Staff() {
                 <button disabled={change.isPending} onClick={() => {
                   if (window.confirm('Cancel this invitation?')) change.mutate({ url: '/invitations/' + row.id + '/cancel' });
                 }}>Cancel invitation</button></>}
+              {owner && row.status === 'Expired' && <button disabled={change.isPending} onClick={() => {
+                if (window.confirm('Cancel this expired invitation to start a new one?')) change.mutate({ url: '/invitations/' + row.id + '/cancel' });
+              }}>Cancel expired invitation</button>}
               {(row.link || row.status === 'Expired') && <button disabled={change.isPending} onClick={() => {
                 if (window.confirm('Send a new email and invalidate the previous link?')) change.mutate({ url: '/invitations/' + row.id + '/resend' });
               }}>Resend</button>}
@@ -139,10 +171,14 @@ export default function Staff() {
           <td>{row.roles.map(value => <span key={value} className="badge text-bg-light me-1">{value}</span>)}<br />{row.employmentType}</td>
           <td>{row.status}</td><td><details><summary>View profile</summary>
             <p>Joined {formatBusinessTime(row.joinedAtUtc)}{row.endedAtUtc && <><br />Left {formatBusinessTime(row.endedAtUtc)}</>}</p>
-            {former ? <p>{row.workPhone} · {row.skills}</p> : <>
-              <ProfileFields member={row} busy={change.isPending} save={data => change.mutate({ url: '/' + row.id + '/profile', data })} />
+            {former || row.email === session?.user.email ? <p>{row.workPhone} · {row.skills}</p> : <>
+              {!owner && can('AssignRoles') && row.roles.every(value => roles.includes(value)) &&
+                <AssignRoles member={row} access={access} reload={reload} />}
+              {can('EditStaff') ? <ProfileFields member={row} busy={change.isPending} save={data => change.mutate({ url: '/' + row.id + '/profile', data })} /> :
+                <p>{row.workPhone} · {row.skills}<br />{row.emergencyContact}<br />{row.internalNotes}</p>}
               <div className="d-flex flex-wrap gap-2 mt-3">
-                {[row.status === 'Active' ? 'Deactivate' : 'Reactivate', 'Remove'].map(label => <button key={label}
+                {[row.status === 'Active' ? 'Deactivate' : 'Reactivate', 'Remove'].filter(label =>
+                  can(label === 'Remove' ? 'RemoveStaff' : 'ChangeStaffStatus')).map(label => <button key={label}
                   disabled={change.isPending} onClick={() => {
                     if (window.confirm(label + ' ' + row.name + '?')) change.mutate({ url: '/' + row.id + '/' + label.toLowerCase() });
                   }}>{label}</button>)}
@@ -150,5 +186,6 @@ export default function Staff() {
           </details></td>
         </tr>)}</tbody>
       </table>}
+    </>}
   </section>;
 }

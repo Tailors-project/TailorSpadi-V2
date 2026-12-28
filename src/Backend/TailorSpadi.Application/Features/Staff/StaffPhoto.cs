@@ -1,4 +1,5 @@
 using Mediator;
+using TailorSpadi.Domain.Identity;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -8,12 +9,17 @@ namespace TailorSpadi.Application.Features.Staff;
 
 public sealed record StaffPhoto(Guid Id, bool Personal, byte[]? Upload) : ICommand<byte[]?>;
 
-public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, ICurrentUser current,
+public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, StaffAccess staff, ICurrentUser current,
     IFileStorage files, IImageProcessor images, TimeProvider clock) : ICommandHandler<StaffPhoto, byte[]?>
 {
     public async ValueTask<byte[]?> Handle(StaffPhoto request, CancellationToken ct)
     {
-        Guid scope = request.Personal ? StaffMemberships.PlatformUser(current) : access.RequireManager();
+        if (!request.Personal)
+        {
+            await staff.LoadAsync(ct);
+            staff.Require(request.Upload == null ? StaffPermission.ViewStaff : StaffPermission.EditStaff);
+        }
+        Guid scope = request.Personal ? StaffMemberships.PlatformUser(current) : access.TenantId;
         var job = await db.StaffEmployments.IgnoreQueryFilters().SingleOrDefaultAsync(row =>
             row.Id == request.Id && row.EndedAtUtc == null &&
             (request.Personal ? row.UserId == scope : row.TenantId == scope), ct);
