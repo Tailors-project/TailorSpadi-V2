@@ -704,6 +704,9 @@
   body > .payment-receipt { display: block; color: black; padding: 12mm; overflow-wrap: anywhere; }
 }
 
+.training { max-width: 42rem; grid-template-columns: minmax(0, 1fr); }
+.training form { display: grid; gap: .8rem; padding: 1rem; background: white; border: 1px solid #d5e1dc; border-radius: .8rem; grid-template-columns: minmax(0, 1fr); }
+.training fieldset { grid-template-columns: minmax(0, 1fr); }
 .staff-filters {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));

@@ -23,7 +23,7 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
         await staff.LoadAsync(ct);
         if (!staff.Owner)
         {
-            return new { staff.Actions, roles = staff.Roles.Where(role => !role.Disabled && staff.CanAssign(role))
+            return new { actions = staff.Apprentice ? staff.Actions.Append("MyTraining") : staff.Actions, roles = staff.Roles.Where(role => !role.Disabled && staff.CanAssign(role))
                 .Select(role => new { role.Name }), version = staff.Shop.ConcurrencyStamp };
         }
 
@@ -87,6 +87,10 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
             var employee = jobs.SingleOrDefault(row => row.Job.Id == input.Member)
                 ?? throw ProblemException.NotFound("staff_missing", "Employee unavailable.");
             var job = employee.Job;
+            if (job.EmploymentType == "Apprentice" && Training.Read(job).Status == "Completed")
+            {
+                throw ProblemException.Conflict("completed", "Manage this learner through the training record.");
+            }
             var before = Describe(job, employee.Name, roles);
             staff.CheckRoles(input.Roles ?? [], job.EmploymentType);
             if (!staff.Owner)
@@ -140,6 +144,11 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
             }
             if (input.Disabled)
             {
+                var offers = await db.StaffEmployments.AsNoTracking().Where(row => row.OfferExpiresAtUtc > now).ToListAsync(ct);
+                if (offers.Any(row => Training.Read(row).Offer!.Roles.Contains(label)))
+                {
+                    throw ProblemException.Conflict("offered_role", "This role is part of a pending employment offer.");
+                }
                 var pending = await db.StaffInvitations.Where(row => row.Status == "Pending" && row.ExpiresAtUtc > now).ToListAsync(ct);
                 foreach (var invite in pending.Where(row => row.Roles.Contains(label)))
                 {

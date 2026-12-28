@@ -103,4 +103,20 @@ A payment changes the shop revision. If the owner sees “Access has changed” 
 
 The second review identified address history, phone searches, cached details after access changes, custom permission prerequisites, urgency controls and print cleanup. Regression checks cover role changes, privacy and manual receipts. The automated browser test uses print media emulation without sending a job to a physical printer.
 
-Learner supervision belongs to stage 4. Garment assignments, assigned-only production tasks and fittings belong to stage 5. The dashboard and subscriptions follow in stages 6 and 9–10.
+## Stage 4. Learners and supervision
+
+Use fictional accounts in separate browser profiles. Test on a phone and a desktop. Decisions 23–27 cover these steps.
+
+1. Invite a staff member with **Apprentice** and only **Learner**. Accept from the personal account. Check the Learner badge and the Apprentice filter in **All Staff**.
+2. Open **Staff → Training**. The owner supervises by default. Set the start date, expected completion and specialization. An expected date in the past must leave training active.
+3. Grant **Supervise Learners** to a regular employee. Assign them as primary supervisor. They should see only assigned learners. Remove the permission and verify oversight returns to the owner. Restore the permission for the next step.
+4. Assign a task. Have the learner submit it. Return it with feedback, resubmit and approve it. Record skills and feedback. Check that the learner cannot see other staff, customer details or payments by default.
+5. From All Staff, deactivate the apprentice. Check that training is suspended and shop access stops. Reactivate and check that progress is preserved. Removing an unfinished apprentice or leaving voluntarily records a withdrawal.
+6. Have the supervisor recommend completion with an assessment. Return it with feedback, then try extending training after another recommendation. Each requires a fresh recommendation. The owner can approve directly when supervising.
+7. Enter final skills and an assessment. Select a regular employment type and roles. Choose **Complete and offer employment**. Check that learner access ends immediately, the email arrives in Mailpit and **My Business Membership** shows the offer. Employment starts on acceptance. Confirm that the original staff ID, assessment and training history remain.
+8. Repeat with other learners. Decline one offer and let another expire after seven days. Both should release the learner. The expiry worker checks every minute. Use **Complete and release** for a third learner. Check Former Staff, archived training and eligibility to join another business.
+9. While the owner types an assessment, submit a task in the other browser. The owner should see a warning and be able to copy the draft before reloading.
+
+Reviewers identified the need for a single completion decision, a visible offer, current workspace links and draft protection. The automated expiry test advances the stored deadline in a disposable database. The working assumption is that an active regular employee with **Supervise Learners** is qualified. The email gives the earliest start date and the personal account shows the date that applies if accepted today.
+
+Stage 5 connects garment assignments and the unassigned queue. Subscription limits follow in stages 9–10.

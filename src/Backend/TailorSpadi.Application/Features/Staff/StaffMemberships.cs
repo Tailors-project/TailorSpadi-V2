@@ -11,7 +11,7 @@ namespace TailorSpadi.Application.Features.Staff;
 
 public sealed record StaffProfile(string StaffId, Guid Id, string Name, string Email, string[] Roles, string EmploymentType,
     DateTime JoinedAtUtc, string Status, DateTime? EndedAtUtc, string? WorkPhone, string? Skills,
-    string? EmergencyContact, string? InternalNotes, string Business, string? Logo);
+    string? EmergencyContact, string? InternalNotes, string Business, string? Logo, string? TrainingStatus, EmploymentOffer? Offer);
 public sealed record StaffDirectory(List<StaffProfile> Members, List<InvitationView> Invitations);
 public sealed record GetStaff : IQuery<StaffDirectory>;
 public sealed record MyMembership : IQuery<StaffProfile?>;
@@ -41,7 +41,9 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
                    job.Roles, job.EmploymentType, job.JoinedAtUtc, job.ExitReason ?? (member.IsActive ? "Active" : "Deactivated"),
                    job.EndedAtUtc, !personal || member.IsActive ? job.WorkPhone : null, !personal || member.IsActive ? job.Skills : null,
                    !personal || member.IsActive ? job.EmergencyContact : null, personal || job.UserId == current.Id ? null : job.InternalNotes,
-                   shop.BusinessName, shop.LogoStorageKey == null ? null : shop.Subdomain);
+                   shop.BusinessName, shop.LogoStorageKey == null ? null : shop.Subdomain,
+                   job.EmploymentType == "Apprentice" ? Training.Read(job).Status : null,
+                   personal && job.OfferExpiresAtUtc != null ? Training.Read(job).Offer : null);
     }
 
     public async ValueTask<StaffDirectory> Handle(GetStaff request, CancellationToken ct)
@@ -97,6 +99,11 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
             row.UserId == job.UserId && row.TenantId == job.TenantId && row.Role == TenantRole.TenantStaff, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var input = request.Input;
+        var training = job.EmploymentType == "Apprentice" ? Training.Read(job) : null;
+        if (training?.Status == "Completed" && request.Action != "leave")
+        {
+            throw ProblemException.Conflict("completed", "Use the training record to manage completed apprenticeships.");
+        }
         switch (request.Action)
         {
             case "profile" when !request.Personal || member.IsActive:
@@ -126,6 +133,11 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
             case "deactivate" when !request.Personal && member.IsActive:
             case "reactivate" when !request.Personal && !member.IsActive:
                 member.IsActive = !member.IsActive;
+                if (training != null)
+                {
+                    training.Status = member.IsActive ? "Active" : "Suspended";
+                    training.Store(job);
+                }
                 await RevokeAsync(db, member, now, ct);
                 break;
             case "remove" when !request.Personal:
@@ -139,12 +151,16 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
                     }
                     await NotifyOwnerAsync(db, job.TenantId, $"Staff member {job.StaffId} left the business.", now, ct);
                 }
-                job.EndedAtUtc = now;
-                job.ExitReason = request.Personal ? "Voluntary exit" : "Removed";
-                member.Role = member.WasCustomer ? TenantRole.Customer : TenantRole.FormerStaff;
-                member.IsActive = member.WasCustomer;
-                member.WasCustomer = false;
-                await RevokeAsync(db, member, now, ct);
+                if (training != null)
+                {
+                    if (training.Status != "Completed")
+                    {
+                        training.Status = "Withdrawn";
+                    }
+                    training.Outcome = "Left";
+                    training.Store(job);
+                }
+                await EndAsync(db, job, member, request.Personal ? "Voluntary exit" : "Removed", now, ct);
                 break;
             default:
                 throw ProblemException.Conflict("staff_action", "This action is unavailable. Refresh your membership.");
@@ -154,6 +170,17 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
         db.Audit(clock, "staff." + request.Action, actor, job.TenantId, job.StaffId, job.Id);
         await StaffInvitations.SaveAsync(db, ct);
         return Unit.Value;
+    }
+
+    internal static async Task EndAsync(IAppDbContext db, StaffEmployment job, TenantMembership member,
+        string reason, DateTime now, CancellationToken ct)
+    {
+        job.EndedAtUtc = now;
+        job.ExitReason = reason;
+        member.Role = member.WasCustomer ? TenantRole.Customer : TenantRole.FormerStaff;
+        member.IsActive = member.WasCustomer;
+        member.WasCustomer = false;
+        await RevokeAsync(db, member, now, ct);
     }
 
     internal static async Task RevokeAsync(IAppDbContext db, TenantMembership member, DateTime now, CancellationToken ct)

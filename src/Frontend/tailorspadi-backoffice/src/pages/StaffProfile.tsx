@@ -3,8 +3,10 @@ import { toProblem, useAuth } from 'tailorspadi-shared';
 
 export const employmentTypes = ['Full-time', 'Part-time', 'Contract', 'Apprentice'];
 
+export type Offer = { employmentType: string; roles: string[]; expiresAtUtc: string };
 export type Profile = {
   staffId: string; id: string; name: string; email: string; roles: string[]; employmentType: string;
+  offer?: Offer; trainingStatus?: string;
   joinedAtUtc: string; status: string; endedAtUtc?: string; workPhone?: string; skills?: string;
   emergencyContact?: string; internalNotes?: string; business: string; logo?: string;
 };

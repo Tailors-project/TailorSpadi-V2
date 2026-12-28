@@ -13,6 +13,7 @@ public static class CommerceRegistration
         .AddScoped<CommerceAccess>()
         .AddScoped<StaffAccess>()
         .AddScoped<RoleManagement>()
+        .AddScoped<LearnerManagement>()
         .AddScoped<CustomerService>()
         .AddScoped<CustomerDirectory>()
         .AddScoped<CartService>();

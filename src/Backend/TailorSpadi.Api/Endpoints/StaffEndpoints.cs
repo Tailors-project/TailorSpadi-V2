@@ -32,6 +32,10 @@ public static class StaffEndpoints
             }
             return Results.Ok(new { saved = true });
         });
+        staff.MapGet("/training", async (LearnerManagement learners, CancellationToken ct) =>
+            Results.Ok(await learners.ReadAsync(ct)));
+        staff.MapPost("/training/{id:guid}", async (Guid id, TrainingChange input, LearnerManagement learners, CancellationToken ct) =>
+            Results.Ok(new { deliveryFailed = !await learners.ChangeAsync(id, input, ct) }));
         MapPhoto(staff, false);
         staff.MapGet("/", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetStaff(), ct)));
@@ -49,6 +53,11 @@ public static class StaffEndpoints
 
         var personal = endpoints.MapGroup("/api/staff").WithTags("Personal membership")
             .RequireAuthorization(AuthPolicies.PlatformUser);
+        personal.MapPost("/membership/{id:guid}/offer/{decision}", async (Guid id, string decision, LearnerManagement learners, CancellationToken ct) =>
+        {
+            await learners.RespondAsync(id, decision, ct);
+            return Results.NoContent();
+        });
         MapPhoto(personal, true);
         personal.MapGet("/membership", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(new { membership = await mediator.Send(new MyMembership(), ct) }));

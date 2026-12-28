@@ -20,5 +20,7 @@ public sealed class StaffEmployment : ITenantOwned
     public DateTime JoinedAtUtc { get; init; }
     public DateTime? EndedAtUtc { get; set; }
     public string? ExitReason { get; set; }
+    public string? TrainingJson { get; set; }
+    public DateTime? OfferExpiresAtUtc { get; set; }
     public Guid Revision { get; set; } = Guid.NewGuid();
 }

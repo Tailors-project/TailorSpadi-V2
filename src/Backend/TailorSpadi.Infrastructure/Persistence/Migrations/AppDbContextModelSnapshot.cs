@@ -798,6 +798,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("JoinedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("OfferExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.PrimitiveCollection<string[]>("Restrictions")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -821,6 +824,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<Guid>("TenantId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("TrainingJson")
+                        .HasColumnType("text");
+
                     b.Property<Guid>("UserId")
                         .HasColumnType("uuid");
 
@@ -829,6 +835,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasColumnType("text");
 
                     b.HasKey("Id");
+
+                    b.HasIndex("OfferExpiresAtUtc")
+                        .HasFilter("\"OfferExpiresAtUtc\" IS NOT NULL");
 
                     b.HasIndex("UserId")
                         .IsUnique()

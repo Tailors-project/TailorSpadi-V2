@@ -8,7 +8,7 @@ export function canOpen(path: string, can: (...actions: string[]) => boolean) {
   const section = path.split('/')[2];
   switch (section) {
     case undefined: case '': return true;
-    case 'staff': return can('ViewStaff');
+    case 'staff': return can('ViewStaff', 'MyTraining', 'SuperviseLearners');
     case 'measurements': return can('EditBusinessSettings');
     case 'customers': return can('ViewCustomers');
     case 'orders':

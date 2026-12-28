@@ -9,6 +9,7 @@ namespace TailorSpadi.Application.Features.Staff;
 
 public sealed class StaffAccess(IAppDbContext db, CommerceAccess access, ICurrentUser current)
 {
+    public bool Apprentice { get; private set; }
     public bool Owner => current.Role == TenantRole.TenantOwner;
     public string[] Actions { get; private set; } = [];
     public StaffRole[] Roles { get; private set; } = [];
@@ -27,6 +28,7 @@ public sealed class StaffAccess(IAppDbContext db, CommerceAccess access, ICurren
 
         var job = await db.StaffEmployments.AsNoTracking().SingleOrDefaultAsync(row =>
             row.UserId == userId && row.EndedAtUtc == null, ct);
+        Apprentice = job?.EmploymentType == "Apprentice";
         Actions = job == null ? [] : StaffRole.Effective(Roles, job);
     }
 

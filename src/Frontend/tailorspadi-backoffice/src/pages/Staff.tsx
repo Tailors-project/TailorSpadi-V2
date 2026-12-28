@@ -4,6 +4,7 @@ import { toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from '../time';
 import { ProfileFields, type Profile, employmentTypes } from './StaffProfile';
 
+import Training from './Training';
 import StaffRoles, { type Access } from './StaffRoles';
 const path = '/backoffice/staff';
 
@@ -42,7 +43,9 @@ export default function Staff({ access, reload }: { access: Access; reload: () =
   const owner = session?.role === 'TenantOwner';
   const can = (key: string) => access.actions.includes(key);
   const roles = access.roles.filter(row => !row.disabled).map(row => row.name);
-  const [tab, setTab] = useState('All Staff');
+  const directory = can('ViewStaff');
+  const training = owner || can('MyTraining') || can('SuperviseLearners');
+  const [tab, setTab] = useState(directory ? 'All Staff' : 'Training');
   const [editing, setEditing] = useState<Invitation | 'new'>();
   const [search, setSearch] = useState('');
   const [role, setRole] = useState('');
@@ -52,7 +55,7 @@ export default function Staff({ access, reload }: { access: Access; reload: () =
   const query = useQuery({
     queryKey: ['staff', access.version, session?.tenant?.subdomain, session?.user.id],
     queryFn: async ({ signal }) => (await api.get<Directory>(path, { signal })).data,
-    gcTime: 0, staleTime: 0,
+    gcTime: 0, staleTime: 0, enabled: directory,
   });
   const change = useMutation({
     mutationFn: ({ url, data, edit }: { url: string; data?: object; edit?: boolean }) =>
@@ -92,7 +95,7 @@ export default function Staff({ access, reload }: { access: Access; reload: () =
   const members = query.data?.members.filter(row => Boolean(row.endedAtUtc) === former && matches(row)) ?? [];
   const requests = query.data?.invitations.filter(matches) ?? [];
   const statuses = invitations ? ['Pending', 'Accepted', 'Expired', 'Cancelled', 'Declined', 'Unavailable']
-    : former ? ['Removed', 'Voluntary exit'] : ['Active', 'Deactivated'];
+    : former ? ['Removed', 'Voluntary exit', 'Released'] : ['Active', 'Deactivated'];
 
   return <section className="order-page staff-page">
     <header className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -100,10 +103,10 @@ export default function Staff({ access, reload }: { access: Access; reload: () =
       {can('InviteStaff') && <button className="studio-primary" onClick={() => { selectTab('Invitations'); setEditing('new'); }}>Invite staff</button>}
     </header>
     <nav aria-label="Staff sections" className="d-flex flex-wrap gap-2 mb-3">
-      {['All Staff', ...(can('InviteStaff') ? ['Invitations'] : []), 'Former Staff', ...(owner ? ['Roles & Permissions'] : [])].map(name => <button key={name} aria-pressed={tab === name}
+      {[...(directory ? ['All Staff', 'Former Staff'] : []), ...(training ? ['Training'] : []), ...(can('InviteStaff') ? ['Invitations'] : []), ...(owner ? ['Roles & Permissions'] : [])].map(name => <button key={name} aria-pressed={tab === name}
         className={tab === name ? 'studio-primary' : ''} onClick={() => selectTab(name)}>{name}</button>)}
     </nav>
-    {tab === 'Roles & Permissions' ? <StaffRoles access={access} refresh={reload} /> : <>
+    {tab === 'Training' ? <Training roles={roles} reload={reload} /> : tab === 'Roles & Permissions' ? <StaffRoles access={access} refresh={reload} /> : <>
     {notice && <p role="status">{notice}</p>}
     {change.isError && <p role="alert">{toProblem(change.error).title}</p>}
     {can('InviteStaff') && editing && <form key={invite?.id ?? 'new'} className="card p-3 mb-3 d-grid gap-3" onSubmit={event => {
@@ -169,9 +172,9 @@ export default function Staff({ access, reload }: { access: Access; reload: () =
         </tr>) : members.map(row => <tr key={row.id}>
           <td><strong>{row.name}</strong><br />{row.staffId}<br />{row.email}</td>
           <td>{row.roles.map(value => <span key={value} className="badge text-bg-light me-1">{value}</span>)}<br />{row.employmentType}</td>
-          <td>{row.status}</td><td><details><summary>View profile</summary>
+          <td>{row.trainingStatus ?? row.status}</td><td><details><summary>View profile</summary>
             <p>Joined {formatBusinessTime(row.joinedAtUtc)}{row.endedAtUtc && <><br />Left {formatBusinessTime(row.endedAtUtc)}</>}</p>
-            {former || row.email === session?.user.email ? <p>{row.workPhone} · {row.skills}</p> : <>
+            {former || row.trainingStatus === 'Completed' || row.email === session?.user.email ? <p>{row.workPhone} · {row.skills}</p> : <>
               {!owner && can('AssignRoles') && row.roles.every(value => roles.includes(value)) &&
                 <AssignRoles member={row} access={access} reload={reload} />}
               {can('EditStaff') ? <ProfileFields member={row} busy={change.isPending} save={data => change.mutate({ url: '/' + row.id + '/profile', data })} /> :

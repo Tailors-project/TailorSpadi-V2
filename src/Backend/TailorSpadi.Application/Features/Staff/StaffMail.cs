@@ -23,12 +23,24 @@ internal static class StaffMail
         string action = code ?? link;
         string message = code == null ? invite.Message : "";
         string expiry = $"Invitation expires {invite.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC.";
+        return Render(urls, shop, invite.Email, title, subject, summary, details, message, action, expiry, code, "Review invitation");
+    }
+
+    public static EmailMessage Offer(IPublicUrlBuilder urls, Tenant shop, string email, EmploymentOffer offer) =>
+        Render(urls, shop, email, "Employment offer", $"Employment offer from {shop.BusinessName}".ReplaceLineEndings(" "),
+            "Your training is complete. Accept or decline in My Business Membership. Employment starts on acceptance.",
+            $"{offer.EmploymentType} · {string.Join(", ", offer.Roles)} · Earliest start: {offer.OfferedAtUtc.AddHours(1):dd MMM yyyy}", "Declining or allowing this offer to expire ends your membership.",
+            urls.Platform("/businesses"), $"Offer expires {offer.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC.", null, "Review offer");
+
+    private static EmailMessage Render(IPublicUrlBuilder urls, Tenant shop, string email, string title, string subject,
+        string summary, string details, string message, string action, string expiry, string? code, string label)
+    {
         string text = $"{shop.BusinessName}\n{summary}\n{details}\n{message}\n{action}\n{expiry}\n{shop.Email}";
         static string Encode(string value) => WebUtility.HtmlEncode(value);
         string logo = shop.LogoStorageKey == null ? "" :
             $"<img alt=\"\" width=\"64\" src=\"{Encode(urls.Tenant(shop.Subdomain!, "/api/tenant/current/logo"))}\">";
         string button = code == null
-            ? $"<a href=\"{Encode(link)}\" style=\"display:inline-block;padding:14px;background:#164a41;color:white;border-radius:6px\">Review invitation</a>"
+            ? $"<a href=\"{Encode(action)}\" style=\"display:inline-block;padding:14px;background:#164a41;color:white;border-radius:6px\">{label}</a>"
             : $"<strong style=\"font-size:26px;letter-spacing:3px\">{Encode(code)}</strong>";
         string html = $"""
             <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
@@ -40,6 +52,6 @@ internal static class StaffMail
             {button}<p>{expiry}</p><hr><p>Questions? Contact {Encode(shop.Email)}</p>
             </main></body></html>
             """;
-        return new(invite.Email, subject, text, html);
+        return new(email, subject, text, html);
     }
 }

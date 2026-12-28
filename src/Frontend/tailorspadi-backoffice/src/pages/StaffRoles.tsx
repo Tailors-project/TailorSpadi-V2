@@ -85,13 +85,13 @@ export default function StaffRoles({ access, refresh }: { access: Access; refres
   return <div className="d-grid gap-3" onChange={() => setSaved(false)}>
     {saved && <p role="status">Changes saved.</p>}
     <p>Business Owner has full access. Only the owner can change shared permissions and individual overrides.</p>
-    <p>Assigned work, learner supervision, the business dashboard and subscriptions will become available in later stages.</p>
+    <p>Assigned work, the business dashboard and subscriptions will become available in later stages.</p>
     <label>Manage access
       <select value={selection} onChange={e => select(e.target.value)}>
         <option value="">Create a role</option>
         <optgroup label="Shared roles">{access.roles.map(row =>
           <option key={row.name} value={'role:' + row.name}>{row.name}{row.disabled ? ' (inactive)' : ''}</option>)}</optgroup>
-        <optgroup label="Individual access">{access.members.map(row =>
+        <optgroup label="Individual access">{access.members.filter(row => row.roles.length > 0).map(row =>
           <option key={row.id} value={'member:' + row.id}>{row.name} ({row.staffId}) · {row.roles.join(', ')}</option>)}</optgroup>
       </select>
     </label>

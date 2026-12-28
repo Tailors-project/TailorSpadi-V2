@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test, type Page } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { expectFitsViewport, openShop, ShopApi, signIn } from './shop-fixture';
 
@@ -30,41 +30,9 @@ test('invite, verify, deactivate and leave a business', async ({ browser, page, 
     requestId: randomUUID(), walkInId: customer.id, method: 'Pickup',
     garments: [{ name: 'Shirt', price: 5000, quantity: 1, completionDate: '2099-01-01', fabricProvider: 'tailor' }],
   });
-  await signIn(page, shop + '/login', owner, password);
-  await page.getByRole('link', { name: 'Staff', exact: true }).click();
-  await page.setViewportSize({ width: 360, height: 800 });
-  await page.getByText('Invite staff', { exact: true }).click();
-  await page.getByLabel('Email address').fill(email);
-  await page.getByRole('checkbox', { name: 'Cutter' }).check();
-  await expectFitsViewport(page);
-  await page.getByText('Save invitation').click();
-  await expect(page.getByRole('cell', { name: email })).toBeVisible();
-  await expectFitsViewport(page);
-  const invitation = await readMail(email, 'Staff invitation');
-  expect(invitation.HTML).toContain(business);
-  expect(invitation.HTML.toLowerCase()).toContain('#302f2a');
-  const link = invitation.Text.match(/https:\/\/\S+\/businesses#invite=[\w-]+/)![0];
-  expect(new URL(link).origin).toBe(new URL(baseURL!).origin);
-
   const employee = await browser.newPage({ viewport: { width: 360, height: 800 } });
-  employee.setDefaultTimeout(30000);
   try {
-    await employee.goto(baseURL!);
-    await new ShopApi(employee).send('POST', '/api/auth/register-tailor', {
-      firstName: 'Ada', lastName: 'Bello', email, phone: '+2348012345678', password, confirmPassword: password,
-    });
-    await signIn(employee, link, email, password);
-    await employee.getByText('Email me a verification code').click();
-    const verification = await readMail(email, 'Verify your staff invitation');
-    await employee.getByLabel('Email code').fill(verification.Text.match(/\b\d{8}\b/)![0]);
-    await employee.getByText('Copy personal phone').click();
-    await expectFitsViewport(employee);
-    await employee.getByText('Accept invitation').click();
-    const heading = employee.getByRole('heading', { name: 'My Business Membership' });
-    await expect(heading).toBeVisible();
-    await expectFitsViewport(employee);
-    await page.reload();
-    await expect(page.getByText('Ada Bello')).toBeVisible();
+    const heading = await join(page, employee, baseURL!, shop, owner, email, password, business, false);
     await page.getByText('Roles & Permissions', { exact: true }).click();
     await page.getByLabel('Manage access').selectOption('role:Cutter');
     await page.getByText('Staff and learners', { exact: true }).click();
@@ -145,6 +113,99 @@ test('invite, verify, deactivate and leave a business', async ({ browser, page, 
     await page.getByText('Former Staff', { exact: true }).click();
     await expect(page.getByText('Ada Bello')).toBeVisible();
   } finally {
+    await employee.close();
+  }
+});
+
+async function join(page: Page, employee: Page, baseURL: string, shop: string, owner: string,
+  email: string, password: string, business: string, learner: boolean) {
+  await signIn(page, shop + '/login', owner, password);
+  await page.getByRole('link', { name: 'Staff', exact: true }).click();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.getByText('Invite staff', { exact: true }).click();
+  await page.getByLabel('Email address').fill(email);
+  if (learner) await page.getByRole('combobox', { name: 'Employment type' }).selectOption('Apprentice');
+  await page.getByRole('checkbox', { name: learner ? 'Learner' : 'Cutter' }).check();
+  await expectFitsViewport(page);
+  await page.getByText('Save invitation').click();
+  await expect(page.getByRole('cell', { name: email })).toBeVisible();
+  await expectFitsViewport(page);
+  const invitation = await readMail(email, 'Staff invitation');
+  expect(invitation.HTML).toContain(business);
+  expect(invitation.HTML.toLowerCase()).toContain('#302f2a');
+  const link = invitation.Text.match(/https:\/\/\S+\/businesses#invite=[\w-]+/)![0];
+  expect(new URL(link).origin).toBe(new URL(baseURL!).origin);
+
+  employee.setDefaultTimeout(30000);
+  await employee.goto(baseURL!);
+  await new ShopApi(employee).send('POST', '/api/auth/register-tailor', {
+    firstName: 'Ada', lastName: 'Bello', email, phone: '+2348012345678', password, confirmPassword: password,
+  });
+  await signIn(employee, link, email, password);
+  await employee.getByText('Email me a verification code').click();
+  const verification = await readMail(email, 'Verify your staff invitation');
+  await employee.getByLabel('Email code').fill(verification.Text.match(/\b\d{8}\b/)![0]);
+  await employee.getByText('Copy personal phone').click();
+  await expectFitsViewport(employee);
+  await employee.getByText('Accept invitation').click();
+  const heading = employee.getByRole('heading', { name: 'My Business Membership' });
+  await expect(heading).toBeVisible();
+  await expectFitsViewport(employee);
+  await page.reload();
+  await expect(page.getByText('Ada Bello')).toBeVisible();
+  return heading;
+}
+
+test('learner completes training and accepts employment', async ({ browser, page, baseURL }) => {
+  test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_MAILPIT, 'Requires a disposable database and Mailpit');
+  const owner = 'owner-' + randomUUID() + '@example.test';
+  const email = 'learner-' + randomUUID() + '@example.test';
+  const password = 'Sew#' + randomUUID();
+  const business = 'Learning ' + randomUUID().replace(/[^a-z]/g, '').slice(0, 8);
+  page.setDefaultTimeout(30000);
+  const shop = await openShop(new ShopApi(page), baseURL!, owner, password, business);
+  const employee = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  const workspace = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  workspace.setDefaultTimeout(30000);
+  try {
+    await join(page, employee, baseURL!, shop, owner, email, password, business, true);
+    await page.getByRole('button', { name: 'Training', exact: true }).click();
+    await page.getByLabel('Expected completion').fill('2099-01-01');
+    await page.getByLabel('Specialization').fill('Sewing');
+    await page.getByText('Save training plan').click();
+    await expect(page.getByText('Training updated.')).toBeVisible();
+    await page.getByLabel('New training task').fill('Hem a skirt');
+    await page.getByText('Assign training task').click();
+    await expect(page.getByText(/Hem a skirt .*Assigned/)).toBeVisible();
+    await expectFitsViewport(page);
+    await signIn(workspace, shop + '/login', email, password);
+    await workspace.getByRole('link', { name: 'Staff', exact: true }).click();
+    await expect(workspace.getByText('All Staff')).toHaveCount(0);
+    await workspace.getByText('Submit for review').click();
+    await expect(workspace.getByText(/Hem a skirt .*Submitted/)).toBeVisible();
+    await expectFitsViewport(workspace);
+    await page.bringToFront();
+    await page.reload();
+    await page.getByRole('button', { name: 'Training', exact: true }).click();
+    await page.getByLabel('Review feedback').fill('Neat seams');
+    await page.getByText('Approve task').click();
+    await expect(page.getByText(/Hem a skirt .*Reviewed/)).toBeVisible();
+    await page.getByLabel('Final skills').fill('Hemming');
+    await page.getByLabel('Final assessment').fill('Ready for work');
+    await page.getByRole('checkbox', { name: 'Cutter' }).check();
+    page.once('dialog', dialog => dialog.accept());
+    await page.getByText('Complete and offer employment').click();
+    await expect(page.getByText(/Offer expires/)).toBeVisible();
+    expect((await readMail(email, 'Employment offer')).HTML).toContain('Cutter');
+    await employee.reload();
+    await expect(employee.getByText('Employment offer', { exact: true })).toBeVisible();
+    await expect(employee.getByText('Open backoffice')).toHaveCount(0);
+    await expectFitsViewport(employee);
+    await employee.getByText('Accept employment').click();
+    await expect(employee.getByText(/Cutter .*Full-time/)).toBeVisible();
+    await expect(employee.getByText('Open backoffice', { exact: false })).toBeVisible();
+  } finally {
+    await workspace.close();
     await employee.close();
   }
 });

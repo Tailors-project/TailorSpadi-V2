@@ -60,6 +60,7 @@ else
 builder.Services.AddTailorSpadiAuthentication();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<NotificationDispatcher>();
+builder.Services.AddHostedService<OfferExpiry>();
 builder.Services.AddTailorSpadiRateLimiting();
 
 builder.Services.AddProblemDetails();

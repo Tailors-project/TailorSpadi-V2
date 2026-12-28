@@ -1,4 +1,6 @@
 using System.Net;
+using Microsoft.Extensions.DependencyInjection;
+using TailorSpadi.Application.Features.Staff;
 using TailorSpadi.Application.Features.Commerce;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.IntegrationTests.Support;
@@ -291,6 +293,135 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         }
         var other = await App.OnboardTenantAsync("Other Studio");
         Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(other.Subdomain + ".localhost", path, employee)).Status);
+    }
+
+    [Fact]
+    public async Task OnlyTheAssignedSupervisorCanRecommendAndOnlyTheOwnerCanComplete()
+    {
+        var shop = await App.OnboardTenantAsync("Supervision Studio");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        const string path = Staff + "/training";
+        async Task<string> Join(string role, string type)
+        {
+            var person = await App.RegisterTailorAsync();
+            string token = (await App.LoginAsync("localhost", person)).AccessToken;
+            var invite = await App.PostAsync(host, Staff + "/invitations",
+                new { person.Email, roles = new[] { role }, employmentType = type }, owner);
+            var linkId = Link(invite);
+            await App.PostAsync("localhost", Respond, new { linkId, action = "code" }, token);
+            await App.PostAsync("localhost", Respond,
+                new { linkId, action = "accept", code = ReadCode(), workPhone = "08012345678" }, token);
+            return (await App.LoginAsync(host, person)).AccessToken;
+        }
+        string supervisor = await Join("Cutter", "Contract");
+        await Join("Learner", "Apprentice");
+        var state = await App.GetAsync(host, Staff + "/access", owner);
+        var edit = new { version = state.Str("version"), name = "Cutter", permissions = new[] { "SuperviseLearners" } };
+        var preview = await App.PostAsync(host, Staff + "/access", edit, owner);
+        var save = new { edit.version, edit.name, edit.permissions, confirmation = preview.Str("confirmation") };
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, Staff + "/access", save, owner)).Status);
+        var directory = await App.GetAsync(host, path, owner);
+        var trainer = directory.Json.GetProperty("supervisors")[0].GetProperty("id");
+        Assert.Empty((await App.GetAsync(host, path, supervisor)).Json.GetProperty("learners").EnumerateArray());
+        async Task<HttpStatusCode> Change(string actor, string action, string expected = "2025-01-01")
+        {
+            var row = (await App.GetAsync(host, path, owner)).Json.GetProperty("learners")[0];
+            return (await App.PostAsync(host, path + "/" + row.GetProperty("id").GetString(), new
+            {
+                revision = row.GetProperty("revision"), action, start = "2024-01-01", expected,
+                specialization = "Sewing", text = "Assessment", skills = "Cutting", supervisor = trainer
+            }, actor)).Status;
+        }
+        Assert.Equal(HttpStatusCode.NotFound, await Change(supervisor, "recommend"));
+        Assert.Equal(HttpStatusCode.OK, await Change(owner, "plan"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Change(owner, "release"));
+        Assert.Equal(HttpStatusCode.OK, await Change(supervisor, "recommend"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Change(supervisor, "release"));
+        Assert.Equal(HttpStatusCode.OK, await Change(owner, "return"));
+        Assert.Equal(HttpStatusCode.OK, await Change(supervisor, "recommend"));
+        Assert.Equal(HttpStatusCode.OK, await Change(owner, "extend", "2026-01-01"));
+        Assert.Equal(HttpStatusCode.Forbidden, await Change(owner, "release"));
+        Assert.Equal(HttpStatusCode.OK, await Change(supervisor, "recommend"));
+        Assert.Equal(HttpStatusCode.OK, await Change(owner, "release"));
+        Assert.Empty((await App.GetAsync(host, path, supervisor)).Json.GetProperty("learners").EnumerateArray());
+    }
+
+    [Theory]
+    [InlineData("accept")]
+    [InlineData("decline")]
+    [InlineData("expire")]
+    [InlineData("release")]
+    public async Task LearnerCompletionRequiresOwnerAndRevokesShopAccess(string decision)
+    {
+        var shop = await App.OnboardTenantAsync("Learning Studio");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        var person = await App.RegisterTailorAsync();
+        string token = (await App.LoginAsync("localhost", person)).AccessToken;
+        var invitation = await App.PostAsync(host, Staff + "/invitations",
+            new { person.Email, roles = new[] { "Learner" }, employmentType = "Apprentice" }, owner);
+        var linkId = Link(invitation);
+        await App.PostAsync("localhost", Respond, new { linkId, action = "code" }, token);
+        var joined = await App.PostAsync("localhost", Respond,
+            new { linkId, action = "accept", code = ReadCode(), workPhone = "08012345678" }, token);
+        string employee = (await App.LoginAsync(host, person)).AccessToken;
+        const string path = Staff + "/training";
+        async Task<System.Text.Json.JsonElement> Record() =>
+            (await App.GetAsync(host, path, owner)).Json.GetProperty("learners")[0];
+        var row = await Record();
+        string id = row.GetProperty("id").GetString()!;
+        string url = path + "/" + id;
+        async Task<ApiResult> Change(string action, string actor, string? taskId = null) =>
+            await App.PostAsync(host, url, new
+            {
+                revision = (await Record()).GetProperty("revision"), action, taskId, start = "2024-01-01", expected = "2024-12-31",
+                specialization = "Sewing", text = "Finished seams", skills = "Hemming", roles = new[] { "Cutter" }, employmentType = "Contract"
+            }, actor);
+        Assert.Equal(HttpStatusCode.OK, (await Change("plan", owner)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Change("release", employee)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Change("task", owner)).Status);
+        string task = (await Record()).GetProperty("training").GetProperty("tasks")[0].GetProperty("id").GetString()!;
+        Assert.Equal(HttpStatusCode.OK, (await Change("submit", employee, task)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Change("review", owner, task)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Change(decision == "release" ? "release" : "offer", owner)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(host, path, employee)).Status);
+        if (decision == "expire")
+        {
+            await App.WithDbAsync(async db =>
+            {
+                var job = await db.StaffEmployments.IgnoreQueryFilters().SingleAsync();
+                var training = Training.Read(job);
+                Assert.Equal(TimeSpan.FromDays(7), training.Offer!.ExpiresAtUtc - training.Offer.OfferedAtUtc);
+                training.Offer = training.Offer with { ExpiresAtUtc = DateTime.UtcNow.AddMinutes(-1) };
+                training.Store(job);
+                await db.SaveChangesAsync();
+            });
+            using var scope = Factory.Services.CreateScope();
+            await scope.ServiceProvider.GetRequiredService<LearnerManagement>().ExpireAsync(CancellationToken.None);
+        }
+        else if (decision != "release")
+        {
+            Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync(host, Staff + "/" + id + "/reactivate", new { }, owner)).Status);
+            Assert.Contains("Review offer", Factory.Emails.Messages.Last().HtmlBody);
+            Assert.Contains("Cutter", (await App.GetAsync("localhost", Personal, token)).Body);
+            string response = Personal + "/" + id + "/offer/" + decision;
+            Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync("localhost", response, new { }, shop.PlatformToken)).Status);
+            Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync("localhost", response, new { }, token)).Status);
+            Assert.Equal(HttpStatusCode.NotFound, (await App.PostAsync("localhost", response, new { }, token)).Status);
+        }
+        var membership = (await App.GetAsync("localhost", Personal, token)).Json.GetProperty("membership");
+        if (decision == "accept")
+        {
+            Assert.Equal(joined.Str("staffId"), membership.GetProperty("staffId").GetString());
+            Assert.Equal("Contract", membership.GetProperty("employmentType").GetString());
+            Assert.Equal("Cutter", membership.GetProperty("roles")[0].GetString());
+        }
+        else
+        {
+            Assert.Equal(System.Text.Json.JsonValueKind.Null, membership.ValueKind);
+        }
+        Assert.Equal("Finished seams", (await Record()).GetProperty("training").GetProperty("assessment").GetString());
     }
 
     private string ReadCode() => Factory.Emails.Messages.Last().TextBody.Split('\n').Single(line => line.Length == 8 && line.All(char.IsDigit));

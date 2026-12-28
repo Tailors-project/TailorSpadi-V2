@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toProblem, useAuth } from 'tailorspadi-shared';
@@ -18,7 +18,7 @@ export default function Membership({ invite, unavailable }: { invite: string; un
   const membership = useQuery({
     queryKey: ['membership', session?.user.id],
     queryFn: async ({ signal }) => (await api.get<{ membership: Profile | null }>('/staff/membership', { signal })).data,
-    gcTime: 0, staleTime: 0, enabled: !invite,
+    gcTime: 0, staleTime: 0, enabled: !invite, refetchInterval: 15000,
   });
   const review = useQuery({
     queryKey: ['invite', session?.user.id, invite],
@@ -26,11 +26,15 @@ export default function Membership({ invite, unavailable }: { invite: string; un
     enabled: !!invite, retry: false, gcTime: 0, refetchOnWindowFocus: false,
   });
   const member = membership.data?.membership;
+  useEffect(() => {
+    if (!invite && membership.isSuccess) void cache.invalidateQueries({ queryKey: ['me', session?.user.id] });
+  }, [cache, invite, membership.isSuccess, member?.id, member?.status, member?.offer?.expiresAtUtc, session?.user.id]);
   const action = useMutation({
     mutationFn: async ({ name, data }: { name: string; data?: object }) => {
       if (invite) await api.post(respond, { linkId: invite, action: name, ...data });
       else await api.post('/staff/membership/' + member?.id + '/' + name, data);
     },
+    onError: () => { if (!invite) void membership.refetch(); },
     onMutate: () => setNotice(''),
     onSuccess: async (_, { name }) => {
       if (name === 'code') {
@@ -87,12 +91,22 @@ export default function Membership({ invite, unavailable }: { invite: string; un
     {membership.isError && <button className="btn btn-outline-secondary" onClick={() => void membership.refetch()}>Retry loading membership</button>}
     {member && <>
       {member.logo && <img src={member.logo} width={58} alt="" />}
-      <strong>{member.business} · {member.status}</strong>
+      <strong>{member.business} · {member.trainingStatus ?? member.status}</strong>
+      {member.offer && <div role="status" className="card p-3 d-grid gap-2">
+        <h3>Employment offer</h3>
+        <strong>{member.offer.employmentType} · {member.offer.roles.join(', ')}</strong>
+        <p>Accept to start today, {new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })}. Declining or letting the offer expire ends your membership.</p>
+        <p>Expires {formatBusinessTime(member.offer.expiresAtUtc)}</p>
+        <button className="btn btn-success" disabled={action.isPending} onClick={() => action.mutate({ name: 'offer/accept' })}>Accept employment</button>
+        <button className="btn btn-outline-danger" disabled={action.isPending} onClick={() => {
+          if (window.confirm('Decline this offer and leave the business?')) action.mutate({ name: 'offer/decline' });
+        }}>Decline offer</button>
+      </div>}
       <p>{member.staffId} · {member.roles.join(', ')} · {member.employmentType}<br />Joined {formatBusinessTime(member.joinedAtUtc)}</p>
       {member.status === 'Active' && <details><summary>Edit work profile</summary>
         <ProfileFields member={member} personal busy={action.isPending} save={data => action.mutate({ name: 'profile', data })} />
       </details>}
-      <details className="mt-3"><summary>Leave business</summary>
+      {!member.offer && <details className="mt-3"><summary>Leave business</summary>
         <form className="d-grid gap-2" onSubmit={event => {
           event.preventDefault();
           action.mutate({ name: 'leave', data: Object.fromEntries(new FormData(event.currentTarget)) });
@@ -101,7 +115,7 @@ export default function Membership({ invite, unavailable }: { invite: string; un
           <label><input type="checkbox" required /> I understand access ends immediately and returning requires another invitation.</label>
           <button className="btn btn-danger" disabled={action.isPending}>Confirm departure</button>
         </form>
-      </details>
+      </details>}
     </>}
   </section>;
 }
