@@ -37,7 +37,7 @@ public sealed class LoginHandler(ITenantContext tenantContext, IAppDbContext db,
             Guid tenantId = tenantContext.TenantId!.Value;
             membership = await db.TenantMemberships
                 .FirstOrDefaultAsync(m => m.TenantId == tenantId && m.UserId == user.Id, cancellationToken);
-            if (membership is null)
+            if (membership is null || membership.Role == TenantRole.FormerStaff)
             {
                 db.Audit(clock, "login.rejected", user.Id, tenantId, "membership-required");
                 await db.SaveChangesAsync(cancellationToken);

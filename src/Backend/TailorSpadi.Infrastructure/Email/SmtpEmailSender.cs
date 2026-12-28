@@ -25,6 +25,10 @@ public sealed class SmtpEmailSender(IConfiguration configuration, IHostEnvironme
             Subject = message.Subject,
             Body = message.TextBody
         };
+        if (message.HtmlBody is { } html)
+        {
+            mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html, System.Text.Encoding.UTF8, "text/html"));
+        }
         mail.To.Add(new MailAddress(message.To));
         await client.SendMailAsync(mail, cancellationToken);
     }

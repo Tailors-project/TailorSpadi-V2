@@ -30,6 +30,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
+    public DbSet<StaffEmployment> StaffEmployments => Set<StaffEmployment>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
@@ -44,6 +46,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<StaffInvitation>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
+        modelBuilder.Entity<StaffEmployment>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogStyle>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogImage>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogCategory>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);

@@ -31,7 +31,7 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
 
         User? user = await db.Users.AsNoTracking()
             .FirstOrDefaultAsync(candidate => candidate.Id == claims.UserId, cancellationToken);
-        if (user is null || !user.IsActive || user.SecurityStamp != claims.SecurityStamp)
+        if (user is null || !user.IsActive || (claims.Scope != AuthScope.Tenant && user.SecurityStamp != claims.SecurityStamp))
         {
             return "user-invalid";
         }
@@ -55,7 +55,8 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
             .FirstOrDefaultAsync(
                 candidate => candidate.TenantId == claims.TenantId && candidate.UserId == claims.UserId,
                 cancellationToken);
-        if (membership is null || !membership.IsActive || membership.Role.ToString() != claims.Role)
+        if (membership is null || !membership.IsActive || membership.Role.ToString() != claims.Role
+            || user.SecurityStamp + membership.StaffSessionId?.ToString("N") != claims.SecurityStamp)
         {
             return "membership-invalid";
         }

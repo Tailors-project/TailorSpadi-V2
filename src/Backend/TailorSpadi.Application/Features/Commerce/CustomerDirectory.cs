@@ -57,7 +57,7 @@ public sealed class CustomerDirectory(IAppDbContext db, CommerceAccess access, T
     private IQueryable<User> Members(Guid tenant) =>
         from member in db.TenantMemberships.AsNoTracking()
         join user in db.Users.AsNoTracking() on member.UserId equals user.Id
-        where member.TenantId == tenant && member.Role == TenantRole.Customer && member.IsActive
+        where member.TenantId == tenant && (member.Role == TenantRole.Customer || member.WasCustomer) && member.IsActive
         select user;
 
     public async Task<CustomerEntry> SaveAsync(Guid? id, WalkInInput input, CancellationToken ct)

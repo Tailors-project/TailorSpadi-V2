@@ -26,9 +26,9 @@ public sealed class OnboardingService(
 
     public async Task EnsureCanCreateBusinessAsync(Guid userId, CancellationToken cancellationToken)
     {
-        if (await db.OwnsBusinessAsync(userId, cancellationToken))
+        if (await db.HasBusinessAffiliationAsync(userId, cancellationToken))
         {
-            throw ProblemException.Conflict("business_already_exists", "You already own a business.");
+            throw ProblemException.Conflict("business_already_exists", "Your account already belongs to a business.");
         }
     }
 

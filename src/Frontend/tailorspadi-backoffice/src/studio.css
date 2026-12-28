@@ -697,3 +697,20 @@
   min-height: 44px;
 }
 .studio-content :is(h1, h2, h3, td, dd, label) { overflow-wrap: anywhere; }
+
+.staff-filters {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  gap: .8rem;
+}
+.staff-page :is(label, fieldset, details, form) { min-width: 0; }
+.staff-page :is(input:not([type=checkbox]), select, textarea) { width: 100%; min-width: 0; display: block; }
+.staff-list summary { padding: .6rem 0; font-weight: 600; }
+.staff-list td { vertical-align: middle; }
+.staff-list details[open] { min-width: min(16rem, 100%); }
+@media (max-width: 900px) {
+  .staff-list, .staff-list tbody, .staff-list tr, .staff-list td { display: block; }
+  .staff-list thead { display: none; }
+  .staff-list tr { margin-bottom: .9rem; padding: .75rem; background: white; border: 1px solid #d5e1dc; border-radius: .8rem; }
+  .staff-list td { padding: .3rem; border: 0; }
+}

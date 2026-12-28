@@ -32,3 +32,22 @@ The initial staff permission rules combine role grants, explicit grants, restric
 5. Check another shop and a customer account. Neither should see the first shop’s activity. Try the search and clear controls at phone width.
 
 This first page covers business launch, membership activation and deactivation, production stage changes, manual payments, deposits, corrections and tracking changes. Future stages add their own events. Historical changes without audit entries are not reconstructed.
+
+## Stage 2 staff walkthrough
+
+Use a local shop, Mailpit and two browser profiles. Apply the staff migration first. Keep the owner signed in on one profile.
+
+1. Open **Staff → Invite staff**. Enter a test email, choose **Cutter** and save. Check the **Invitations** tab and the shop name, colours and link in Mailpit.
+2. Resend the invitation. Confirm the old link fails. In the second browser, open the new link and sign in or register with the invited email.
+3. Request the code. Try a wrong code, then use the eight digits from Mailpit. Enter a work phone and accept. Check **My Business Membership** and the staff ID.
+4. Refresh **All Staff** as the owner. Open the profile, save an internal note and check the employee cannot see it. Deactivate the employee and check their shop session stops working.
+5. As the deactivated employee, open **My Business Membership → Leave business**. Confirm with the password and acknowledgement. Verify **Former Staff** and the owner's notification.
+6. Invite the same person again. Check the staff ID stays the same and the old employment period remains in **Former Staff**.
+
+Run the browser test only with a disposable database. It leaves fictional records in that database. Set `E2E_ISOLATED=1`, `E2E_MAILPIT=1` and `E2E_RESPONSIVE=1`, then run `npm.cmd run test:e2e -- staff.spec.ts --timeout=300000`. Override `E2E_BASE_URL` and `E2E_MAILPIT_URL` for alternate local ports.
+
+Stage 2 records predefined roles. Delegated management and permissions follow in stage 3. Learner supervision and reassignment of unfinished work follow in stages 4 and 5.
+
+### Open profile requirements
+
+Track decisions 16, 17 and 20 before final acceptance. Personal name changes and verified email changes still need account settings. Employees can copy their phone at acceptance and upload a separate staff photo after joining. The personal account has no photo to copy yet.

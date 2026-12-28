@@ -5,6 +5,18 @@ import { formatBusinessTime } from '../time';
 
 const labels: Record<string, string> = {
   'tenant.created': 'Business launched',
+  'staff.invite': 'Staff invitation created',
+  'staff.edit': 'Staff invitation updated',
+  'staff.resend': 'Staff invitation resent',
+  'staff.cancel': 'Staff invitation cancelled',
+  'staff.accept': 'Staff invitation accepted',
+  'staff.decline': 'Staff invitation declined',
+  'staff.profile': 'Staff profile updated',
+  'staff.photo': 'Staff photograph updated',
+  'staff.deactivate': 'Employee deactivated',
+  'staff.reactivate': 'Employee reactivated',
+  'staff.remove': 'Employee removed',
+  'staff.leave': 'Employee left voluntarily',
   'settings.tracking': 'Payment tracking changed',
   'membership.activated': 'Membership activated',
   'membership.deactivated': 'Membership deactivated',

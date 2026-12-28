@@ -32,9 +32,9 @@ public sealed class SetMembershipActiveHandler(
             .FirstOrDefaultAsync(m => m.Id == command.MembershipId && m.TenantId == tenantId, cancellationToken)
             ?? throw ProblemException.NotFound("not_found", "Member not found.");
 
-        if (membership.UserId == actorId || membership.Role == TenantRole.TenantOwner)
+        if (membership.Role != TenantRole.Customer || membership.UserId == actorId)
         {
-            throw ProblemException.Conflict("not_allowed", "Owners cannot be deactivated here.");
+            throw ProblemException.Conflict("not_allowed", "Manage staff status from Staff Management.");
         }
 
         if (membership.IsActive == command.IsActive)

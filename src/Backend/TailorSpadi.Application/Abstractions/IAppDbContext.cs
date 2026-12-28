@@ -28,6 +28,8 @@ public interface IAppDbContext
     DbSet<MeasurementProfile> MeasurementProfiles { get; }
     DbSet<Tenant> Tenants { get; }
     DbSet<TenantMembership> TenantMemberships { get; }
+    DbSet<StaffInvitation> StaffInvitations { get; }
+    DbSet<StaffEmployment> StaffEmployments { get; }
     DbSet<RefreshToken> RefreshTokens { get; }
     DbSet<PasswordResetToken> PasswordResetTokens { get; }
     DbSet<AuditLogEntry> AuditLog { get; }
@@ -50,7 +52,8 @@ public interface IAppDbContext
 
 public static class BusinessOwnershipQueries
 {
-    public static Task<bool> OwnsBusinessAsync(this IAppDbContext db, Guid userId, CancellationToken cancellationToken) =>
+    public static Task<bool> HasBusinessAffiliationAsync(this IAppDbContext db, Guid userId, CancellationToken cancellationToken) =>
         db.TenantMemberships.IgnoreQueryFilters().AnyAsync(
-            member => member.UserId == userId && member.Role == TenantRole.TenantOwner, cancellationToken);
+            member => member.UserId == userId && member.Role != TenantRole.Customer && member.Role != TenantRole.FormerStaff,
+            cancellationToken);
 }

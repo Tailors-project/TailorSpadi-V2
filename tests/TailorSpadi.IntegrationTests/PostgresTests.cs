@@ -32,7 +32,8 @@ public sealed class PostgresTests : IAsyncLifetime
             [
                 "AuditLogEntry", "CatalogCategory", "CatalogImage", "CatalogStyle", "CustomerAddress",
                 "DesignRequest", "GalleryStyle", "MeasurementProfile", "Notification", "PasswordResetToken",
-                "PlatformCategory", "RefreshToken", "ShopOrder", "ShoppingCart", "Tenant", "TenantMembership",
+                "PlatformCategory", "RefreshToken", "ShopOrder", "ShoppingCart", "StaffEmployment", "StaffInvitation",
+                "Tenant", "TenantMembership",
                 "User", "WalkInCustomer"
             ],
             entities);

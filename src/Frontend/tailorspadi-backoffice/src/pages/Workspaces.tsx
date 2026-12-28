@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { Link, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
@@ -13,6 +13,8 @@ const Categories = lazy(async () => ({ default: (await import('../catalog/Catego
 const PaymentDashboard = lazy(() => import('./PaymentDashboard'));
 const Reports = lazy(() => import('./Reports'));
 const BusinessActivity = lazy(() => import('./BusinessActivity'));
+const Staff = lazy(() => import('./Staff'));
+const Membership = lazy(() => import('./Membership'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
@@ -21,6 +23,8 @@ const WalkInOrder = lazy(() => import('./WalkInOrder'));
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
 export function PlatformHome() {
+  const { hash } = useLocation();
+  const invite = /^#invite=[a-f0-9-]{36}$/i.test(hash) ? hash.slice(8) : '';
   const { api, session, logout } = useAuth();
   const me = useQuery({
     queryKey: ['me', session?.user.id],
@@ -36,6 +40,9 @@ export function PlatformHome() {
         <h1 id="business-hub-heading">Hello, {info?.user.firstName}</h1>
         <button className="hub-signout" onClick={() => void logout()}>Sign out</button>
       </header>
+      <Suspense fallback={<p role="status">Loading membership…</p>}>
+        <Membership key={invite} invite={invite} unavailable={!!info && !canCreateBusiness && !info.businesses.length} />
+      </Suspense>
       {info?.businesses.map((business) => (
         <article className="hub-card" key={business.subdomain}>
           <span className="hub-monogram" aria-hidden="true">{Array.from(business.name.trim())[0]}</span>
@@ -50,10 +57,7 @@ export function PlatformHome() {
           <p className="hub-note">Use your TailorSpadi email and password to sign in at your backoffice.</p>
         </article>
       ))}
-      {info && !canCreateBusiness && !info.businesses.some((business) => business.role === 'TenantOwner') && (
-        <p className="hub-card hub-setup">Your business workspace is currently unavailable.</p>
-      )}
-      {info && canCreateBusiness && (
+      {info && !invite && canCreateBusiness && (
         <div className="hub-card hub-setup">
           <h2>{info.hasDraft ? 'Finish setting up your business' : 'Set up your business'}</h2>
           <Link className="hub-primary" to="/onboarding">{info.hasDraft ? 'Continue setup' : 'Get started'} <span aria-hidden="true">→</span></Link>
@@ -162,6 +166,7 @@ export function TenantBackoffice() {
       <Route index element={<WorkspaceHome />} />
       <Route path="notifications" element={<Notifications management />} />
       {owner && <>
+        <Route path="staff" element={<Suspense fallback={<p role="status">Loading staff…</p>}><Staff /></Suspense>} />
         <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={

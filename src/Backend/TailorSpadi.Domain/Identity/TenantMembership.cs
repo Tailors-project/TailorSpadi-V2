@@ -11,6 +11,8 @@ public sealed class TenantMembership : ITenantOwned
     public TenantRole Role { get; set; }
     public bool IsActive { get; set; } = true;
     public bool OrderEmailsDisabled { get; set; }
+    public bool WasCustomer { get; set; }
+    public Guid? StaffSessionId { get; set; }
     public DateTime CreatedAtUtc { get; set; }
 
     public bool IsBackofficeRole => Role is TenantRole.TenantOwner or TenantRole.TenantManager or TenantRole.TenantStaff;

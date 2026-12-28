@@ -53,8 +53,7 @@ public sealed class CompleteOnboardingHandler(
                 return ToResult(draft);
             }
 
-            if (await db.TenantMemberships.IgnoreQueryFilters().AnyAsync(
-                    member => member.UserId == userId && member.Role != TenantRole.Customer, cancellationToken))
+            if (await db.HasBusinessAffiliationAsync(userId, cancellationToken))
             {
                 throw ProblemException.Conflict("business_membership_exists",
                     "Leave your current business before starting another one.");

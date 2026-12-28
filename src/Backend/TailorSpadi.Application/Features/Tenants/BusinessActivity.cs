@@ -34,6 +34,8 @@ public sealed class BusinessActivityHandler(IAppDbContext db, CommerceAccess acc
         if (query.Category is null or "" or "membership")
         {
             actions.AddRange(["membership.activated", "membership.deactivated"]);
+            actions.AddRange(["staff.invite", "staff.edit", "staff.resend", "staff.cancel", "staff.accept",
+                "staff.decline", "staff.profile", "staff.photo", "staff.deactivate", "staff.reactivate", "staff.remove", "staff.leave"]);
         }
         if (query.Category is null or "" or "production")
         {

@@ -6,6 +6,8 @@ public sealed class Tenant
     public const int FinalOnboardingStep = 4;
 
     public Guid Id { get; set; }
+    public string? StaffPrefix { get; set; }
+    public int LastStaffNumber { get; set; }
     public bool OffersDelivery { get; set; }
     public bool PickupDisabled { get; set; }
     public int FulfillmentSettingsVersion { get; set; }

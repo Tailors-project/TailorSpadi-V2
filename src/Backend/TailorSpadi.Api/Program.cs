@@ -117,6 +117,7 @@ app.MapAdminAuthEndpoints();
 app.MapGalleryEndpoints();
 app.MapOnboardingEndpoints();
 app.MapTenantEndpoints();
+app.MapStaffEndpoints();
 app.MapCatalogEndpoints();
 app.MapCategoryEndpoints();
 app.MapCommerceEndpoints();
