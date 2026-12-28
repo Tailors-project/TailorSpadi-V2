@@ -424,6 +424,106 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         Assert.Equal("Finished seams", (await Record()).GetProperty("training").GetProperty("assessment").GetString());
     }
 
+    [Fact]
+    public async Task AssignedWorkIsPrivateAndEnforcesBlockingOverlapAndRelease()
+    {
+        var shop = await App.OnboardTenantAsync("Production House");
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        const string orders = "/api/backoffice/orders";
+        async Task<(string Token, Guid Id)> Join(string role)
+        {
+            var person = await App.RegisterTailorAsync();
+            var personal = (await App.LoginAsync("localhost", person)).AccessToken;
+            var invitation = await App.PostAsync(host, Staff + "/invitations",
+                new { person.Email, roles = new[] { role }, employmentType = "Contract" }, owner);
+            var linkId = Link(invitation);
+            await App.PostAsync("localhost", Respond, new { linkId, action = "code" }, personal);
+            await App.PostAsync("localhost", Respond,
+                new { linkId, action = "accept", code = ReadCode(), workPhone = "08012345678" }, personal);
+            var membership = await App.GetAsync("localhost", Personal, personal);
+            return ((await App.LoginAsync(host, person)).AccessToken, Guid.Parse(membership.Str("membership", "id")));
+        }
+        var cutter = await Join("Cutter");
+        var helper = await Join("Cutter");
+        var sewer = await Join("Tailor/Sewer");
+        var customer = await App.PostAsync(host, "/api/backoffice/customers",
+            new { name = "Private customer", unit = "in", phone = "08012345678" }, owner);
+        var created = await App.PostAsync(host, orders, new WalkInOrderInput(Guid.NewGuid(), Guid.Parse(customer.Str("id")),
+            [new WalkInGarment("Shirt", 5000, new DateOnly(2099, 1, 12), "Red buttons", FabricProvider: "tailor", Quantity: 2)]), owner);
+        string path = orders + "/" + created.Str("id");
+        async Task<int> Revision() => (await App.GetAsync(host, path, owner)).Json.GetProperty("revision").GetInt32();
+        async Task<ApiResult> Update(string actor, string action, string stage = "Cutting", Guid? employee = null,
+            Guid? issue = null, string? priority = null, DateOnly? deadline = null) =>
+            await App.PostAsync(host, path + "/tasks", new WorkInput(await Revision(), [new(0, stage)], action, employee,
+                Note: "Internal detail", Category: "Other", Blocking: true, Issue: issue, Priority: priority, Deadline: deadline), actor);
+        async Task<ApiResult> Mine(string actor) => await App.GetAsync(host, orders + "/tasks", actor);
+        Assert.Empty((await Mine(cutter.Token)).Json.GetProperty("tasks").EnumerateArray());
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, orders + "/tasks?all=true", cutter.Token)).Status);
+        var mixed = await App.PostAsync(host, path + "/tasks", new WorkInput(await Revision(),
+            [new(0, "Cutting"), new(0, "Sewing")], "assign", cutter.Id), owner);
+        Assert.True(mixed.Status == HttpStatusCode.OK, mixed.Body);
+        Assert.Equal(1, mixed.Json.GetProperty("updated").GetInt32());
+        var mine = await Mine(cutter.Token);
+        Assert.Contains("Red buttons", mine.Body);
+        Assert.DoesNotContain("Private customer", mine.Body);
+        Assert.DoesNotContain("08012345678", mine.Body);
+        Assert.DoesNotContain("price", mine.Body);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "assist", employee: helper.Id)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Update(helper.Token, "complete")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "assign", "Sewing", sewer.Id)).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Update(sewer.Token, "start", "Sewing")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "orderPriority", priority: "Urgent")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "taskPriority", priority: "Normal")).Status);
+        Assert.Contains("Normal", (await Mine(cutter.Token)).Body);
+        Assert.Contains("Urgent", (await Mine(sewer.Token)).Body);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Update(owner, "deadline", deadline: new DateOnly(2099, 1, 15))).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "deadline", deadline: new DateOnly(2099, 1, 10))).Status);
+        var dates = await App.GetAsync(host, path + "/task-dates?garment=0&date=2099-01-08", owner);
+        Assert.Contains("2099-01-10", dates.Body);
+        var reschedule = new ChangeInput(Guid.NewGuid(), await Revision(), "Reschedule", 0, "Earlier", Date: new DateOnly(2099, 1, 8));
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, path + "/changes", reschedule, owner)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path + "/changes", reschedule with { Confirmed = true }, owner)).Status);
+        Assert.Contains("2099-01-08", (await Mine(cutter.Token)).Body);
+        Assert.Equal(HttpStatusCode.OK, (await Update(cutter.Token, "start")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(helper.Token, "issue")).Status);
+        var issue = (await Mine(helper.Token)).Json.GetProperty("tasks")[0].GetProperty("issues")[0].GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.BadRequest, (await Update(cutter.Token, "complete")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "overlap", "Sewing")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(sewer.Token, "complete", "Sewing")).Status);
+        var order = await App.GetAsync(host, path, owner);
+        Assert.Equal("Cutting", order.Json.GetProperty("garments")[0].GetProperty("stage").GetString());
+        Assert.DoesNotContain("Internal detail", order.Body);
+        Assert.Equal(HttpStatusCode.OK, (await Update(helper.Token, "resolve", issue: issue)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(cutter.Token, "complete")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "assign", "Fitting", sewer.Id)).Status);
+        // Scheduling rights and assigned fittings do not permit completing another person's fitting.
+        string version = (await App.GetAsync(host, Staff + "/access", owner)).Str("version");
+        var edit = new
+        {
+            version, member = helper.Id, name = "", roles = new[] { "Cutter" },
+            permissions = new[] { "AssignWork", "ManageProduction", "ManageAssignedFittings" }
+        };
+        var preview = await App.PostAsync(host, Staff + "/access", edit, owner);
+        var save = new { edit.version, edit.member, edit.name, edit.roles, edit.permissions, confirmation = preview.Str("confirmation") };
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, Staff + "/access", save, owner)).Status);
+        Assert.Equal(HttpStatusCode.Forbidden, (await Update(helper.Token, "complete", "Fitting")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(host, path + "/stages",
+            new StageInput(await Revision(), [new(1)], "Fitting"), owner)).Status);
+        foreach (int garment in new[] { 0, 1 })
+        {
+            var bypass = new StageInput(await Revision(), [new(garment)], "Finishing");
+            Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path + "/stages", bypass, helper.Token)).Status);
+        }
+        Assert.Equal(HttpStatusCode.OK, (await Update(sewer.Token, "request", "Fitting")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(owner, "decline", "Fitting")).Status);
+        Assert.Equal(HttpStatusCode.OK, (await Update(sewer.Token, "correct", "Fitting")).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync(host, Staff + "/" + sewer.Id + "/remove", new { }, owner)).Status);
+        var tasks = (await App.GetAsync(host, orders + "/tasks?all=true", owner)).Json.GetProperty("tasks");
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, tasks[1].GetProperty("primary").ValueKind);
+        Assert.Equal(System.Text.Json.JsonValueKind.Null, tasks[2].GetProperty("primary").ValueKind);
+    }
+
     private string ReadCode() => Factory.Emails.Messages.Last().TextBody.Split('\n').Single(line => line.Length == 8 && line.All(char.IsDigit));
     private static Guid Link(ApiResult result) => Guid.Parse(result.Str("link").Split('=').Last());
 }

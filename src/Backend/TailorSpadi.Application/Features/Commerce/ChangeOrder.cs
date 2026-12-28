@@ -15,7 +15,7 @@ public sealed record ChangeInput(Guid RequestId, int Revision, string Action, in
     Guid? AlterationId = null, string[]? Photos = null);
 public sealed record ChangeOrder(bool Management, Guid Id, ChangeInput Input) : ICommand<OrderView>;
 
-public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time, IImageProcessor images)
+public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, BusinessTime time, IImageProcessor images, WorkBoard board)
     : ICommandHandler<ChangeOrder, OrderView>
 {
     public async ValueTask<OrderView> Handle(ChangeOrder request, CancellationToken ct)
@@ -86,10 +86,20 @@ public sealed class ChangeOrderHandler(IAppDbContext db, CommerceAccess access, 
             else if (manager && input.Action is ("Mark urgent" or "Clear urgency"))
             {
                 changes.Urgent = input.Action == "Mark urgent";
+                if (order.WorkJson != null)
+                {
+                    var plan = WorkPlan.Read(order);
+                    plan.Priority = changes.Urgent ? "Urgent" : null;
+                    plan.Store(order);
+                }
                 changes.Events.Add(change);
             }
             else
             {
+                if (manager && input.Action == "Reschedule" && input.Garment is int target && input.Date is DateOnly date)
+                {
+                    await board.RescheduleAsync(order, target, date, input.Confirmed, ct);
+                }
                 Amend(order, changes, change, input, prices, today);
             }
         }

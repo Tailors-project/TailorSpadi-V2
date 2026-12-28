@@ -126,6 +126,12 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new RecordPayment(id, input, true), ct)));
         business.MapPut("/fulfillment", async (FulfillmentSettings input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new SaveFulfillmentSettings(input), ct)));
+        business.MapGet("/tasks", async (bool? all, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(await board.ReadAsync(all == true, ct)));
+        business.MapPost("/{id:guid}/tasks", async (Guid id, WorkInput input, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(new { updated = await board.ChangeAsync(id, input, ct) }));
+        business.MapGet("/{id:guid}/task-dates", async (Guid id, int garment, DateOnly date, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(await board.PreviewAsync(id, garment, date, ct)));
         business.MapPost("/{id:guid}/stages", async (Guid id, StageInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new UpdateStage(id, input), ct)));
         business.MapGet("/workshop", async ([AsParameters] WorkshopQuery query, IMediator mediator, CancellationToken ct) =>

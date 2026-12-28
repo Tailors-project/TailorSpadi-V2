@@ -1,4 +1,5 @@
 import { useBusinessAccess } from './businessAccess';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -42,6 +43,7 @@ export default function Production({ details, busy, change, report, outcomes }: 
   }}>
     <div className="order-heading">
       <h2>Production</h2>
+      {can('AssignWork') && <Link to={'/backoffice/tasks?all=1&order=' + order.id}>Assign work</Link>}
       {can('EditOrders') && <button type="button" disabled={busy || update.isPending} onClick={() => change({ action: urgent ? 'Clear urgency' : 'Mark urgent' })}>
         {urgent ? 'Clear urgency' : 'Mark urgent'}
       </button>}

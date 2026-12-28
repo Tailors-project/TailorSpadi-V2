@@ -505,6 +505,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<Guid?>("WalkInId")
                         .HasColumnType("uuid");
 
+                    b.Property<string>("WorkJson")
+                        .HasColumnType("text");
+
                     b.HasKey("Id");
 
                     b.HasIndex("TenantId", "Number")

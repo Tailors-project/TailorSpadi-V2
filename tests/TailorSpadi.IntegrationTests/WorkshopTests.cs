@@ -165,6 +165,49 @@ public sealed class WorkshopTests(PostgresFixture postgres) : DatabaseTestBase(p
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, business + "/workshop", buyer)).Status);
     }
 
+    [Fact]
+    public async Task CustomerTrackingFollowsEarliestOpenStageAndKeepsWorkshopActivityPrivate()
+    {
+        const string business = "/api/backoffice/orders";
+        const string customer = "/api/customer/orders";
+        var due = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(7);
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string buyer = (await App.LoginAsync(host, await App.RegisterCustomerAsync(host))).AccessToken;
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        var design = Read<DesignView>(await App.PostAsync(host, customer + "/designs",
+            new DesignInput(Guid.NewGuid(), "Gown", "Lace sleeves", 1, due, "Ada Obi", null, null, []), buyer));
+        string path = $"/designs/{design.Request.Id}";
+        Read<DesignView>(await App.PostAsync(host, business + path + "/quotes",
+            new QuoteInput(1, 50000, due, "tailor"), owner));
+        var accepted = Read<DesignView>(await App.PostAsync(host, customer + path + "/answer", new QuoteDecision(2, true), buyer));
+        string order = business + "/" + accepted.Request.OrderId;
+        string mine = customer + "/" + accepted.Request.OrderId;
+        async Task Act(string stage, string action)
+        {
+            var current = Read<OrderView>(await App.GetAsync(host, order, owner));
+            var result = await App.PostAsync(host, order + "/tasks", new WorkInput(current.Revision, [new(0, stage)], action,
+                Note: "Internal workshop note", Category: "Other", Priority: "High"), owner);
+            Assert.True(result.Status == HttpStatusCode.OK, result.Body);
+        }
+        await Act("Cutting", "start");
+        await Act("Cutting", "issue");
+        await Act("Sewing", "taskPriority");
+        await Act("Sewing", "overlap");
+        await Act("Sewing", "complete");
+        var tracking = await App.GetAsync(host, mine, buyer);
+        Assert.Equal("Cutting", Read<OrderView>(tracking).Garments[0].Stage);
+        Assert.DoesNotContain("Internal workshop note", tracking.Body);
+        Assert.DoesNotContain("High", tracking.Body);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, business + "/tasks", buyer)).Status);
+        await Act("Cutting", "complete");
+        Assert.Equal("Fitting", Read<OrderView>(await App.GetAsync(host, mine, buyer)).Garments[0].Stage);
+        var inbox = await App.GetAsync(host, "/api/notifications", buyer);
+        Assert.Equal(HttpStatusCode.OK, inbox.Status);
+        Assert.Contains("Ready for fitting", inbox.Body);
+        Assert.DoesNotContain("Issue reported", inbox.Body);
+    }
+
     private static T Read<T>(ApiResult result)
     {
         Assert.Equal(HttpStatusCode.OK, result.Status);

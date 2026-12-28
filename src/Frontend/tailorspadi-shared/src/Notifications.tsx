@@ -23,6 +23,7 @@ export function useShopEvents(listen: boolean, access = false) {
     let closed = false;
     let stop: (() => void) | undefined;
     const sync = () => {
+      if (!closed && !access) void client.invalidateQueries({ queryKey: ['work', shop, user] });
       if (!closed) void client.invalidateQueries({ queryKey: [access ? 'staff-access' : 'notifications', shop, user] });
     };
     void import('@microsoft/signalr').then(({ HubConnectionBuilder, HttpTransportType, LogLevel }) => {

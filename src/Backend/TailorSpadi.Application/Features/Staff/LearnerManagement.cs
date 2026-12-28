@@ -104,6 +104,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
             }
             staff.CheckRoles(input.Roles ?? [], input.EmploymentType);
             training.Offer = new(input.EmploymentType, input.Roles!.Distinct().ToArray(), now, now.AddDays(7));
+            await WorkBoard.ReleaseAsync(db, job, now, ct);
             member.IsActive = false;
             job.Grants = job.Restrictions = job.Roles = [];
             await StaffMemberships.RevokeAsync(db, member, now, ct);

@@ -175,6 +175,7 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
     internal static async Task EndAsync(IAppDbContext db, StaffEmployment job, TenantMembership member,
         string reason, DateTime now, CancellationToken ct)
     {
+        await WorkBoard.ReleaseAsync(db, job, now, ct);
         job.EndedAtUtc = now;
         job.ExitReason = reason;
         member.Role = member.WasCustomer ? TenantRole.Customer : TenantRole.FormerStaff;

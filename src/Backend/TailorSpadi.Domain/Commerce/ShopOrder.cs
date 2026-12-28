@@ -22,6 +22,7 @@ public sealed class ShopOrder : ITenantOwned
     public string? FulfillmentEvent { get; set; }
     public int FulfillmentVersion { get; set; }
     public string? PaymentsJson { get; set; }
+    public string? WorkJson { get; set; }
     public string ChangesJson { get; set; } = "{}";
     public int Quantity { get; init; }
     public DateOnly? PreferredDate { get; init; }

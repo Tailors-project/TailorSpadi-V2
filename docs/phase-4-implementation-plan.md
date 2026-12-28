@@ -119,4 +119,18 @@ Use fictional accounts in separate browser profiles. Test on a phone and a deskt
 
 Reviewers identified the need for a single completion decision, a visible offer, current workspace links and draft protection. The automated expiry test advances the stored deadline in a disposable database. The working assumption is that an active regular employee with **Supervise Learners** is qualified. The email gives the earliest start date and the personal account shows the date that applies if accepted today.
 
-Stage 5 connects garment assignments and the unassigned queue. Subscription limits follow in stages 9–10.
+## Stage 5. Workshop assignments
+
+Use fictional orders with two garments and separate browser profiles for the owner, cutter and tailor. Repeat on a phone. Decisions 31–36 and 41–57 cover these checks.
+
+1. On an unassigned garment use the original production controls. Confirm missing measurements and outstanding customer fabric still prevent production. The owner can work alone or assign work to themselves.
+2. Open **Workshop → Manage assignments**. Select an entire order, then an individual garment and then specific stages. Choose a cutter. Check that only cutting is eligible and that existing assignments remain unchanged unless replacement is selected.
+3. Compare the primary and assistant workload counts with the assignments. Check due today, overdue and blocked work. Sort by workload. Add an eligible assistant and check that the team total still counts one task.
+4. In **My Tasks** verify the notification, instructions, photos, fabric, measurements and deadline. Check that a cutter cannot see an unassigned order, contact details, prices or payments. A second business must have no access.
+5. Assign sewing and fitting to a tailor. Check the waiting label and the notification when cutting finishes. Allow overlapping work on a second garment. Finish sewing before cutting and check customer tracking still shows cutting. Private notes, tasks and issues must stay hidden.
+6. Report two blocking issues on one task, including a photo. Resolve one with a note. The task must stay blocked until both are resolved. Unrelated work should continue. An assistant can add a note and report issues but cannot complete the stage.
+7. Request reassignment. Decline with a reason, then retry and replace or remove the requester. Verify notifications and history. Deactivate an employee and check unfinished work stays assigned. Remove the employee and check that unfinished primary work returns to the queue.
+8. Set an urgent order, a high-priority garment and an explicitly normal task. Reset each to inherit and check the effective priority. Set a stage deadline and try a date after the garment date. Reschedule the garment earlier, review the affected dates, cancel and retry. Check staff notifications, unchanged completed tasks and private deadlines.
+9. Record a fitting observation, return for corrections and finish again. Check that quality control and readiness require their own permissions. Verify that a skipped stage is recorded and no former employee regains access.
+
+The five task stages are cutting, sewing, fitting, finishing and quality check. Readiness and handover remain separate controls. Learners can assist with cutting, sewing and finishing under an eligible primary worker. Stage 6 covers dashboard totals and role-specific landing pages. Subscription limits follow in stages 9–10.

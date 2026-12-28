@@ -12,6 +12,7 @@ public static class CommerceRegistration
     public static IServiceCollection AddCommerce(this IServiceCollection services) => services
         .AddScoped<CommerceAccess>()
         .AddScoped<StaffAccess>()
+        .AddScoped<WorkBoard>()
         .AddScoped<RoleManagement>()
         .AddScoped<LearnerManagement>()
         .AddScoped<CustomerService>()

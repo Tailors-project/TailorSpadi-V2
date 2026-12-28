@@ -704,6 +704,18 @@
   body > .payment-receipt { display: block; color: black; padding: 12mm; overflow-wrap: anywhere; }
 }
 
+.work-board { max-width: 62rem; overflow-wrap: anywhere; }
+.work-board :is(fieldset, form, details, label) { min-width: 0; max-width: 100%; }
+.work-board fieldset { display: grid; gap: 1rem; grid-template-columns: minmax(0, 1fr); }
+.work-board summary { cursor: pointer; padding: .8rem 0; font-weight: 650; color: #164a41; }
+.work-board :is(input:not([type=checkbox],[type=radio]), select, textarea) { width: 100%; display: block; min-width: 0; max-width: 100%; }
+.work-board :is(form, .work-person) { display: grid; gap: .7rem; border-top: 1px solid #d4ded8; padding-block: .85rem; }
+.work-board :is(label, small, .work-person) { display: block; margin-block: .5rem; }
+.work-board button { min-height: 44px; white-space: normal; }
+.work-row { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem; }
+.work-row > * { min-width: 0; max-width: 100%; }
+.work-row img { object-fit: cover; border-radius: .65rem; }
+.work-board .order-panel { margin: 0; }
 .training { max-width: 42rem; grid-template-columns: minmax(0, 1fr); }
 .training form { display: grid; gap: .8rem; padding: 1rem; background: white; border: 1px solid #d5e1dc; border-radius: .8rem; grid-template-columns: minmax(0, 1fr); }
 .training fieldset { grid-template-columns: minmax(0, 1fr); }

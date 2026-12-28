@@ -36,6 +36,7 @@ export default function Workshop() {
   return <section className="order-page">
     <div className="order-heading">
       <h1>Workshop</h1>
+      {can('AssignWork') && <Link className="page-action" to="/backoffice/tasks?all=1">Manage assignments</Link>}
       {can('ViewOrders') && <Link className="page-action" to="/backoffice/orders">All orders</Link>}
     </div>
     <nav aria-label="Workshop views" className="order-heading">

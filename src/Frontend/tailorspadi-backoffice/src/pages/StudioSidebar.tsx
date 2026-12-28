@@ -15,6 +15,7 @@ export function canOpen(path: string, can: (...actions: string[]) => boolean) {
       if (path === '/backoffice/orders/new') return can('CreateWalkIns') && can('ViewCustomers');
       if (path.endsWith('/documents')) return can('PrintOrders') && can('ViewCustomers');
       return can('ViewOrders');
+    case 'notifications': case 'tasks': return can('ViewAssignedWork', 'AssignWork');
     case 'workshop': return can('ViewWorkshop');
     case 'payments': return can('ViewFinancialReports', 'EditBusinessSettings');
     case 'reports': return can('ViewOperations', 'ViewFinancialReports');
@@ -27,6 +28,7 @@ const pages = [
   { label: 'Workspace', path: '/backoffice', icon: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z' },
   { label: 'Measurements', path: '/backoffice/measurements', icon: 'M3 6h18v12H3z M7 6v5 M11 6v3 M15 6v5 M19 6v3' },
   { label: 'Orders', path: '/backoffice/orders', icon: 'M5 4h14v17H5z M9 2h6v4H9z M9 11h6 M9 16h4' },
+  { label: 'My Tasks', path: '/backoffice/tasks', icon: 'M4 4h16v16H4z M8 12l3 3 5-6' },
   { label: 'Workshop', path: '/backoffice/workshop', icon: 'M4 5h16v15H4z M4 10h16 M9 10v10 M15 10v10' },
   { label: 'Payments', path: '/backoffice/payments', icon: 'M2 5h20v14H2z M6 9h1 M17 15h1 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0' },
   { label: 'Reports', path: '/backoffice/reports', icon: 'M3 3v18h18 M8 17v-5 M13 17V7 M18 17V4' },
@@ -45,7 +47,7 @@ function Icon({ path }: { path: string }) {
 export function StudioSidebar() {
   const can = useBusinessAccess();
   const tenant = useTenant();
-  const { session, logout } = useAuth();
+  const { logout } = useAuth();
   const [open, setOpen] = useState(false);
   const toggle = useRef<HTMLButtonElement>(null);
   const { pathname } = useLocation();
@@ -73,7 +75,7 @@ export function StudioSidebar() {
         <NavLink key={page.path} to={page.path} end={page.path === '/backoffice'} onClick={() => { if (open) { setOpen(false); document.getElementById('workspace-content')?.focus(); } }}>
           <Icon path={page.icon} />{page.label}
         </NavLink>)}
-      {session?.role === 'TenantOwner' && <NotificationLink management />}
+      {can('ViewAssignedWork', 'AssignWork') && <NotificationLink management />}
       {can('ViewStyles') && !can('ManageCatalog') && <a href={shopHref('/styles')}>Styles and prices</a>}
       <div className="studio-utilities">
         <a href={shopHref('/')}><Icon path="M14 3h7v7 M21 3l-11 11 M10 5H4v15h15v-6" />View shop</a>

@@ -15,7 +15,7 @@ public sealed record StageInput(int Revision, StageTarget[] Targets, string Stag
 public sealed record StageResult(int Index, bool Updated, string Message);
 public sealed record UpdateStage(Guid Id, StageInput Input) : ICommand<List<StageResult>>;
 
-public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock)
+public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, WorkBoard board)
     : ICommandHandler<UpdateStage, List<StageResult>>
 {
     public async ValueTask<List<StageResult>> Handle(UpdateStage request, CancellationToken ct)
@@ -79,6 +79,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             }
             var preparation = Current(view, garment);
             string? error = changes.Fulfillment.Away(index) ? "Awaiting delivery or return." : Check(garment, preparation, input, target, reason);
+            error ??= await board.MoveAsync(order, index, garment.Stage, input.Stage, reason, ct);
             if (error != null)
             {
                 results.Add(new(index, false, error));

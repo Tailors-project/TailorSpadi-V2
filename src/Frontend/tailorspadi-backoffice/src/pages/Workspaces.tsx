@@ -15,6 +15,7 @@ const Reports = lazy(() => import('./Reports'));
 const BusinessActivity = lazy(() => import('./BusinessActivity'));
 const Staff = lazy(() => import('./Staff'));
 const Membership = lazy(() => import('./Membership'));
+const Tasks = lazy(() => import('./Tasks'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
@@ -105,7 +106,7 @@ function WorkspaceHome() {
         <h1>Your workspace</h1>
       </header>
       {!isOwner && <nav aria-label="Available tools" className="workspace-tasks">
-        {['Orders', 'Customers', 'Workshop', 'Staff', 'Reports', 'Payments', 'Styles', 'Categories', 'Measurements']
+        {['Orders', 'Customers', 'Workshop', 'Tasks', 'Staff', 'Reports', 'Payments', 'Styles', 'Categories', 'Measurements']
           .map(label => ({ label, path: '/backoffice/' + label.toLowerCase() }))
           .filter(item => canOpen(item.path, can))
           .map(item => <Link key={item.path} to={item.path}><strong>{item.label}</strong></Link>)}
@@ -193,6 +194,7 @@ export function TenantBackoffice() {
       !allowed ? <p role="alert">You no longer have permission to open this page.</p> :
     <Routes key={actions?.join(',') ?? 'owner'}>
       <Route index element={<WorkspaceHome />} />
+      <Route path="tasks" element={<Suspense fallback={<p role="status">Loading tasks…</p>}><Tasks /></Suspense>} />
       <Route path="notifications" element={<Notifications management />} />
       <Route path="staff" element={access.isPending ? <p role="status">Checking access...</p> :
         access.isError ? <button onClick={() => void access.refetch()}>Retry loading access</button> :

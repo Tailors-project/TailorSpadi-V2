@@ -37,10 +37,23 @@ export default function OrderChanges({ details, management, report, outcomes }: 
   const accepted = order.status === 'Accepted' && details.progress !== 'Fulfilled';
   const held = garments.some(row => row.onHold);
   const change = useMutation({
-    mutationFn: (input: Command) => api.post(path + '/changes', { ...input, revision, requestId }),
+    mutationFn: async (input: Command) => {
+      if (input.action === 'Reschedule') {
+        const { data } = await api.get<{ stage: string; previous: string; due: string }[]>(path + '/task-dates', {
+          params: { garment: input.garment, date: input.date },
+        });
+        if (data.length) {
+          const changes = data.map(row => row.stage + ' · ' + row.previous + ' → ' + row.due);
+          if (!window.confirm(['Change these task deadlines and notify staff?', ...changes].join('\n'))) return false;
+          input = { ...input, confirmed: true };
+        }
+      }
+      await api.post(path + '/changes', { ...input, revision, requestId });
+      return true;
+    },
     onMutate: () => report(''),
     onError: error => report(toProblem(error).title),
-    onSuccess: () => { setAction(''); setRequestId(crypto.randomUUID()); },
+    onSuccess: saved => { if (saved) { setAction(''); setRequestId(crypto.randomUUID()); } },
     onSettled: () => client.invalidateQueries({ queryKey: ['orders'] }),
   });
   const [copies, setCopies] = useState<Item[]>([]);
