@@ -86,6 +86,8 @@ Scope and setup details are in the [foundation specification](module-1-specifica
 
 ## Phase 4 — Operate the businesses and the platform
 
+See the [agreed decisions and proposed implementation plan](phase-4-requirements.md).
+
 | Module | Deliverable | Completion check |
 | --- | --- | --- |
 | **8. Staff and business dashboard** | Owners invite staff and assign permissions for catalog, customer, order, production and payment tasks. The business dashboard shows work by stage, overdue orders, upcoming deliveries and revenue. | A cutter can update an assigned production stage while payment management remains restricted. Deactivating that membership removes access. Dashboard totals reconcile with that shop's orders and payments. |
