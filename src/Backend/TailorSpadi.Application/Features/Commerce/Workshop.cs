@@ -83,6 +83,8 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             }
 
             changes.Production[index] = input.Stage;
+            db.Audit(clock, "production.stage", access.UserId, tenant, $"{order.Number} · {garment.Number}",
+                order.Id, garment.Stage, input.Stage);
             changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, $"{garment.Stage} → {input.Stage}", index, reason, ReleasedWithBalance: releaseBalance));
             results.Add(new(index, true, input.Stage));
         }

@@ -1,6 +1,6 @@
 namespace TailorSpadi.Domain.Identity;
 
-/// <summary>Static permission catalog. A database-driven permission engine is deferred to a later module.</summary>
+/// <summary>Owner-only access and effective permissions for delegated business work.</summary>
 public static class Permissions
 {
     public const string ManageBusiness = "ManageBusiness";
@@ -15,4 +15,49 @@ public static class Permissions
 
     public static bool Has(TenantRole role, string permission) =>
         ByRole.TryGetValue(role, out string[]? permissions) && Array.IndexOf(permissions, permission) >= 0;
+
+    // ManageBusiness is deliberately outside the delegable permission catalog.
+    private static readonly Dictionary<StaffPermission, StaffPermission> Requires = new()
+    {
+        [StaffPermission.EditOrders] = StaffPermission.ViewOrders,
+        [StaffPermission.EditCustomers] = StaffPermission.ViewCustomers,
+        [StaffPermission.RecordPayments] = StaffPermission.ViewBalances,
+        [StaffPermission.CorrectPayments] = StaffPermission.RecordPayments,
+        [StaffPermission.AssignRoles] = StaffPermission.ViewStaff,
+        [StaffPermission.EditStaff] = StaffPermission.ViewStaff,
+        [StaffPermission.ChangeStaffStatus] = StaffPermission.ViewStaff,
+        [StaffPermission.RemoveStaff] = StaffPermission.ViewStaff
+    };
+
+    public static IReadOnlySet<StaffPermission> ResolveStaff(
+        IEnumerable<IEnumerable<StaffPermission>> roles,
+        IEnumerable<StaffPermission> grants,
+        IEnumerable<StaffPermission> restrictions,
+        IReadOnlySet<StaffPermission> planPermissions)
+    {
+        var effective = new HashSet<StaffPermission>();
+        var denied = restrictions.ToHashSet();
+        foreach (var permission in roles.SelectMany(role => role).Concat(grants))
+        {
+            Include(permission);
+        }
+
+        return effective;
+
+        bool Include(StaffPermission permission)
+        {
+            if (!Enum.IsDefined(permission) || denied.Contains(permission) || !planPermissions.Contains(permission))
+            {
+                return false;
+            }
+
+            if (Requires.TryGetValue(permission, out var prerequisite) && !Include(prerequisite))
+            {
+                return false;
+            }
+
+            effective.Add(permission);
+            return true;
+        }
+    }
 }

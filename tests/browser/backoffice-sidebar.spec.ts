@@ -55,4 +55,27 @@ test('owners can navigate the desktop sidebar and the mobile workspace menu', as
     }
   }
   await expect(page.getByRole('heading', { name: 'Categories' })).toBeVisible();
+
+  await page.route('**/api/tenant/activity**', route => {
+    const params = new URL(route.request().url()).searchParams;
+    const match = !params.get('search') || params.get('search') === 'TP-42';
+    return route.fulfill({ json: { hasMore: false, items: match ? [{
+      id: '1', actor: 'Ada Ade', action: 'production.stage', detail: 'TP-42 · G-002',
+      previousValue: 'Cutting', newValue: 'Sewing', createdAtUtc: '2026-12-28T08:30:00Z',
+    }] : [] } });
+  });
+  await menu.click();
+  await nav.getByRole('link', { name: 'Activity', exact: true }).click();
+  await expect(page.getByText('Cutting → Sewing')).toBeVisible();
+  for (const width of [320, 390, 768, 1366]) {
+    await page.setViewportSize({ width, height: 844 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+  }
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByLabel('Name or order number').fill('missing');
+  await page.getByRole('button', { name: 'Search', exact: true }).click();
+  await expect(page.getByText('No matching activity.')).toBeVisible();
+  await page.getByRole('button', { name: 'Clear', exact: true }).click();
+  await expect(page.getByText('Cutting → Sewing')).toBeVisible();
+  await page.screenshot({ path: 'artifacts/backoffice-activity-mobile.png' });
 });

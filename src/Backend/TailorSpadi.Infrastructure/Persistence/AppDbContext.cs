@@ -114,6 +114,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     /// </summary>
     private void EnforceTenantWrites()
     {
+        foreach (var entry in ChangeTracker.Entries<AuditLogEntry>())
+        {
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException("Audit records cannot be changed or removed.");
+            }
+
+            if (entry.State == EntityState.Added && tenantContext.TenantId is { } shop
+                && entry.Entity.TenantId is { } target && target != shop)
+            {
+                throw new InvalidOperationException("An audit entry targeting another tenant was blocked.");
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<Tenant>().Where(entry => entry.State == EntityState.Modified))
         {
             var subdomain = entry.Property(tenant => tenant.Subdomain);

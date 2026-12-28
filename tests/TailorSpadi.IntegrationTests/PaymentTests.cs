@@ -59,6 +59,14 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         string otherHost = other.Subdomain + ".localhost";
         string otherOwner = (await App.LoginAsync(otherHost, other.Owner)).AccessToken;
         Assert.Equal(0, Read<ReportSummary>(await App.GetAsync(otherHost, reports, otherOwner)).OrderCount);
+        const string activity = "/api/tenant/activity?category=payments";
+        var events = (await App.GetAsync(host, activity, owner)).Json.GetProperty("items").EnumerateArray().ToArray();
+        Assert.Equal(2, events.Length);
+        var correctedEvent = Assert.Single(events, item => item.GetProperty("action").GetString() == "payment.corrected");
+        Assert.Equal("₦40,000.00", correctedEvent.GetProperty("previousValue").GetString());
+        Assert.Equal("₦50,000.00", correctedEvent.GetProperty("newValue").GetString());
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, activity, buyer)).Status);
+        Assert.Equal(0, (await App.GetAsync(otherHost, activity, otherOwner)).Json.GetProperty("items").GetArrayLength());
         Assert.NotEqual(HttpStatusCode.OK, (await App.GetAsync(otherHost, reports, owner)).Status);
         Assert.All(visible.History, row =>
         {
@@ -71,6 +79,7 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync(host, payments, over, owner)).Status);
         settings = Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", settings with { Enabled = false }, owner));
         Assert.Null((await ReloadAsync()).Payments);
+        Assert.Equal(0, (await App.GetAsync(host, activity, owner)).Json.GetProperty("items").GetArrayLength());
         Assert.Null(Read<OrderView>(await App.GetAsync(host, mine, buyer)).Payments);
         Assert.Null(Read<ReportSummary>(await App.GetAsync(host, reports, owner)).Payments);
         Assert.Null(Read<PaymentDashboard>(await App.GetAsync(host, Dashboard, owner)).Summary);

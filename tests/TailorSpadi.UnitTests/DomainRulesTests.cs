@@ -126,6 +126,20 @@ public sealed class DomainRulesTests
     }
 
     [Fact]
+    public void StaffPermissionsCombineRolesWithGrantsAndRequirePermittedDependencies()
+    {
+        var plan = Enum.GetValues<StaffPermission>().ToHashSet();
+        plan.Remove(StaffPermission.ViewStaff);
+        var permissions = Permissions.ResolveStaff(
+            [[StaffPermission.EditOrders, StaffPermission.RecordPayments], [StaffPermission.CorrectPayments]],
+            [StaffPermission.EditCustomers, StaffPermission.RemoveStaff, StaffPermission.ViewBalances],
+            [StaffPermission.ViewBalances], plan);
+
+        Assert.True(permissions.SetEquals([StaffPermission.EditOrders, StaffPermission.ViewOrders,
+            StaffPermission.EditCustomers, StaffPermission.ViewCustomers]));
+    }
+
+    [Fact]
     public void OnlyOwnersHaveManageBusiness()
     {
         Assert.True(Permissions.Has(TenantRole.TenantOwner, Permissions.ManageBusiness));

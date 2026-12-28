@@ -37,6 +37,11 @@ public sealed class SetMembershipActiveHandler(
             throw ProblemException.Conflict("not_allowed", "Owners cannot be deactivated here.");
         }
 
+        if (membership.IsActive == command.IsActive)
+        {
+            return Unit.Value;
+        }
+
         membership.IsActive = command.IsActive;
         if (!command.IsActive)
         {
@@ -50,7 +55,9 @@ public sealed class SetMembershipActiveHandler(
             }
         }
 
-        db.Audit(clock, command.IsActive ? "membership.activated" : "membership.deactivated", actorId, tenantId);
+        db.Audit(clock, command.IsActive ? "membership.activated" : "membership.deactivated", actorId, tenantId,
+            recordId: membership.Id, previousValue: command.IsActive ? "Inactive" : "Active",
+            newValue: command.IsActive ? "Active" : "Inactive");
         await db.SaveChangesAsync(cancellationToken);
         return Unit.Value;
     }

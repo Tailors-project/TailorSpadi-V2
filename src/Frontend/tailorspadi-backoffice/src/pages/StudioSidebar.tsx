@@ -10,6 +10,7 @@ const pages = [
   { label: 'Workshop', path: '/backoffice/workshop', icon: 'M4 5h16v15H4z M4 10h16 M9 10v10 M15 10v10' },
   { label: 'Payments', path: '/backoffice/payments', icon: 'M2 5h20v14H2z M6 9h1 M17 15h1 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0' },
   { label: 'Reports', path: '/backoffice/reports', icon: 'M3 3v18h18 M8 17v-5 M13 17V7 M18 17V4' },
+  { label: 'Activity', path: '/backoffice/activity', icon: 'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2' },
   { label: 'Catalog', path: '/backoffice/styles', icon: 'M4 4h6c2 0 2 1 2 2 0-1 1-2 3-2h5v15h-6l-2 1-2-1H4z M12 6v14' },
   { label: 'Categories', path: '/backoffice/categories', icon: 'M3 4h8l10 10-7 7L3 10z M7 7h.1' },
   { label: 'Customers', path: '/backoffice/customers', icon: 'M16 20v-2a5 5 0 0 0-5-5H9a5 5 0 0 0-5 5v2 M14 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0z M17 4a4 4 0 0 1 0 7 M18 14a5 5 0 0 1 3 5' },

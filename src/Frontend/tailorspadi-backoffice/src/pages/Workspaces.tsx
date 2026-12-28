@@ -12,6 +12,7 @@ import '../studio.css';
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
 const PaymentDashboard = lazy(() => import('./PaymentDashboard'));
 const Reports = lazy(() => import('./Reports'));
+const BusinessActivity = lazy(() => import('./BusinessActivity'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
@@ -161,6 +162,7 @@ export function TenantBackoffice() {
       <Route index element={<WorkspaceHome />} />
       <Route path="notifications" element={<Notifications management />} />
       {owner && <>
+        <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={
           <Suspense fallback={<p role="status">Loading walk-in form...</p>}>

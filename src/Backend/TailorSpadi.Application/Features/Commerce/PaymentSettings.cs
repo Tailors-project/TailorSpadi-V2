@@ -56,6 +56,12 @@ public sealed class PaymentSettingsHandler(IAppDbContext db, CommerceAccess acce
             throw ProblemException.BadRequest("invalid_deposit", "Choose a deposit above zero and up to 100%.");
         }
 
+        if (shop.PaymentTrackingDisabled == input.Enabled)
+        {
+            db.Audit(clock, "settings.tracking", access.UserId, tenant, recordId: tenant,
+                previousValue: input.Enabled ? "Off" : "On", newValue: input.Enabled ? "On" : "Off");
+        }
+
         shop.PaymentTrackingDisabled = !input.Enabled;
         if (input.Enabled)
         {

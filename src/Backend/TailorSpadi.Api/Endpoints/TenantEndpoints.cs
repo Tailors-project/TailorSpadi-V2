@@ -14,6 +14,10 @@ public static class TenantEndpoints
     {
         RouteGroupBuilder group = endpoints.MapGroup("/api/tenant").WithTags("Tenant");
 
+        group.MapGet("/activity", async (string? category, string? search, int? page, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new BusinessActivityQuery(category, search, page ?? 1), ct)))
+            .RequireAuthorization(AuthPolicies.ManageBusiness);
+
         group.MapGet("/current", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetCurrentTenantQuery(), ct)));
 

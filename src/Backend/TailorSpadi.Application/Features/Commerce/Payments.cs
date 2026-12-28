@@ -93,6 +93,8 @@ public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access
                 throw Invalid("Choose a deposit up to the active order total.");
             }
 
+            db.Audit(clock, "payment.deposit", access.UserId, tenant, order.Number, order.Id,
+                FormattableString.Invariant($"₦{book.Deposit:N2}"), FormattableString.Invariant($"₦{input.Amount:N2}"));
             book.Deposit = input.Amount;
             book.DepositRequests.Add(input.RequestId, input.Amount);
         }
@@ -113,6 +115,9 @@ public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access
                 CommerceInput.Text(input.Note, 500, "private note", false),
                 CommerceInput.Text(input.Reason, 500, "correction reason", original != null), input.Corrects);
             book.Record(entry, original);
+            db.Audit(clock, original == null ? "payment.recorded" : "payment.corrected", access.UserId,
+                tenant, order.Number, entry.Id, original == null ? null : FormattableString.Invariant($"₦{original.Amount:N2}"),
+                FormattableString.Invariant($"₦{entry.Amount:N2}"));
         }
 
         book.Save(order);

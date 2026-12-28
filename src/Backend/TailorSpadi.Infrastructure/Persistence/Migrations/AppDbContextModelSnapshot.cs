@@ -636,6 +636,17 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
 
+                    b.Property<string>("NewValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<string>("PreviousValue")
+                        .HasMaxLength(200)
+                        .HasColumnType("character varying(200)");
+
+                    b.Property<Guid?>("RecordId")
+                        .HasColumnType("uuid");
+
                     b.Property<Guid?>("TenantId")
                         .HasColumnType("uuid");
 
@@ -649,6 +660,8 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasIndex("TenantId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("TenantId", "CreatedAtUtc", "Id");
 
                     b.ToTable("AuditLog", (string)null);
                 });
@@ -783,6 +796,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex(new[] { "UserId" }, "OneBusinessPerWorker")
+                        .IsUnique()
+                        .HasFilter("\"Role\" IN ('TenantOwner', 'TenantManager', 'TenantStaff')");
 
                     b.ToTable("TenantMemberships", (string)null);
                 });
