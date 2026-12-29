@@ -6,7 +6,7 @@ import { CatalogList, NewStyle } from '../catalog/CatalogList';
 
 import { StyleEditor } from '../catalog/StyleEditor';
 import { canOpen, StudioSidebar } from './StudioSidebar';
-import { BusinessAccess, Notifications, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
+import { BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
@@ -166,6 +166,7 @@ export function TenantBackoffice() {
         rights ? <Suspense fallback={<p role="status">Loading staff...</p>}>
           <Staff access={rights} reload={async () => { await access.refetch(); }} />
         </Suspense> : <p role="alert">You no longer have permission to view staff.</p>} />
+        {owner && <Route path="support" element={<Support />} />}
         <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={

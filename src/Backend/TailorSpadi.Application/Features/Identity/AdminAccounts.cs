@@ -111,6 +111,17 @@ public sealed class AdminAccounts(IAppDbContext db, ICurrentUser caller, ITenant
             {
                 throw Invalid("Keep at least one active Super Admin.");
             }
+            if (!user.IsActive || previous != user.AdminRole)
+            {
+                var grants = await db.SupportGrants.Where(g => g.AdministratorId == user.Id && g.ClosedAtUtc == null
+                    && (g.ExpiresAtUtc == null || g.ExpiresAtUtc > now)).ToListAsync(ct);
+                foreach (var grant in grants)
+                {
+                    grant.ClosedAtUtc = now;
+                    grant.Revision = Guid.NewGuid();
+                    db.Audit(clock, "support.revoke", actor, grant.TenantId, "Administrator access changed", grant.Id);
+                }
+            }
             user.RotateSecurityStamp();
             await sessions.RevokeSessionsAsync(user.Id, null, ct);
             db.Audit(clock, "admin." + command.Action, actor, null, recordId: user.Id,

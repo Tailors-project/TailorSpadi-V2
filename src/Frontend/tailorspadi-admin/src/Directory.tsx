@@ -1,11 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ProblemAlert, toProblem, useAuth } from 'tailorspadi-shared';
+import { Support, ProblemAlert, toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from './time';
 
 type Metrics = Record<string, number | null>;
 type Event = { action: string; createdAtUtc: string; actor?: string; previousValue?: string; newValue?: string };
-export type Overview = { role: string; businesses: Metrics; usage?: Metrics; activity?: Event[]; failedEmails?: number };
+export type Overview = { role: string; businesses: Metrics; usage?: Metrics; activity?: Event[]; failedEmails?: number; support?: { pending: number; active: number } };
 type Business = { id: string; businessName: string; status: string; owner: string; state: string; country: string; createdAtUtc: string };
 type Profile = { overview: Business & Record<string, string>; activity: Event[]; usage?: Metrics };
 
@@ -38,6 +38,10 @@ export function Dashboard({ data }: { data: Overview }) {
     <h2>Business overview</h2>
     <MetricsList data={data.businesses} />
     {data.usage && <><h2>Platform usage</h2><MetricsList data={data.usage} /></>}
+    {data.support && <>
+      <h2>Support</h2>
+      <MetricsList data={{ 'Requests awaiting support': data.support.pending, 'Active access sessions': data.support.active }} />
+    </>}
     {data.activity && <>
       <h2>Operations</h2>
       <p>Failed email deliveries · {data.failedEmails}</p>
@@ -101,7 +105,7 @@ export function Directory() {
   </>;
 }
 
-export function BusinessProfile() {
+export function BusinessProfile({ support }: { support: boolean }) {
   const { api } = useAuth();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -118,11 +122,11 @@ export function BusinessProfile() {
     {query.error ? <ProblemAlert message={toProblem(query.error).title} /> : !data ? <p>Loading business…</p> : <>
       <h1>{data.overview.businessName || data.overview.owner}</h1>
       <nav className="admin-fields" aria-label="Business profile">
-        {['Overview', ...(data.usage ? ['Usage'] : []), 'Activity'].map(name =>
+        {['Overview', ...(data.usage ? ['Usage'] : []), 'Activity', ...(support ? ['Support'] : [])].map(name =>
           <button key={name} className={name === tab ? 'btn btn-primary' : 'btn btn-outline-secondary'}
             aria-pressed={name === tab} onClick={() => { filters.set('tab', name); setParams(filters); }}>{name}</button>)}
       </nav>
-      {tab === 'Activity' ? <Activity items={data.activity} /> : tab === 'Usage' && data.usage ?
+      {tab === 'Support' && support && id ? <Support key={id} admin shop={id} /> : tab === 'Activity' ? <Activity items={data.activity} /> : tab === 'Usage' && data.usage ?
         <MetricsList data={data.usage} /> : <dl className="admin-metrics">
           {Object.entries(data.overview).map(([key, value]) => <div key={key}><dt>{label(key)}</dt>
             <dd>{key === 'createdAtUtc' ? formatBusinessTime(value) : value || '—'}</dd></div>)}

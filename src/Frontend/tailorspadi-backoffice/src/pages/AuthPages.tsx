@@ -95,6 +95,7 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
         <p className="auth-links">
           <Link to="/forgot-password">Forgot your password?</Link>
+          <a href="/support">Get help</a>
           {!tenantName && <Link to={'/register' + invitation}>Create an account</Link>}
         </p>
       </form>

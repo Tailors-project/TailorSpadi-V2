@@ -177,3 +177,37 @@ Business registration dates use the original shop creation date. New registratio
 6. Verify self-deactivation and self-archiving are blocked. With one active Super Admin, try to demote that account. The action must fail.
 
 Local verification passed 159 backend unit tests, 13 targeted PostgreSQL integration tests, seven administrator UI tests and two browser workflows. The production admin build passed with a bundle-size warning. The isolated browser check used a fresh database initialized from the generated migration script, local Mailpit and 11 simulated widths from 320 to 1920 pixels. The separate gallery regression used mocked API responses. Physical devices and external email delivery were outside this check.
+
+## Stage 8. Support and temporary access
+
+Decisions 65–68, 71–75 and 114 govern support. Owners use **Help & Support**. Super Admins and Support Admins use **Support requests** and the **Support** tab in each business profile. The dashboard shows requests awaiting a response and active access sessions. Operations and Subscription Admins have no support access. Administrator access changes end outstanding grants.
+
+A ticket shares its conversation and attached screenshots. It grants no access to private records. Owner replies return a request to the support queue. Administrator updates notify the owner through the existing inbox and email. The public **Get help** form accepts requests without signing in. A verification link confirms the email before the request reaches support. Each administrator update sends a new conversation link. Replies use the secure form in that email link. The application does not ingest inbound SMTP replies.
+
+For temporary access, the administrator gives a reason and the owner selects one or more areas and a duration of 30 minutes, one hour, four hours or 24 hours. The administrator can look up one record at a time within the approved area. There are no editing, export or download actions for these records.
+
+| Approved area | Lookup |
+| --- | --- |
+| Orders | Order number for garments, status and deadlines |
+| Customers and measurements | Walk-in phone or email, or order number for the measurements used by this business |
+| Payments | Order number for manual receipts, order balance and alteration balances |
+| Production | Order number for garment and task progress |
+| Staff | Staff ID for role and work contact information |
+| Business settings | The approved shop’s delivery, pickup and tracking settings |
+
+The server enforces expiry and revocation on each read. Each successful lookup logs the administrator, area, record and time. An active screen checks access every five seconds and hides the record if it loses confirmation. The owner can inspect the history after access ends.
+
+### Stage 8 checks
+
+1. As an owner, open **Help & Support**, submit a request with a screenshot and note the reference. Confirm there is no access grant.
+2. In another browser session, open **Support requests** as a Support Admin. Reply and change the status. Check that the owner receives the update and can reply.
+3. Request access from the business profile. Decline it as the owner. Request it again, approve only **Business settings**, and check that other areas remain unavailable.
+4. View settings, inspect **Records viewed** as the owner and revoke access. Confirm the record disappears and cannot be reopened. Repeat with another administrator and another shop.
+5. From a signed-out login page, choose **Get help**. Check that the ticket stays out of the queue until email verification. Use the latest email link to reply.
+6. Use the Docker Mailpit inbox for local delivery checks. Check the mobile layouts as well as desktop. Verify expiry, concurrent revocation and deactivation using the automated support tests.
+
+## Stage 8 review checkpoint
+
+Independent backend and UI reviewers inspected stages 7 and 8. The fixes serialize private reads with revocation and administrator changes, use corrected garment measurements, separate order and alteration balances and restore the working email link after failed delivery. The UI now clears protected data on either authorization error, prevents ticket changes from carrying over conversations, preserves unsent drafts and removes private views when access cannot be reconfirmed. Both reviewers confirmed their follow-up fixes by static inspection.
+
+Ten distinct PostgreSQL integration checks passed across the administrator, migration and support suites. All 111 frontend tests passed across four workspaces. Both browser workflows passed on the isolated stack using Mailpit with layout checks at 11 simulated widths from 320 to 1920 pixels. These covered screenshots, conversation updates, approval, a single permitted area, owner history, revocation, public email verification, failed reply recovery and switching links. The frontend production builds passed with existing bundle-size and SignalR warnings. External email delivery and physical devices remain unverified.

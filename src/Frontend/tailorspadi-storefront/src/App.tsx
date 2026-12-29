@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
+import { PublicSupport } from './pages/PublicSupport';
 import { PlatformLanding } from './pages/PlatformLanding';
 import { ShopHome, Catalog } from './pages/Catalog';
 import { contactLink } from './pages/shopApi';
@@ -139,6 +140,8 @@ function Shell() {
   );
 }
 export function App() {
+  const { pathname, hash } = useLocation();
+  if (pathname === '/support' || pathname === '/support/') return <PublicSupport key={hash} />;
   if (isPlatformHost(window.location.hostname)) {
     return <PlatformLanding />;
   }

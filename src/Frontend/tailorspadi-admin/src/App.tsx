@@ -2,7 +2,7 @@ import { Accounts, AcceptInvitation } from './Accounts';
 import { BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
 import { PlatformCategories } from './PlatformCategories';
 import { GalleryManager } from './GalleryManager';
-import { StyleForm } from 'tailorspadi-shared';
+import { StyleForm, Support } from 'tailorspadi-shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Link, Route, Routes, useNavigate } from 'react-router-dom';
@@ -41,6 +41,7 @@ function AdminLogin() {
         <TextField<LoginForm> name="password" label="Password" type="password" autoComplete="current-password" register={register} errors={errors} options={{ required: 'Enter your password' }} />
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
       </form>
+      <a href="/support">Get help</a>
     </StyleForm>
   );
 }
@@ -62,6 +63,7 @@ function AdminPage() {
       <nav className="admin-fields" aria-label="Management">
         <Link to="/admin">Dashboard</Link>
         <Link to="/admin/businesses">Business directory</Link>
+        {data.support && <Link to="/admin/support">Support requests ({data.support.pending})</Link>}
         {superAdmin && <>
           <Link to="/admin/accounts">Administrators</Link>
           <Link to="/admin/categories">Manage style categories</Link>
@@ -71,7 +73,8 @@ function AdminPage() {
       <Routes>
         <Route index element={<Dashboard data={data} />} />
         <Route path="businesses" element={<Directory />} />
-        <Route path="businesses/:id" element={<BusinessProfile />} />
+        <Route path="businesses/:id" element={<BusinessProfile support={!!data.support} />} />
+        {data.support && <Route path="support" element={<Support admin />} />}
         {superAdmin && <>
           <Route path="accounts" element={<Accounts />} />
           <Route path="categories" element={<PlatformCategories />} />

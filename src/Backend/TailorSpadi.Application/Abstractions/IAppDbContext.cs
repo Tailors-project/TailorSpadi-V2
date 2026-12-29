@@ -13,6 +13,8 @@ namespace TailorSpadi.Application.Abstractions;
 /// </summary>
 public interface IAppDbContext
 {
+    DbSet<SupportTicket> SupportTickets { get; }
+    DbSet<SupportGrant> SupportGrants { get; }
     DbSet<AdminInvitation> AdminInvitations { get; }
     Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct);
     DbSet<User> Users { get; }

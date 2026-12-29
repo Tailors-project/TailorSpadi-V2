@@ -1,0 +1,19 @@
+.support-panel { max-width: 48rem; min-width: 0; overflow-wrap: anywhere; color: #203b35; }
+.public-help { background: white; margin: 0 auto; padding: clamp(1rem, 4vw, 2.5rem); border: 1px solid #cedbd3; border-radius: 1rem; }
+.support-panel h2, .support-panel h3, .support-panel h1 { margin: 1.5rem 0 .8rem; }
+.support-panel :is(form, fieldset, article) { display: grid; grid-template-columns: minmax(0, 1fr); gap: .8rem; padding: 1rem 0; }
+.support-panel article { border-top: 1px solid #cedbd3; }
+.support-panel article p { margin: 0; }
+.support-panel :is(input:not([type=checkbox]), select, textarea) { display: block; width: 100%; min-width: 0; margin-top: .35rem; background: white; border: 1px solid #84968c; border-radius: .6rem; padding: .65rem; font: inherit; color: inherit; }
+.support-panel textarea { min-height: 7rem; }
+.support-panel :is(label, summary) { font-weight: 600; }
+.support-panel fieldset label, .support-panel summary, .support-panel a { min-height: 44px; padding-block: .65rem; cursor: pointer; }
+.support-panel input[type=checkbox] { width: 1.35rem; height: 1.35rem; vertical-align: middle; }
+.support-panel button { background: #164a41; color: white; border: 1px solid #164a41; min-height: 44px; max-width: 100%; padding: .7rem 1rem; border-radius: .6rem; font-weight: 600; overflow-wrap: anywhere; }
+.support-panel button:hover { background: #0e332d; }
+.support-panel button:disabled { opacity: .65; }
+.support-panel img { max-width: 100%; height: auto; }
+.support-panel [role=alert] { color: #992719; }
+.support-message { white-space: pre-wrap; }
+.support-record { background: #eef5ee; padding: 1rem; border-radius: .6rem; }
+@media print { .support-record { display: none; } }

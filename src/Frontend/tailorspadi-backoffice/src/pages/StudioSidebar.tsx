@@ -32,6 +32,7 @@ const pages = [
   { label: 'Workshop', path: '/backoffice/workshop', icon: 'M4 5h16v15H4z M4 10h16 M9 10v10 M15 10v10' },
   { label: 'Payments', path: '/backoffice/payments', icon: 'M2 5h20v14H2z M6 9h1 M17 15h1 M15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0' },
   { label: 'Reports', path: '/backoffice/reports', icon: 'M3 3v18h18 M8 17v-5 M13 17V7 M18 17V4' },
+  { label: 'Help & Support', path: '/backoffice/support', icon: 'M3 4h18v13H8l-5 4z M8 9h8 M8 13h4' },
   { label: 'Activity', path: '/backoffice/activity', icon: 'M3 12a9 9 0 1 0 3-6.7L3 8 M3 3v5h5 M12 7v5l3 2' },
   { label: 'Staff', path: '/backoffice/staff', icon: 'M2 21v-2a6 6 0 0 1 12 0v2 M12 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M16 4a4 4 0 0 1 0 7 M17 14q5 1 5 7' },
   { label: 'Catalog', path: '/backoffice/styles', icon: 'M4 4h6c2 0 2 1 2 2 0-1 1-2 3-2h5v15h-6l-2 1-2-1H4z M12 6v14' },

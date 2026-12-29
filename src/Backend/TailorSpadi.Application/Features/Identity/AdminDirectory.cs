@@ -77,7 +77,14 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
             .Select(a => new { a.Action, a.CreatedAtUtc, a.RecordId, a.PreviousValue, a.NewValue,
                 Actor = db.Users.Where(u => u.Id == a.UserId).Select(u => u.Email).FirstOrDefault() }).ToListAsync(ct) : null;
         int? failedEmails = role == AdminRole.Super ? await db.AuditLog.CountAsync(a => a.Action == "email.failed", ct) : null;
-        return new { Role = role.ToString(), businesses, activity, failedEmails,
+        var now = clock.GetUtcNow().UtcDateTime;
+        var support = role is AdminRole.Super or AdminRole.Support ? new
+        {
+            Pending = await db.SupportTickets.CountAsync(t => t.VerifiedAtUtc != null && t.AwaitingSupport, ct),
+            Active = await db.SupportGrants.CountAsync(g => g.ClosedAtUtc == null && g.ExpiresAtUtc > now &&
+                (role == AdminRole.Super || g.AdministratorId == caller.Id), ct)
+        } : null;
+        return new { Role = role.ToString(), businesses, activity, failedEmails, support,
             Usage = role == AdminRole.Subscription ? null : await Usage(null, ct) };
     }
 

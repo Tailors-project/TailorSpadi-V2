@@ -15,6 +15,8 @@ namespace TailorSpadi.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock)
     : DbContext(options), IAppDbContext
 {
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportGrant> SupportGrants => Set<SupportGrant>();
     public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
@@ -47,6 +49,15 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        var tickets = modelBuilder.Entity<SupportTicket>();
+        tickets.HasIndex(row => row.Reference).IsUnique();
+        tickets.HasIndex(row => new { row.TenantId, row.UpdatedAtUtc });
+        tickets.HasIndex(row => row.TokenHash);
+        tickets.Property(row => row.Screenshots).HasColumnType("bytea[]");
+        tickets.Property(row => row.Revision).IsConcurrencyToken();
+        var grants = modelBuilder.Entity<SupportGrant>();
+        grants.HasIndex(row => new { row.AdministratorId, row.TenantId });
+        grants.Property(row => row.Revision).IsConcurrencyToken();
         modelBuilder.Entity<AdminInvitation>().HasIndex(row => row.NormalizedEmail)
             .IsUnique().HasFilter("\"ClosedAtUtc\" IS NULL");
         modelBuilder.Entity<StaffInvitation>().HasQueryFilter(row => row.TenantId == CurrentTenantId);

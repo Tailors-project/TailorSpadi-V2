@@ -10,6 +10,7 @@ export { Notifications, NotificationLink } from './Notifications';
 export * from './guards';
 export * from './forms';
 export * from './tenant';
+export { Support, Conversation, categories, type Thread } from './Support';
 export * from './catalog';
 export * from './GarmentPhoto';
 

@@ -77,6 +77,8 @@ public sealed class PlatformAdministrationTests(PostgresFixture postgres) : Data
         Assert.Equal(HttpStatusCode.OK, (await Change(admin, new { action = "role", id, role = "Subscription" })).Status);
         Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync("localhost", Overview, support.AccessToken)).Status);
         var billing = await Login(account);
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync("localhost", "/api/admin/support/access/" + shop.TenantId,
+            new { reason = "Check account" }, billing.AccessToken)).Status);
         var summary = await App.GetAsync("localhost", Overview, billing.AccessToken);
         Assert.Equal("Subscription", summary.Str("role"));
         Assert.DoesNotContain("publishedStyles", summary.Body);
@@ -105,6 +107,7 @@ public sealed class PlatformAdministrationTests(PostgresFixture postgres) : Data
         Assert.Equal(HttpStatusCode.OK, (await Change(admin, new { action = "resend", id })).Status);
         Assert.Equal(HttpStatusCode.OK, (await Accept(Token(email))).Status);
         var operations = await Login(new Account(email, TestApp.StrongPassword));
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync("localhost", "/api/admin/support", operations.AccessToken)).Status);
         Assert.Equal("Operations", (await App.GetAsync("localhost", Overview, operations.AccessToken)).Str("role"));
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync("localhost", Accounts, operations.AccessToken)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync("localhost", "/api/admin/style-gallery", new { }, operations.AccessToken)).Status);
