@@ -61,6 +61,7 @@ public sealed class RecordPaymentHandler(IAppDbContext db, CommerceAccess access
 
     public async ValueTask<PaymentView> Handle(RecordPayment request, CancellationToken ct)
     {
+        Subscriptions.PlanUsage.Require(access.Plan, "ManualPayments");
         Guid tenant = access.Require(request.Input.Corrects.HasValue ? CorrectPayments : RecordPayments);
         if (request.Deposit)
         {

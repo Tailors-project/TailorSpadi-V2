@@ -102,6 +102,10 @@ public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IE
         }
 
         staff.Shop.Touch(now);
+        if (request.Action != "cancel")
+        {
+            Subscriptions.PlanUsage.Require(access.Plan, invite.EmploymentType == "Apprentice" ? "Learners" : "Staff");
+        }
         db.Audit(clock, "staff." + request.Action, access.UserId, tenant, recordId: invite.Id);
         await SaveAsync(db, ct);
         if (request.Action != "cancel" && request.Input?.SendEmail != false)

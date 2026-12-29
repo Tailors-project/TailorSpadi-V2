@@ -45,6 +45,14 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
          orderby job.Id
          select new Employee(job, user.FirstName + " " + user.LastName)).ToListAsync(ct);
 
+    private void CheckFeatures(string[] actions)
+    {
+        if (Subscriptions.PlanUsage.Allowed(actions, access.Plan).Length != actions.Length)
+        {
+            throw ProblemException.Forbidden("plan_feature", "The plan does not include all selected features.");
+        }
+    }
+
     private static MemberAccess Describe(StaffEmployment job, string name, StaffRole[] roles) =>
         new(job.Id, job.StaffId, name, job.Roles, job.Grants, job.Restrictions, StaffRole.Effective(roles, job), job.EmploymentType);
 
@@ -109,6 +117,12 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
             job.Roles = input.Roles!.Distinct().ToArray();
             label = job.StaffId;
             var after = Describe(job, employee.Name, roles);
+            var extra = after.Effective.Except(before.Effective).ToArray();
+            if (job.Grants.Except(before.Grants).Any() || before.Restrictions.Except(job.Restrictions).Any())
+            {
+                Subscriptions.PlanUsage.Require(access.Plan, "Overrides");
+            }
+            CheckFeatures(extra);
             if (!staff.Owner && after.Effective.Except(before.Effective).Except(staff.Actions).Any())
             {
                 throw ProblemException.Forbidden("staff_denied", "You cannot grant access beyond your own.");
@@ -131,6 +145,11 @@ public sealed class RoleManagement(IAppDbContext db, CommerceAccess access, Staf
             var actions = StaffRole.Expand(Parse(input.Permissions));
             var updated = new StaffRole(label, actions, input.Disabled, old?.Custom ?? true);
             added = actions.Except(old?.Permissions ?? []).ToArray();
+            if (old == null || old.Custom && added.Length > 0)
+            {
+                Subscriptions.PlanUsage.Require(access.Plan, "CustomRoles");
+            }
+            CheckFeatures(added);
             removed = (old?.Permissions ?? []).Except(actions).ToArray();
             roles = roles.Where(role => role.Name != label).Append(updated).ToArray();
             foreach (var row in jobs.Where(row => row.Job.Roles.Contains(label)))

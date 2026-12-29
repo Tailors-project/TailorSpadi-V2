@@ -22,6 +22,8 @@ public static class CommerceRegistration
 
 public sealed class CommerceAccess(ITenantContext tenant, ICurrentUser user, SessionValidator session)
 {
+    public Domain.Tenancy.PlanTerms? Plan => session.Plan;
+
     public Guid TenantId => tenant.TenantId
         ?? throw ProblemException.BadRequest("tenant_required", "Open a shop to continue.");
 
@@ -46,8 +48,21 @@ public sealed class CommerceAccess(ITenantContext tenant, ICurrentUser user, Ses
 
     public Guid UserId => Shopper ?? throw ProblemException.Unauthorized("sign_in_required", "Sign in to continue.");
 
-    public bool Can(StaffPermission action) => user.Role == TenantRole.TenantOwner ||
-        user.Role == TenantRole.TenantStaff && session.StaffActions.Contains(action.ToString());
+    public bool Can(StaffPermission action)
+    {
+        if (user.Role != TenantRole.TenantOwner)
+        {
+            return user.Role == TenantRole.TenantStaff && session.StaffActions.Contains(action.ToString());
+        }
+        return action switch
+        {
+            StaffPermission.AssignWork or StaffPermission.ViewAssignedWork => Plan?.Has("Assignments") != false,
+            StaffPermission.RecordMeasurements => Plan?.Has("Measurements") != false,
+            StaffPermission.RecordPayments => Plan?.Has("ManualPayments") != false,
+            StaffPermission.EditCustomers => Plan?.Has("Customers") != false,
+            _ => true
+        };
+    }
 
     public Guid Require(params StaffPermission[] alternatives)
     {

@@ -112,8 +112,9 @@ export function PhotoFields({
   value,
   edit,
   styleId,
+  photoLimit = 12,
   onUploadState,
-}: FieldsProps & { styleId: string; onUploadState: (state: UploadState) => void }) {
+}: FieldsProps & { photoLimit?: number | null; styleId: string; onUploadState: (state: UploadState) => void }) {
   const { api } = useAuth();
   const [remaining, setRemaining] = useState<File[]>([]);
   const [error, setError] = useState('');
@@ -122,8 +123,8 @@ export function PhotoFields({
     setError('');
     setRemaining([]);
     if (!files.length) return;
-    if (files.length > 12 - value.photos.length) {
-      setError(`Choose up to ${12 - value.photos.length} more photos for this style.`);
+    if (photoLimit !== null && files.length > photoLimit - value.photos.length) {
+      setError(`Choose up to ${Math.max(0, photoLimit - value.photos.length)} more photos for this style.`);
       return;
     }
     const invalid = files.find(file => !['image/png', 'image/jpeg', 'image/webp'].includes(file.type));
@@ -172,7 +173,7 @@ export function PhotoFields({
   return (
     <section className="studio-panel">
       <h2>Photos</h2>
-      <p className="studio-hint">Choose up to 12 photos. The first is the cover.</p>
+      <p className="studio-hint">{photoLimit !== null && <>Choose up to {photoLimit} photos. </>}The first is the cover.</p>
       <ol className="studio-media">
         {value.photos.map((photo, index) => (
           <li key={photo.id}>
@@ -236,7 +237,7 @@ export function PhotoFields({
           </li>
         ))}
       </ol>
-      {value.photos.length < 12 && (
+      {(photoLimit === null || value.photos.length < photoLimit) && (
         <label>
           Upload photos
           <input

@@ -5,6 +5,7 @@ import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTe
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
 
 import { StyleEditor } from '../catalog/StyleEditor';
+import { Subscription } from './Subscription';
 import { canOpen, StudioSidebar } from './StudioSidebar';
 import { BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
 import '../studio.css';
@@ -103,6 +104,7 @@ function WorkspaceHome() {
         <p>{tenant.name}</p>
         <h1>{dashboard ? 'Business dashboard' : 'Your workspace'}</h1>
       </header>
+      {isOwner && <Subscription compact />}
       {dashboard && <Suspense fallback={<p role="status">Loading dashboard…</p>}><Dashboard /></Suspense>}
       {!dashboard && <nav aria-label="Available tools" className="workspace-tasks">
         {['Orders', 'Customers', 'Workshop', 'Tasks', 'Staff', 'Reports', 'Payments', 'Styles', 'Categories', 'Measurements']
@@ -138,22 +140,27 @@ export function TenantBackoffice() {
     staleTime: 0, gcTime: 0, refetchInterval: owner ? false : 10000, retry: false,
   });
   const refreshAccess = access.refetch;
+  const [restrictedPage, setRestrictedPage] = useState('');
+  const { pathname } = useLocation();
   useEffect(() => {
-    if (owner) return;
     const interceptor = api.interceptors.response.use(undefined, error => {
-      if (error.response?.status === 403 && error.config?.url !== '/backoffice/staff/access') void refreshAccess();
+      const code = toProblem(error).code;
+      if (owner && (code === 'plan_feature' || code === 'plan_limit')) setRestrictedPage(pathname);
+      if (!owner && error.response?.status === 403 && error.config?.url !== '/backoffice/staff/access') void refreshAccess();
       return Promise.reject(error);
     });
     return () => api.interceptors.response.eject(interceptor);
-  }, [api, owner, refreshAccess]);
+  }, [api, owner, refreshAccess, pathname]);
   const rights = access.isError ? undefined : access.data;
-  const { pathname } = useLocation();
   const actions = owner ? null : rights?.actions ?? [];
   const allowed = canOpen(pathname, (...keys) => actions === null || keys.some(key => actions.includes(key)));
   return <BusinessAccess.Provider value={actions}><div className="studio">
     <a className="studio-skip" href="#workspace-content">Skip to workspace</a>
     <StudioSidebar />
     <main className="studio-content" id="workspace-content" tabIndex={-1}>
+    {owner && restrictedPage === pathname && <p role="status">
+      <Link to="/backoffice/subscription">Upgrade plan</Link> to access more features or capacity.
+    </p>}
     {!owner && access.isPending ? <p role="status">Checking access...</p> :
       !owner && access.isError ? <button onClick={() => void access.refetch()}>Retry loading access</button> :
       !allowed ? <p role="alert">You no longer have permission to open this page.</p> :
@@ -166,6 +173,7 @@ export function TenantBackoffice() {
         rights ? <Suspense fallback={<p role="status">Loading staff...</p>}>
           <Staff access={rights} reload={async () => { await access.refetch(); }} />
         </Suspense> : <p role="alert">You no longer have permission to view staff.</p>} />
+        <Route path="subscription" element={<Subscription />} />
         {owner && <Route path="support" element={<Support />} />}
         <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />

@@ -184,6 +184,27 @@ public sealed class StaffMemberships(IAppDbContext db, ICurrentUser current, Com
         await RevokeAsync(db, member, now, ct);
     }
 
+    public static async Task SuspendForFreePlanAsync(IAppDbContext db, Guid shop, DateTime now, CancellationToken ct)
+    {
+        var team = await (from member in db.TenantMemberships.IgnoreQueryFilters()
+                          join job in db.StaffEmployments.IgnoreQueryFilters() on member.UserId equals job.UserId
+                          where member.TenantId == shop && member.IsActive && member.Role == TenantRole.TenantStaff
+                              && job.TenantId == shop && job.EndedAtUtc == null
+                          select new { Member = member, Job = job }).ToListAsync(ct);
+        foreach (var row in team)
+        {
+            row.Member.IsActive = false;
+            row.Job.Revision = Guid.NewGuid();
+            if (row.Job.EmploymentType == "Apprentice")
+            {
+                var training = Training.Read(row.Job);
+                training.Status = "Suspended";
+                training.Store(row.Job);
+            }
+            await RevokeAsync(db, row.Member, now, ct);
+        }
+    }
+
     internal static async Task RevokeAsync(IAppDbContext db, TenantMembership member, DateTime now, CancellationToken ct)
     {
         member.StaffSessionId = Guid.NewGuid();

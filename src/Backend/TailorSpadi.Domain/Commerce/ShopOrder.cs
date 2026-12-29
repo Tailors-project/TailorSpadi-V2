@@ -9,6 +9,7 @@ public sealed class ShopOrder : ITenantOwned
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid TenantId { get; init; }
     public Guid? UserId { get; init; }
+    public long PhotoBytes { get; set; }
     public Guid? WalkInId { get; init; }
     public Guid CreatedBy { get; init; }
     public Guid RequestId { get; init; }

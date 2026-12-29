@@ -56,6 +56,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<long>("Bytes")
+                        .HasColumnType("bigint");
+
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -262,12 +265,18 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("ExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<DateTime?>("FirstQuotedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
                     b.Property<string>("Name")
                         .IsRequired()
                         .HasColumnType("text");
 
                     b.Property<Guid?>("OrderId")
                         .HasColumnType("uuid");
+
+                    b.Property<long>("PhotoBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<DateOnly?>("PreferredDate")
                         .HasColumnType("date");
@@ -460,6 +469,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("Phone")
                         .IsRequired()
                         .HasColumnType("text");
+
+                    b.Property<long>("PhotoBytes")
+                        .HasColumnType("bigint");
 
                     b.Property<DateOnly?>("PreferredDate")
                         .HasColumnType("date");
@@ -840,6 +852,12 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<DateTime?>("OfferExpiresAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<long>("PhotoBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("PhotoKey")
+                        .HasColumnType("text");
+
                     b.PrimitiveCollection<string[]>("Restrictions")
                         .IsRequired()
                         .HasColumnType("text[]");
@@ -1206,6 +1224,34 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.ToTable("Users", (string)null);
                 });
 
+            modelBuilder.Entity("TailorSpadi.Domain.Tenancy.PlanCatalog", b =>
+                {
+                    b.Property<int>("Id")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime?>("ActivatedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlansJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Revision")
+                        .IsConcurrencyToken()
+                        .HasColumnType("integer");
+
+                    b.Property<int>("TrialDays")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("TrialPlanId")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PlanCatalogs");
+                });
+
             modelBuilder.Entity("TailorSpadi.Domain.Tenancy.Tenant", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1265,6 +1311,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<int>("LastStaffNumber")
                         .HasColumnType("integer");
 
+                    b.Property<long>("LogoBytes")
+                        .HasColumnType("bigint");
+
                     b.Property<string>("LogoStorageKey")
                         .HasMaxLength(200)
                         .HasColumnType("character varying(200)");
@@ -1291,6 +1340,12 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
                     b.Property<bool>("PickupDisabled")
                         .HasColumnType("boolean");
+
+                    b.Property<DateTime?>("PlanEndsAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PlanSnapshotJson")
+                        .HasColumnType("text");
 
                     b.Property<string>("PreferredSlugBase")
                         .HasMaxLength(59)

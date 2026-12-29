@@ -1,3 +1,4 @@
+using TailorSpadi.Application.Features.Subscriptions;
 using Mediator;
 using Microsoft.Extensions.Options;
 using TailorSpadi.Api.Contracts;
@@ -43,6 +44,10 @@ public static class AdminAuthEndpoints
             Results.Ok(await mediator.Send(input, ct))).RequireRateLimiting(RateLimitPolicies.Register);
 
         var admin = endpoints.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthPolicies.PlatformAdmin);
+        admin.MapGet("/plans", (PlanManagement plans, CancellationToken ct) => plans.Read(ct));
+        admin.MapPut("/plans", (PlanChange input, PlanManagement plans, CancellationToken ct) => plans.Change(input, ct));
+        endpoints.MapGet("/api/backoffice/subscription", (PlanManagement plans, CancellationToken ct) => plans.Business(ct))
+            .RequireAuthorization(AuthPolicies.TenantBackoffice);
         admin.MapGet("/overview", async (AdminDirectory directory, CancellationToken ct) =>
             Results.Ok(await directory.Overview(ct)));
         admin.MapGet("/businesses", async ([AsParameters] DirectoryFilter filter, AdminDirectory directory, CancellationToken ct) =>

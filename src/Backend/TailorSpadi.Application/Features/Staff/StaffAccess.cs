@@ -1,3 +1,4 @@
+using TailorSpadi.Application.Features.Subscriptions;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -29,7 +30,7 @@ public sealed class StaffAccess(IAppDbContext db, CommerceAccess access, ICurren
         var job = await db.StaffEmployments.AsNoTracking().SingleOrDefaultAsync(row =>
             row.UserId == userId && row.EndedAtUtc == null, ct);
         Apprentice = job?.EmploymentType == "Apprentice";
-        Actions = job == null ? [] : StaffRole.Effective(Roles, job);
+        Actions = job == null ? [] : PlanUsage.Allowed(StaffRole.Effective(Roles, job), access.Plan);
     }
 
     public bool Has(StaffPermission action) => Actions.Contains(action.ToString());

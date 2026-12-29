@@ -27,14 +27,14 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         style.SaveDraft(StyleDetails.Empty.ToSnapshot(), "", null, Now);
         db.CatalogStyles.Add(style);
         await access.SaveAsync(ct);
-        return ManagedStyle.FromEntity(style);
+        return ManagedStyle.FromEntity(style, access.PhotoLimit);
     }
 
     public async ValueTask<ManagedStyle> Handle(SaveStyle request, CancellationToken ct)
     {
         CatalogStyle style = await access.OwnedStyleAsync(request.Id, request.Version, ct);
         Guid[] before = CatalogFiles.ReferencedPhotos(style);
-        StyleDetails details = await StyleValidation.ValidateAsync(request.Details, style, db, false, ct);
+        StyleDetails details = await StyleValidation.ValidateAsync(request.Details, style, db, false, ct, access.PhotoLimit);
         bool shared = await StyleValidation.IsPlatformCategoryAsync(details.CategoryId, style, db, ct);
         await MeasurementSettings.RememberAsync(db, style.TenantId, details.RequiredMeasurements, Now, ct);
         style.SaveDraft(details.ToSnapshot(), details.Name, shared ? null : details.CategoryId, Now, shared ? details.CategoryId : null);
@@ -47,7 +47,7 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         Guid[] before = CatalogFiles.ReferencedPhotos(style);
         if (request.Action == PublicationAction.Publish)
         {
-            StyleDetails details = await StyleValidation.ValidateAsync(StyleDetails.Read(style.DraftJson), style, db, true, ct);
+            StyleDetails details = await StyleValidation.ValidateAsync(StyleDetails.Read(style.DraftJson), style, db, true, ct, access.PhotoLimit);
             string slug = style.Slug ?? await AllocateSlugAsync(style, details.Name, ct);
             style.Publish(slug, details.Price!.Value, details.Available, Now);
         }
@@ -81,7 +81,7 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
 
         style.SetFeaturedOrder(request.FeaturedOrder, Now);
         await access.SaveAsync(ct);
-        return ManagedStyle.FromEntity(style);
+        return ManagedStyle.FromEntity(style, access.PhotoLimit);
     }
 
     public async ValueTask<Unit> Handle(DeleteStyle request, CancellationToken ct)
@@ -106,7 +106,7 @@ public sealed class CatalogCommands(IAppDbContext db, CatalogAccess access, Cata
         db.CatalogImages.RemoveRange(removed);
         await access.SaveAsync(ct);
         await files.DeleteObjectsAsync(removed);
-        return ManagedStyle.FromEntity(style);
+        return ManagedStyle.FromEntity(style, access.PhotoLimit);
     }
 
     private async Task<string> AllocateSlugAsync(CatalogStyle style, string name, CancellationToken ct)

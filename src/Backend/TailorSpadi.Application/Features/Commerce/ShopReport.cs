@@ -34,6 +34,7 @@ public sealed class ShopReportHandler(IAppDbContext db, CommerceAccess access, T
 {
     public async ValueTask<ReportSummary> Handle(ShopReport request, CancellationToken ct)
     {
+        Subscriptions.PlanUsage.Require(access.Plan, "Reports");
         Guid tenant = access.Require(ViewOperations, ViewFinancialReports);
         var today = DateOnly.FromDateTime(time.ToLocalTime(clock.GetUtcNow()).Date);
         var (from, to) = request.Dates(today);

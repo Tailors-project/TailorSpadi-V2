@@ -10,7 +10,7 @@ public sealed record LatestShopStyles : IQuery<DiscoveryStyle[]>;
 public sealed record DiscoveryStyle(Guid Id, string Name, string Slug, string ShopName, string ShopUrl,
     decimal? Price, string Currency, StylePhoto? Cover);
 
-public sealed class LatestShopStylesHandler(IAppDbContext db, ITenantContext tenant, IPublicUrlBuilder urls) : IQueryHandler<LatestShopStyles, DiscoveryStyle[]>
+public sealed class LatestShopStylesHandler(IAppDbContext db, ITenantContext tenant, IPublicUrlBuilder urls, TimeProvider clock) : IQueryHandler<LatestShopStyles, DiscoveryStyle[]>
 {
     public async ValueTask<DiscoveryStyle[]> Handle(LatestShopStyles request, CancellationToken ct)
     {
@@ -25,9 +25,16 @@ public sealed class LatestShopStylesHandler(IAppDbContext db, ITenantContext ten
                           where shop.Status == TenantStatus.Active && shop.Subdomain != null
                               && style.PublishedJson != null && style.Slug != null
                           orderby style.PublishedAtUtc descending, style.Id
-                          select new { style.Id, style.Slug, style.PublishedJson, shop.BusinessName, shop.Subdomain })
+                          select new { style.Id, style.Slug, style.PublishedJson, shop.BusinessName, shop.Subdomain,
+                              shop.PlanSnapshotJson, shop.PlanEndsAtUtc })
             .Take(12).ToListAsync(ct);
-        return rows.Select(row =>
+        var catalog = await db.PlanCatalogs.AsNoTracking().SingleOrDefaultAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        return rows.Where(row =>
+        {
+            var plan = catalog?.Effective(row.PlanSnapshotJson, row.PlanEndsAtUtc, now);
+            return plan == null || plan.Has("Website") && plan.Has("Catalog");
+        }).Select(row =>
         {
             var details = StyleDetails.Read(row.PublishedJson!);
             return new DiscoveryStyle(row.Id, details.Name, row.Slug!, row.BusinessName, urls.Tenant(row.Subdomain!, "/"),

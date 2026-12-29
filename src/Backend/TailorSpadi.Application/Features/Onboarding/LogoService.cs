@@ -24,6 +24,7 @@ public sealed class LogoService(IImageProcessor images, IFileStorage storage, IA
 
         await storage.SaveAsync(newKey, image.Content, cancellationToken);
         tenant.LogoStorageKey = newKey;
+        tenant.LogoBytes = image.Content.Length;
         tenant.Touch(clock.GetUtcNow().UtcDateTime);
 
         try

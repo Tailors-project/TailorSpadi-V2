@@ -6,6 +6,10 @@ public sealed class Tenant
     public const int FinalOnboardingStep = 4;
 
     public Guid Id { get; set; }
+    // Purchased terms stay fixed for the full period, independently of catalog edits.
+    public string? PlanSnapshotJson { get; set; }
+    public DateTime? PlanEndsAtUtc { get; set; }
+    public long LogoBytes { get; set; }
     public string? StaffPrefix { get; set; }
     public int LastStaffNumber { get; set; }
     public bool OffersDelivery { get; set; }

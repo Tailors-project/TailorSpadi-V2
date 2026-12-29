@@ -144,6 +144,7 @@ public sealed class DesignRequestsHandler(IAppDbContext db, CommerceAccess acces
         await MeasurementSettings.RememberAsync(db, design.TenantId, terms.RequiredMeasurements, now, ct);
         var quotes = JsonSerializer.Deserialize<List<Quote>>(design.QuotesJson)!;
         var expiry = now.AddDays(input.ValidDays);
+        design.FirstQuotedAtUtc ??= now;
         quotes.Add(new(quotes.Count + 1, access.UserId, now, expiry, terms));
         design.ExpiresAtUtc = expiry;
         design.RespondedAtUtc = null;

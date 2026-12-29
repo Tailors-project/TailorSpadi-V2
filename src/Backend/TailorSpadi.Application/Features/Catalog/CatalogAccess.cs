@@ -7,9 +7,20 @@ using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Catalog;
 
-public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, CommerceAccess access)
+public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, CommerceAccess access, TimeProvider clock)
 {
+    public int? PhotoLimit => access.Plan is { } plan ? plan.Limits.Photos : 12;
     public Guid Shop => tenant.TenantId ?? throw ProblemException.NotFound("shop_required", "Open this page from a shop.");
+
+    public async Task<Guid> PublicShopAsync(CancellationToken ct)
+    {
+        var plan = await Subscriptions.PlanUsage.Current(db, Shop, clock.GetUtcNow().UtcDateTime, ct);
+        if (plan != null && (!plan.Has("Website") || !plan.Has("Catalog")))
+        {
+            throw ProblemException.NotFound("catalog_unavailable", "This catalog is unavailable.");
+        }
+        return Shop;
+    }
 
     public Guid RequireManager() => access.Require(StaffPermission.ManageCatalog);
 

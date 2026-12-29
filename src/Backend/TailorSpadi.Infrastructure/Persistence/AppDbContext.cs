@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TailorSpadi.Application.Time;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Domain.Catalog;
 using TailorSpadi.Domain.Commerce;
@@ -12,12 +13,13 @@ namespace TailorSpadi.Infrastructure.Persistence;
 /// The single database context. Tenant-owned sets are filtered by the resolved tenant (and return nothing
 /// when no tenant is resolved), and writes to another tenant's records are rejected before they reach the database.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock, BusinessTime time)
     : DbContext(options), IAppDbContext
 {
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportGrant> SupportGrants => Set<SupportGrant>();
     public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
+    public DbSet<PlanCatalog> PlanCatalogs => Set<PlanCatalog>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
     public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
@@ -49,6 +51,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PlanCatalog>().Property(row => row.Id).ValueGeneratedNever();
+        modelBuilder.Entity<PlanCatalog>().Property(row => row.Revision).IsConcurrencyToken();
         var tickets = modelBuilder.Entity<SupportTicket>();
         tickets.HasIndex(row => row.Reference).IsUnique();
         tickets.HasIndex(row => new { row.TenantId, row.UpdatedAtUtc });
@@ -75,15 +79,29 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnforceTenantWrites();
-        await QueueNotifications.CaptureAsync(this, clock.GetUtcNow().UtcDateTime, cancellationToken);
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var shops = PlanEnforcement.Prepare(this);
+        bool enforce = shops.Length > 0 && await PlanCatalogs.AnyAsync(p => p.ActivatedAtUtc <= now, cancellationToken);
+        await using var transaction = enforce && Database.CurrentTransaction == null
+            ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        if (enforce)
+        {
+            foreach (var shop in shops)
+            {
+                await PlanEnforcement.Check(this, shop, time, now, cancellationToken);
+            }
+        }
+        await QueueNotifications.CaptureAsync(this, now, cancellationToken);
+        int saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (transaction != null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return saved;
     }
 
-    public override int SaveChanges(bool acceptAllChangesOnSuccess)
-    {
-        EnforceTenantWrites();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
-    }
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        throw new InvalidOperationException("Use SaveChangesAsync to apply tenant, plan and notification checks.");
 
     // Serialize admin changes so concurrent demotions cannot remove the last Super Admin.
     public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct)

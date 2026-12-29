@@ -43,6 +43,7 @@ export interface PublicStyle {
 }
 
 export interface ManagedStyle {
+  photoLimit?: number | null;
   id: string;
   slug: string | null;
   version: number;

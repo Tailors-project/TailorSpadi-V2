@@ -18,6 +18,7 @@ public sealed class DashboardHandler(IAppDbContext db, CommerceAccess access, Ti
 {
     public async ValueTask<DashboardView> Handle(Dashboard request, CancellationToken ct)
     {
+        Subscriptions.PlanUsage.Require(access.Plan, "Dashboard");
         Guid tenant = access.Require(ViewDashboard);
         DateOnly Local(DateTime date) => DateOnly.FromDateTime(time.ToLocalTime(date).DateTime);
         var today = Local(clock.GetUtcNow().UtcDateTime);

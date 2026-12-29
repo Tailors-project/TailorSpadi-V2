@@ -16,7 +16,10 @@ public sealed class CatalogFiles(IAppDbContext db, CatalogAccess access, IFileSt
     {
         CatalogStyle style = await access.OwnedStyleAsync(request.StyleId, null, ct);
         int count = await db.CatalogImages.CountAsync(i => i.StyleId == style.Id, ct);
-        if (count >= 36)
+        // Allow replacements while the live and draft versions still reference old files.
+        int linked = StyleDetails.Read(style.DraftJson).Photos.Length +
+            (style.PublishedJson == null ? 0 : StyleDetails.Read(style.PublishedJson).Photos.Length);
+        if (count >= linked + Math.Max(36L, access.PhotoLimit ?? 36))
         {
             throw ProblemException.BadRequest("photo_limit", "Finish saving your photos before uploading more.");
         }
@@ -31,7 +34,7 @@ public sealed class CatalogFiles(IAppDbContext db, CatalogAccess access, IFileSt
             throw ProblemException.BadRequest("invalid_image", exception.Message);
         }
 
-        var image = new CatalogImage { StyleId = style.Id, TenantId = style.TenantId, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
+        var image = new CatalogImage { Bytes = processed.Content.Length, StyleId = style.Id, TenantId = style.TenantId, CreatedAtUtc = clock.GetUtcNow().UtcDateTime };
         await storage.SaveAsync(image.StorageKey, processed.Content, ct);
         try
         {
@@ -49,7 +52,7 @@ public sealed class CatalogFiles(IAppDbContext db, CatalogAccess access, IFileSt
 
     public async ValueTask<byte[]> Handle(ReadStylePhoto request, CancellationToken ct)
     {
-        Guid shop = request.Management ? access.RequireManager() : access.Shop;
+        Guid shop = request.Management ? access.RequireManager() : await access.PublicShopAsync(ct);
         CatalogImage? image = await db.CatalogImages.AsNoTracking().SingleOrDefaultAsync(
             i => i.TenantId == shop && i.StyleId == request.StyleId && i.Id == request.PhotoId, ct);
         if (image is null)

@@ -29,16 +29,20 @@ public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, S
             throw ProblemException.NotFound("not_found", "Staff profile not available.");
         }
 
-        string key = $"staff/{job.TenantId:N}/{job.Id:N}.png";
+        string key = job.PhotoKey ?? $"staff/{job.TenantId:N}/{job.Id:N}.png";
         if (request.Upload == null)
         {
             return await files.ReadAsync(key, ct);
         }
 
+        string next = $"staff/{job.TenantId:N}/{job.Id:N}-{Guid.NewGuid():N}.png";
         try
         {
             var image = images.ProcessLogo(request.Upload);
-            await files.SaveAsync(key, image.Content, ct);
+            await files.SaveAsync(next, image.Content, ct);
+            job.PhotoBytes = image.Content.LongLength;
+            job.PhotoKey = next;
+            job.Revision = Guid.NewGuid();
         }
         catch (InvalidImageException)
         {
@@ -46,7 +50,16 @@ public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, S
         }
 
         db.Audit(clock, "staff.photo", current.Id, job.TenantId, job.StaffId, job.Id);
-        await db.SaveChangesAsync(ct);
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch
+        {
+            await files.DeleteAsync(next, CancellationToken.None);
+            throw;
+        }
+        await files.DeleteAsync(key, CancellationToken.None);
         return null;
     }
 }

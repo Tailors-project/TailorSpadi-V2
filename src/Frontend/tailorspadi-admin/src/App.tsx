@@ -1,3 +1,4 @@
+import { Plans } from './Plans';
 import { Accounts, AcceptInvitation } from './Accounts';
 import { BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
 import { PlatformCategories } from './PlatformCategories';
@@ -54,6 +55,7 @@ function AdminPage() {
   });
   const data = summary.data;
   const superAdmin = data?.role === 'Super';
+  const managePlans = superAdmin || data?.role === 'Subscription';
   return <section className="placeholder-card p-3 p-md-5 admin-console">
     <div className="admin-fields">
       <span className="me-auto">{session?.user.email}{data && ' / ' + data.role + ' Admin'}</span>
@@ -63,6 +65,7 @@ function AdminPage() {
       <nav className="admin-fields" aria-label="Management">
         <Link to="/admin">Dashboard</Link>
         <Link to="/admin/businesses">Business directory</Link>
+        {managePlans && <Link to="/admin/plans">Subscription plans</Link>}
         {data.support && <Link to="/admin/support">Support requests ({data.support.pending})</Link>}
         {superAdmin && <>
           <Link to="/admin/accounts">Administrators</Link>
@@ -74,6 +77,7 @@ function AdminPage() {
         <Route index element={<Dashboard data={data} />} />
         <Route path="businesses" element={<Directory />} />
         <Route path="businesses/:id" element={<BusinessProfile support={!!data.support} />} />
+        {managePlans && <Route path="plans" element={<Plans />} />}
         {data.support && <Route path="support" element={<Support admin />} />}
         {superAdmin && <>
           <Route path="accounts" element={<Accounts />} />

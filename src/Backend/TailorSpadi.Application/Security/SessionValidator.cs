@@ -1,3 +1,4 @@
+using TailorSpadi.Application.Features.Subscriptions;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Domain.Identity;
@@ -12,8 +13,9 @@ public sealed record SessionClaims(Guid UserId, AuthScope Scope, Guid? TenantId,
 /// Checks, on every protected request, that a cryptographically valid token still describes a live session:
 /// the right host, an active user, the current security stamp and an active membership.
 /// </summary>
-public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantContext)
+public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantContext, TimeProvider clock)
 {
+    public PlanTerms? Plan { get; private set; }
     // Scoped to the current request. Never cache delegated rights in an access token.
     public string[] StaffActions { get; private set; } = [];
 
@@ -64,6 +66,7 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
             return "membership-invalid";
         }
 
+        Plan = await PlanUsage.Current(db, membership.TenantId, clock.GetUtcNow().UtcDateTime, cancellationToken);
         if (membership.Role == TenantRole.TenantStaff)
         {
             var assignment = await (from job in db.StaffEmployments.AsNoTracking()
@@ -72,7 +75,11 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
                                     select new { Job = job, shop.StaffRolesJson }).SingleOrDefaultAsync(cancellationToken);
             if (assignment != null)
             {
-                StaffActions = StaffRole.Effective(StaffRole.Read(assignment.StaffRolesJson), assignment.Job);
+                if (Plan != null && !Plan.Has(assignment.Job.EmploymentType == "Apprentice" ? "Learners" : "Staff"))
+                {
+                    return "plan-suspended";
+                }
+                StaffActions = PlanUsage.Allowed(StaffRole.Effective(StaffRole.Read(assignment.StaffRolesJson), assignment.Job), Plan);
             }
         }
         return null;

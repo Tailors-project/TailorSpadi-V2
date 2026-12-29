@@ -40,6 +40,7 @@ public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILo
 
     public async Task<MeasurementView> SaveMeasurementAsync(Guid? id, MeasurementInput input, CancellationToken ct)
     {
+        Subscriptions.PlanUsage.Require(access.Plan, "Measurements");
         Guid owner = access.UserId;
         var profile = id.HasValue ? await FindMeasurementAsync(id.Value, owner, ct) : new MeasurementProfile { UserId = owner };
         var updated = MeasurementRecords.Update(profile.Id, id.HasValue ? ToView(profile) : null, input, clock.GetUtcNow().UtcDateTime);

@@ -211,3 +211,24 @@ The server enforces expiry and revocation on each read. Each successful lookup l
 Independent backend and UI reviewers inspected stages 7 and 8. The fixes serialize private reads with revocation and administrator changes, use corrected garment measurements, separate order and alteration balances and restore the working email link after failed delivery. The UI now clears protected data on either authorization error, prevents ticket changes from carrying over conversations, preserves unsent drafts and removes private views when access cannot be reconfirmed. Both reviewers confirmed their follow-up fixes by static inspection.
 
 Ten distinct PostgreSQL integration checks passed across the administrator, migration and support suites. All 111 frontend tests passed across four workspaces. Both browser workflows passed on the isolated stack using Mailpit with layout checks at 11 simulated widths from 320 to 1920 pixels. These covered screenshots, conversation updates, approval, a single permitted area, owner history, revocation, public email verification, failed reply recovery and switching links. The frontend production builds passed with existing bundle-size and SignalR warnings. External email delivery and physical devices remain unverified.
+
+## Stage 9. Plans and limits
+
+Super Admins and Subscription Admins can open **Subscription plans**. The initial plans are Free, Starter, Professional and Enterprise. Paid prices start blank. The initial trial setting is 30 days on Starter. Each paid period has its own total price in naira and enabled setting. A blank allowance means unlimited. Zero prevents additions.
+
+Saving a plan does not activate billing or begin a trial. Once activated, Free follows the latest settings. Paid periods use their saved terms. Administrators can apply higher allowances to current subscribers while preserving their lower prices, existing features and other limits. Owners see usage and comparison options under **Subscription**. Employees need **ViewSubscription**.
+
+The database checks additions under a per-business transaction lock. A pending order consumes no allowance. Each accepted order counts once. An existing valid quotation can still become an order above the limit. Only the first quotation per design counts. Both counters use the business calendar month. Staff and learner slots are separate and invitations reserve neither. Returning to Free suspends employee access without ending employment. Upgrading leaves those accounts suspended for the owner to review.
+
+Storage includes processed file sizes and embedded images. Changes to plan limits never delete records. This migration preserves first quotation dates. File size columns on older fixtures start at zero. Use fresh fixtures for storage checks. If existing shops with files will be retained at launch, reconcile their file sizes first. The style editor uses the existing 12-photo limit before launch and the configured allowance after activation.
+
+### Stage 9 checks
+
+1. Open **Subscription plans** as a Super Admin or Subscription Admin. Set a Starter price, enable the period, change a limit and save. Reload and confirm the values. Verify another administrator role cannot edit plans.
+2. Open **Subscription** as an owner on a phone. Confirm the enabled price appears and that saving settings did not activate subscriptions. Check the layout at 320 pixels and on desktop.
+3. Run the database tests in `PlanTests.cs`. The tests enable enforcement only in isolated databases. Check concurrent acceptance, monthly resets, existing quotations, protected paid terms, storage warnings, staff suspension and the published style limit.
+4. Use `tests/browser/plans.spec.ts` on the isolated seeded stack with Mailpit. It saves settings and checks the owner comparison page across the responsive width set.
+
+The 16-test PostgreSQL run passed. A follow-up run passed both the updated plan limit test and the existing catalog publication test. The frontend suite passed 111 tests. All production builds passed with existing bundle size and SignalR warnings. The isolated browser test passed at 11 simulated widths from 320 to 1920 pixels before the final upgrade link and photo editor changes. Those UI changes passed the backoffice build. Active subscription screens and physical devices still need walkthroughs at launch rehearsal.
+
+Stage 10 connects these rules to manual subscription payment approval, trials, expiry and renewal. Stage 11 adds commercial activation and the independent review of stages 9 through 11. Production sign-off remains open.

@@ -24,7 +24,7 @@ internal static class StyleValidation
     }
 
     public static async Task<StyleDetails> ValidateAsync(StyleDetails? details, CatalogStyle style, IAppDbContext db,
-        bool publishing, CancellationToken ct)
+        bool publishing, CancellationToken ct, int? photoLimit)
     {
         if (details is null)
         {
@@ -73,10 +73,14 @@ internal static class StyleValidation
         }
 
         StylePhoto[] photos = details.Photos ?? [];
-        if (photos.Length > 12 || photos.Any(p => p is null || p.Id == Guid.Empty || p.Alt is null || p.Alt.Length > 250
+        if (photos.Length > photoLimit && photos.Length > StyleDetails.Read(style.DraftJson).Photos.Length)
+        {
+            throw Error("photos", $"Choose up to {photoLimit} photos for this style.");
+        }
+        if (photos.Any(p => p is null || p.Id == Guid.Empty || p.Alt is null || p.Alt.Length > 250
             || p.CropX is < 0 or > 100 || p.CropY is < 0 or > 100))
         {
-            throw Error("photos", "Use up to 12 photos with valid crop positions and short descriptions.");
+            throw Error("photos", "Use valid crop positions and short photo descriptions.");
         }
 
         Guid[] ids = photos.Select(p => p.Id).Distinct().ToArray();

@@ -26,11 +26,13 @@ public sealed record PublicStyle(Guid Id, string Slug, DateTime PublishedAtUtc, 
 public sealed record ManagedStyle(Guid Id, string? Slug, int Version, string Status, StyleDetails Draft,
     StyleDetails? Live, int? FeaturedOrder, DateTime? PublishedAtUtc)
 {
-    internal static ManagedStyle FromEntity(CatalogStyle style)
+    public int? PhotoLimit { get; init; }
+
+    internal static ManagedStyle FromEntity(CatalogStyle style, int? photoLimit)
     {
         string status = style.PublishedJson is null ? "draft" : style.DraftJson == style.PublishedJson ? "published" : "pending";
         return new(style.Id, style.Slug, style.Version, status, StyleDetails.Read(style.DraftJson),
-            style.PublishedJson is null ? null : StyleDetails.Read(style.PublishedJson), style.FeaturedOrder, style.PublishedAtUtc);
+            style.PublishedJson is null ? null : StyleDetails.Read(style.PublishedJson), style.FeaturedOrder, style.PublishedAtUtc) { PhotoLimit = photoLimit };
     }
 }
 
