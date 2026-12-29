@@ -37,6 +37,11 @@ export function useShopEvents(listen: boolean, access = false) {
         .withAutomaticReconnect()
         .build();
       connection.on(access ? 'AccessChanged' : 'InboxChanged', sync);
+      if (access || session?.role === 'TenantOwner') {
+        connection.on('DashboardChanged', () => {
+          if (!closed && !document.hidden) void client.invalidateQueries({ queryKey: ['dashboard', shop, user] });
+        });
+      }
       connection.onreconnected(sync);
       connection.onclose(sync);
       stop = () => void connection.stop();
@@ -46,7 +51,7 @@ export function useShopEvents(listen: boolean, access = false) {
       closed = true;
       stop?.();
     };
-  }, [listen, client, shop, user, accessToken, access]);
+  }, [listen, client, shop, user, accessToken, access, session?.role]);
 }
 
 function useInbox(page: number, listen = false) {

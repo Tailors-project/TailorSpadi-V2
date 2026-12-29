@@ -266,7 +266,12 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, orders + "/reports", employee)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, "/api/backoffice/catalog/styles", employee)).Status);
 
+        Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, orders + "/dashboard", employee)).Status);
         await Assign("Manager");
+        var dashboard = await App.GetAsync(host, orders + "/dashboard?detail=received", employee);
+        Assert.Equal(HttpStatusCode.OK, dashboard.Status);
+        Assert.Empty(dashboard.Json.GetProperty("rows").EnumerateArray());
+        Assert.False(dashboard.Json.GetProperty("figures").TryGetProperty("value", out _));
         var report = await App.GetAsync(host, orders + "/reports", employee);
         Assert.Equal(HttpStatusCode.OK, report.Status);
         Assert.DoesNotContain("5000", report.Body);
@@ -464,12 +469,16 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
             [new(0, "Cutting"), new(0, "Sewing")], "assign", cutter.Id), owner);
         Assert.True(mixed.Status == HttpStatusCode.OK, mixed.Body);
         Assert.Equal(1, mixed.Json.GetProperty("updated").GetInt32());
+        async Task<int> Total(string key) => (await App.GetAsync(host, orders + "/dashboard", owner))
+            .Json.GetProperty("figures").GetProperty(key).GetInt32();
+        Assert.Equal(9, await Total("unassigned"));
         var mine = await Mine(cutter.Token);
         Assert.Contains("Red buttons", mine.Body);
         Assert.DoesNotContain("Private customer", mine.Body);
         Assert.DoesNotContain("08012345678", mine.Body);
         Assert.DoesNotContain("price", mine.Body);
         Assert.Equal(HttpStatusCode.OK, (await Update(owner, "assist", employee: helper.Id)).Status);
+        Assert.Equal(1, await Total("workload"));
         Assert.Equal(HttpStatusCode.Forbidden, (await Update(helper.Token, "complete")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Update(owner, "assign", "Sewing", sewer.Id)).Status);
         Assert.Equal(HttpStatusCode.BadRequest, (await Update(sewer.Token, "start", "Sewing")).Status);
@@ -487,6 +496,7 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         Assert.Contains("2099-01-08", (await Mine(cutter.Token)).Body);
         Assert.Equal(HttpStatusCode.OK, (await Update(cutter.Token, "start")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Update(helper.Token, "issue")).Status);
+        Assert.Equal(1, await Total("blocked"));
         var issue = (await Mine(helper.Token)).Json.GetProperty("tasks")[0].GetProperty("issues")[0].GetProperty("id").GetGuid();
         Assert.Equal(HttpStatusCode.BadRequest, (await Update(cutter.Token, "complete")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Update(owner, "overlap", "Sewing")).Status);

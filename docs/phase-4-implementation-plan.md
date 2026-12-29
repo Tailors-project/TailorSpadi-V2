@@ -134,3 +134,19 @@ Use fictional orders with two garments and separate browser profiles for the own
 9. Record a fitting observation, return for corrections and finish again. Check that quality control and readiness require their own permissions. Verify that a skipped stage is recorded and no former employee regains access.
 
 The five task stages are cutting, sewing, fitting, finishing and quality check. Readiness and handover remain separate controls. Learners can assist with cutting, sewing and finishing under an eligible primary worker. Stage 6 covers dashboard totals and role-specific landing pages. Subscription limits follow in stages 9–10.
+
+### Stage 6. Business dashboard
+
+The landing page uses the first permitted destination in this order — business dashboard, Orders, then My Tasks. The dashboard checks each permission on the server. A solo shop has no staff workload or assignment shortcuts. Turning off manual tracking keeps order value visible to authorized users and removes payment actions and summaries.
+
+Accepted orders, order value and payments use the Phase 3 reporting period in business time. Completed orders use final handover. Outstanding balances are measured at period end. Deposits count the part of each manual receipt that covered the requested deposit. Corrections retain the original request. For older receipts without a snapshot, the last known request is used.
+
+Pending approvals, overdue orders and workshop figures show current work. Ready garments awaiting pickup count as expected collections. Their displayed date is the garment deadline. Fittings use the task deadline or garment deadline. Scheduled deliveries count each active dispatch with an expected date once. Each assigned task counts once, with primary and assistant duties shown separately.
+
+To verify, compare the dashboard with Reports for the same dates, open each figure and return via Workspace. Change a manual receipt in another session, then disable tracking. Confirm the dashboard updates, retains the period and hides the payment controls. Repeat on a phone with owner, manager, receptionist, production and learner accounts. The active dashboard refreshes on order events, on return and every 30 seconds. Refresh is also available manually.
+
+## Stage 6 review checkpoint
+
+Independent backend and UI reviews covered stages 4–6. Follow-up changes excluded ready garments from overdue counts, counted each dispatch once, preserved deposit requests, restored dashboard and task filters, and retained the last successful dashboard during transient failures. Access errors clear the figures.
+
+Local checks covered 159 backend unit tests, 18 staff, workshop and payment integration tests, 43 backoffice tests and the production backoffice build. Three integration cases ran again after fixes. Browser checks covered onboarding, staff access, the solo dashboard, workshop assignments and learner conversion. Responsive layout checks used 11 browser widths from 320 to 1920 pixels. Physical-device testing and production sign-off remain separate.

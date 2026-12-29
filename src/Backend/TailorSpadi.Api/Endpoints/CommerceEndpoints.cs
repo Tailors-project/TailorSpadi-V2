@@ -1,4 +1,6 @@
 using Mediator;
+using Microsoft.AspNetCore.SignalR;
+using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Api.Security;
 using TailorSpadi.Application.Features.Commerce;
 
@@ -12,7 +14,23 @@ public static class CommerceEndpoints
         commerce.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "private, no-store";
-            return await next(context);
+            var result = await next(context);
+            var http = context.HttpContext;
+            if (!HttpMethods.IsGet(http.Request.Method) && http.Request.Path.Value?.Contains("/orders", StringComparison.Ordinal) == true
+                && http.RequestServices.GetRequiredService<ITenantContext>().TenantId is Guid tenant)
+            {
+                var hub = http.RequestServices.GetRequiredService<IHubContext<NotificationHub>>();
+                try
+                {
+                    await hub.Clients.Group(NotificationHub.Dashboard(tenant)).SendAsync("DashboardChanged");
+                }
+                catch (Exception error)
+                {
+                    http.RequestServices.GetRequiredService<ILogger<NotificationHub>>()
+                        .LogWarning(error, "Could not notify dashboard viewers for {Tenant}", tenant);
+                }
+            }
+            return result;
         });
         MapCart(commerce);
         MapOrders(commerce);
@@ -112,6 +130,8 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new SendQuote(id, input), ct)));
         shop.MapPost("/designs/{id:guid}/answer", async (Guid id, QuoteDecision input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new AnswerQuote(id, input), ct)));
+        business.MapGet("/dashboard", async ([AsParameters] Dashboard query, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(query, ct)));
         business.MapGet("/reports", async ([AsParameters] ShopReport query, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(query, ct)));
         business.MapGet("/payments", async (int? page, IMediator mediator, CancellationToken ct) =>

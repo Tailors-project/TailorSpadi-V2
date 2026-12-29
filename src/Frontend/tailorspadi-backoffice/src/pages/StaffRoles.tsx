@@ -85,7 +85,7 @@ export default function StaffRoles({ access, refresh }: { access: Access; refres
   return <div className="d-grid gap-3" onChange={() => setSaved(false)}>
     {saved && <p role="status">Changes saved.</p>}
     <p>Business Owner has full access. Only the owner can change shared permissions and individual overrides.</p>
-    <p>Assigned work, the business dashboard and subscriptions will become available in later stages.</p>
+    <p>Subscription controls will become available in a later stage.</p>
     <label>Manage access
       <select value={selection} onChange={e => select(e.target.value)}>
         <option value="">Create a role</option>

@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
-import { Link, Route, Routes, useLocation } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
@@ -15,6 +15,7 @@ const Reports = lazy(() => import('./Reports'));
 const BusinessActivity = lazy(() => import('./BusinessActivity'));
 const Staff = lazy(() => import('./Staff'));
 const Membership = lazy(() => import('./Membership'));
+const Dashboard = lazy(() => import('./Dashboard'));
 const Tasks = lazy(() => import('./Tasks'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
@@ -78,12 +79,9 @@ function WorkspaceHome() {
   const queryClient = useQueryClient();
   const isOwner = session?.role === 'TenantOwner';
 
-  const workshop = useQuery({
-    queryKey: ['orders', session?.user.id, 'workshop', ''],
-    queryFn: async ({ signal }) => (await api.get<{ urgentOrders: number; reminders: Record<string, number> }>(
-      '/backoffice/orders/workshop', { signal })).data,
-    enabled: isOwner, staleTime: 0,
-  });
+  const dashboard = can('ViewDashboard');
+  if (!dashboard && can('ViewOrders')) return <Navigate to="/backoffice/orders" replace />;
+  if (!dashboard && can('ViewAssignedWork')) return <Navigate to="/backoffice/tasks" replace />;
 
   async function replaceLogo(file: File | undefined) {
     if (!file) { return; }
@@ -103,49 +101,16 @@ function WorkspaceHome() {
     <section className="workspace-home">
       <header>
         <p>{tenant.name}</p>
-        <h1>Your workspace</h1>
+        <h1>{dashboard ? 'Business dashboard' : 'Your workspace'}</h1>
       </header>
-      {!isOwner && <nav aria-label="Available tools" className="workspace-tasks">
+      {dashboard && <Suspense fallback={<p role="status">Loading dashboard…</p>}><Dashboard /></Suspense>}
+      {!dashboard && <nav aria-label="Available tools" className="workspace-tasks">
         {['Orders', 'Customers', 'Workshop', 'Tasks', 'Staff', 'Reports', 'Payments', 'Styles', 'Categories', 'Measurements']
           .map(label => ({ label, path: '/backoffice/' + label.toLowerCase() }))
           .filter(item => canOpen(item.path, can))
           .map(item => <Link key={item.path} to={item.path}><strong>{item.label}</strong></Link>)}
       </nav>}
-      {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
-        {settings.data?.reviewNeeded && <Link to="/backoffice/measurements">
-          <strong>Review measurement settings</strong>
-          <span>Check your units, starter templates and existing fabric arrangements.</span>
-        </Link>}
-        <Link to="/backoffice/orders">
-          <strong>Orders</strong>
-          <span>Review requests and create walk-in orders</span>
-        </Link>
-        <Link to="/backoffice/workshop">
-          <strong>Workshop</strong>
-          {workshop.data ? <span>{workshop.data.urgentOrders} urgent orders · {workshop.data.reminders.Overdue ?? 0} overdue · {workshop.data.reminders.Today ?? 0} due today</span>
-            : <span>Track production and alterations</span>}
-        </Link>
-        <Link to="/backoffice/payments">
-          <strong>Payments</strong>
-          <span>Review balances and manage tracking</span>
-        </Link>
-        <Link to="/backoffice/reports">
-          <strong>Reports</strong>
-          <span>Review order totals and download summaries</span>
-        </Link>
-        <Link to="/backoffice/styles">
-          <strong>Open catalog</strong>
-          <span>Manage styles, photos and pricing</span>
-        </Link>
-        <Link to="/backoffice/categories">
-          <strong>Manage categories</strong>
-          <span>Organize your collection</span>
-        </Link>
-        <Link to="/backoffice/customers">
-          <strong>Manage customers</strong>
-          <span>Find shop members and walk-ins</span>
-        </Link>
-      </nav>}
+      {settings.data?.reviewNeeded && <Link className="page-action" to="/backoffice/measurements">Review measurement settings</Link>}
       {(tenant.logoUrl || isOwner) && <section className="workspace-logo">
         <h2>Shop logo</h2>
         {tenant.logoUrl && <img src={tenant.logoUrl} alt={tenant.name + ' logo'} />}

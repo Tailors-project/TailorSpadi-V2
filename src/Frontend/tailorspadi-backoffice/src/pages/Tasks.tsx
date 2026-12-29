@@ -213,7 +213,6 @@ export default function Tasks() {
   const [params, setParams] = useSearchParams();
   const all = can('AssignWork') && params.has('all');
   const [pinned, setPinned] = useState<string[]>([]);
-  const [filter, setFilter] = useState('All Tasks');
   const [priority, setPriority] = useState('');
   const [search, setSearch] = useState('');
   const query = useQuery({
@@ -235,19 +234,21 @@ export default function Tasks() {
   if (query.isError && (!query.data || toProblem(query.error).status === 403 || toProblem(query.error).status === 401)) return <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>;
   if (!query.data) return <p role="status">Loading tasks…</p>;
   const board = query.data;
-  const tabs = ['All Tasks', 'Overdue', 'Due Today', 'Upcoming', 'In Progress', 'Completed', ...(all ? ['Unassigned', 'Blocked', 'Reassignment'] : [])];
+  const tabs = ['All Tasks', 'Overdue', 'Due Today', 'Upcoming', 'In Progress', 'Completed', ...(all ? ['Unassigned', 'Assigned', 'Blocked', 'Reassignment'] : [])];
   const matches = (task: Task, tab: string) => tab === 'All Tasks' || group(task, board.today) === tab ||
     (tab === 'In Progress' && task.status === 'In progress') || (tab === 'Unassigned' && !task.primary && !task.result) ||
-    (tab === 'Blocked' && task.status === 'Blocked') || (tab === 'Reassignment' && task.request);
+    (tab === 'Assigned' && task.primary && !task.result) || (tab === 'Blocked' && task.status === 'Blocked') || (tab === 'Reassignment' && task.request);
   const rows = board.tasks.filter(t => (!priority || t.priority === priority) &&
     (t.number + ' ' + t.stage + ' ' + board.garments[t.number].name).toLowerCase().includes(search.trim().toLowerCase()));
+  const selected = params.get('filter');
+  const filter = tabs.find(tab => tab.toLowerCase() === selected || tab === 'Assigned' && selected === 'workload') ?? 'All Tasks';
   const rank = (t: Task) => tabs.indexOf(group(t, board.today));
   const displayed = new Set(rows.filter(t => matches(t, filter)));
   const visible = board.tasks.filter(t => displayed.has(t) || pinned.includes(key(t))).sort((a, b) => rank(a) - rank(b) ||
     priorities.indexOf(a.priority) - priorities.indexOf(b.priority) || a.due.localeCompare(b.due));
   return <section className="order-page work-board">
     <div className="order-heading"><h1>{all ? 'Workshop assignments' : 'My Tasks'}</h1>
-      {can('AssignWork') && <button onClick={() => { setParams(all ? {} : { all: '1' }); setFilter('All Tasks'); setPinned([]); update.reset(); }}>
+      {can('AssignWork') && <button onClick={() => { setParams(all ? {} : { all: '1' }); setPinned([]); update.reset(); }}>
         {all ? 'My Tasks' : 'Manage assignments'}</button>}
     </div>
     {update.isError && <p role="alert">{toProblem(update.error).title}</p>}
@@ -270,7 +271,11 @@ export default function Tasks() {
           <option value="">All priorities</option>{priorities.map(p => <option key={p}>{p}</option>)}</select></label>
       </div>
       <nav className="work-row" aria-label="Task filters">{tabs.map(tab =>
-        <button key={tab} aria-pressed={filter === tab} className={filter === tab ? 'studio-primary' : ''} onClick={() => setFilter(tab)}>
+        <button key={tab} aria-pressed={filter === tab} className={filter === tab ? 'studio-primary' : ''} onClick={() => {
+          const next = new URLSearchParams(params);
+          next.set('filter', tab.toLowerCase());
+          setParams(next);
+        }}>
           {tab} ({rows.filter(t => matches(t, tab)).length})</button>)}</nav>
       {!visible.length && <p>No matching tasks.</p>}
       {visible.map(t => {

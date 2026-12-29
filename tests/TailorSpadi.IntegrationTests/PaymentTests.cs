@@ -13,6 +13,44 @@ public sealed class PaymentTests(PostgresFixture postgres) : DatabaseTestBase(po
     private static readonly DateOnly Due = new(2099, 6, 1);
 
     [Fact]
+    public async Task DashboardReconcilesManualReceiptsAndHonoursTrackingAndDates()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        const string home = Business + "/dashboard";
+        var customer = await App.PostAsync(host, "/api/backoffice/customers", new { name = "Ada", unit = "in" }, owner);
+        var created = await App.PostAsync(host, Business, new WalkInOrderInput(Guid.NewGuid(), Guid.Parse(customer.Str("id")),
+            [new WalkInGarment("Coat", 5000, Due, null, FabricProvider: "tailor")]), owner);
+        string path = Business + "/" + created.Str("id");
+        var order = Read<OrderView>(await App.GetAsync(host, path, owner));
+        var deposit = Read<PaymentView>(await App.PostAsync(host, path + "/deposit", new PaymentInput(Guid.NewGuid(), order.Revision, 1000), owner));
+        var receipt = Read<PaymentView>(await App.PostAsync(host, path + "/payments", new PaymentInput(Guid.NewGuid(), deposit.Revision, 1500), owner));
+        Read<PaymentView>(await App.PostAsync(host, path + "/deposit", new PaymentInput(Guid.NewGuid(), receipt.Revision, 0), owner));
+        Assert.Single(Read<DashboardView>(await App.GetAsync(host, home + "?detail=record", owner)).Rows);
+        var summary = Read<DashboardView>(await App.GetAsync(host, home + "?detail=received", owner));
+        var report = Read<ReportSummary>(await App.GetAsync(host, Business + "/reports", owner));
+        Assert.Equal(report.OrderCount, summary.Figures["accepted"]);
+        Assert.Equal(report.OrderValue, summary.Figures["value"]);
+        Assert.Equal(report.Payments!.Received, summary.Figures["received"]);
+        Assert.Equal(report.Payments.Outstanding, summary.Figures["outstanding"]);
+        Assert.Equal(1000, summary.Figures["deposits"]);
+        Assert.Equal(1500, Assert.Single(summary.Rows).Amount);
+        Assert.False(summary.Team);
+        Assert.DoesNotContain("workload", summary.Figures.Keys);
+        var past = Read<DashboardView>(await App.GetAsync(host, home + "?period=custom&from=2000-01-01&to=2000-01-02", owner));
+        Assert.Equal(0, past.Figures["accepted"]);
+        Assert.Equal(0, past.Figures["received"]);
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.GetAsync(host, home + "?period=custom", owner)).Status);
+        Read<PaymentSettings>(await App.PutAsync(host, Dashboard + "/settings", new PaymentSettings(false, null, 0), owner));
+        var off = Read<DashboardView>(await App.GetAsync(host, home + "?detail=received", owner));
+        Assert.False(off.Tracking);
+        Assert.Empty(off.Rows);
+        Assert.DoesNotContain("received", off.Figures.Keys);
+        Assert.Equal(5000, off.Figures["value"]);
+    }
+
+    [Fact]
     public async Task ManualReceiptsProtectHistoryAndCustomerPrivacyAcrossTrackingChanges()
     {
         var shop = await App.OnboardTenantAsync();

@@ -61,6 +61,8 @@ public sealed class ShopReportHandler(IAppDbContext db, CommerceAccess access, T
     }
 }
 
+public sealed record ReportLine(decimal? Value, decimal Outstanding, decimal Deposits, PaymentEntry[] Receipts);
+
 public sealed class ReportTotals(DateOnly from, DateOnly to, BusinessTime time, bool tracking)
 {
     public DateTime Start { get; } = time.GetUtcDayBounds(from).Start;
@@ -76,18 +78,19 @@ public sealed class ReportTotals(DateOnly from, DateOnly to, BusinessTime time, 
     public ReportSummary Summary() => new(from, to, _count, _value, _discounts, _delivery,
         tracking ? new(_received, _outstanding, _owing.Count) : null);
 
-    public void Add(Guid customer, DateTime accepted, string changesJson, string itemsJson, string? paymentsJson)
+    public ReportLine? Add(Guid customer, DateTime accepted, string changesJson, string itemsJson, string? paymentsJson)
     {
         if (accepted >= End)
         {
-            return;
+            return null;
         }
 
         var changes = JsonSerializer.Deserialize<OrderChanges>(changesJson)!;
         var confirmation = changes.Documents.LastOrDefault(row => row.Kind == "confirmation" && row.AtUtc < End);
         var prices = confirmation == null ? LegacyPrices(changes, itemsJson) :
             confirmation.Content.Deserialize<Prices>(JsonSerializerOptions.Web)!;
-        if (accepted >= Start && !prices.Cancelled)
+        decimal? value = accepted >= Start && !prices.Cancelled ? prices.Total : null;
+        if (value != null)
         {
             _count++;
             _value += prices.Total;
@@ -97,13 +100,27 @@ public sealed class ReportTotals(DateOnly from, DateOnly to, BusinessTime time, 
 
         if (!tracking)
         {
-            return;
+            return new(value, 0, 0, []);
         }
 
         // Corrections reverse and replace the receipt on its original day.
         var book = PaymentBook.Read(paymentsJson, changesJson);
         book.Entries.RemoveAll(row => row.ReceivedAtUtc >= End);
-        _received += book.Entries.Where(row => row.ReceivedAtUtc >= Start).Sum(row => row.Amount);
+        var receipts = book.Entries.Where(row => row.ReceivedAtUtc >= Start).ToArray();
+        _received += receipts.Sum(row => row.Amount);
+        decimal deposits = 0;
+        decimal paid = 0;
+        var replaced = book.Entries.Where(row => row.Corrects.HasValue).Select(row => row.Corrects).ToHashSet();
+        foreach (var receipt in book.Entries.Where(row => row.AlterationId == null && row.Amount > 0 && !replaced.Contains(row.Id))
+                     .OrderBy(row => row.ReceivedAtUtc))
+        {
+            if (receipt.ReceivedAtUtc >= Start)
+            {
+                decimal requested = book.DepositLimits.GetValueOrDefault(receipt.Id, book.Deposit);
+                deposits += Math.Clamp(requested - paid, 0, receipt.Amount);
+            }
+            paid += receipt.Amount;
+        }
         decimal due = book.Balance(prices.Total).Outstanding;
         foreach (var alteration in changes.Alterations.Where(row => book.Alterations.ContainsKey(row.Id)))
         {
@@ -119,6 +136,7 @@ public sealed class ReportTotals(DateOnly from, DateOnly to, BusinessTime time, 
             _owing.Add(customer);
             _outstanding += due;
         }
+        return new(value, due, deposits, receipts);
     }
 
     private sealed record Prices(decimal Total, decimal Discount, decimal DeliveryFee, bool Cancelled);

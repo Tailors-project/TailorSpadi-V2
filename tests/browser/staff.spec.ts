@@ -54,7 +54,7 @@ test('invite, verify, deactivate and leave a business', async ({ browser, page, 
     workspace.setDefaultTimeout(30000);
     await workspace.setViewportSize({ width: 360, height: 800 });
     await signIn(workspace, shop + '/login', email, password);
-    await expect(workspace.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: 'My Tasks' })).toBeVisible();
     await workspace.goto(shop + '/backoffice/orders/' + order.id);
     await expect(workspace.getByRole('alert')).toContainText('permission');
 
@@ -156,6 +156,51 @@ async function join(page: Page, employee: Page, baseURL: string, shop: string, o
   return heading;
 }
 
+test('dashboard shows manual payments, restores the period and adapts to a solo shop', async ({ page, baseURL }) => {
+  test.skip(!process.env.E2E_ISOLATED, 'Requires a disposable database');
+  const owner = 'owner-' + randomUUID() + '@example.test';
+  const password = 'Sew#' + randomUUID();
+  const business = 'Studio ' + randomUUID().replace(/[^a-z]/g, '').slice(0, 8);
+  page.setDefaultTimeout(30000);
+  const setup = new ShopApi(page);
+  const shop = await openShop(setup, baseURL!, owner, password, business);
+  const customer = await setup.send<{ id: string }>('POST', '/api/backoffice/customers', { name: 'Ada', unit: 'in' });
+  const orders = '/api/backoffice/orders';
+  const order = await setup.send<{ id: string }>('POST', orders, {
+    requestId: randomUUID(), walkInId: customer.id, method: 'Pickup',
+    garments: [{ name: 'Shirt', price: 5000, quantity: 1, completionDate: '2099-01-01', fabricProvider: 'tailor' }],
+  });
+  const path = orders + '/' + order.id;
+  const { revision } = await setup.send<{ revision: number }>('GET', path);
+  await page.setViewportSize({ width: 360, height: 800 });
+  await signIn(page, shop + '/login', owner, password);
+  await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible();
+  const period = page.getByLabel('Dashboard period');
+  await period.selectOption('today');
+  const received = page.getByRole('link', { name: /Payments received/ });
+  await expect(received).toBeVisible();
+  await expect(page.getByText('Assign work', { exact: true })).toHaveCount(0);
+  await expectFitsViewport(page);
+  await setup.send('POST', path + '/payments', { requestId: randomUUID(), revision, amount: 1500 });
+  await expect(received).toContainText('1,500', { timeout: 45000 });
+  await received.click();
+  await expect(page.getByRole('heading', { name: /Payments received/ })).toContainText('1,500');
+  await expectFitsViewport(page);
+  await page.getByText(/Back to dashboard/).click();
+  await expect(period).toHaveValue('today');
+  await page.getByRole('link', { name: 'Record payment', exact: true }).click();
+  await expect(page.locator('.dashboard-line a')).toHaveCount(1);
+  await page.goto(shop + '/backoffice');
+  await expect(period).toHaveValue('today');
+  await expect(received).toBeVisible();
+  await setup.send('PUT', orders + '/payments/settings', { version: 0, enabled: false, defaultPercent: null });
+  await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await expect(received).toHaveCount(0);
+  await expect(page.getByText('Record payment', { exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: /Total order value/ })).toContainText('5,000');
+  await expectFitsViewport(page);
+});
+
 test('workshop assignments reach My Tasks and keep private details out', async ({ browser, page, baseURL }) => {
   test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_MAILPIT, 'Requires a disposable database and Mailpit');
   const owner = 'owner-' + randomUUID() + '@example.test';
@@ -178,7 +223,7 @@ test('workshop assignments reach My Tasks and keep private details out', async (
   try {
     await join(page, employee, baseURL!, shop, owner, email, password, business, false);
     await signIn(workspace, shop + '/login', email, password);
-    await expect(workspace.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
+    await expect(workspace.getByRole('heading', { name: 'My Tasks' })).toBeVisible();
     await workspace.goto(shop + '/backoffice/tasks');
     await expect(workspace.getByText('No matching tasks.')).toBeVisible();
     await page.goto(shop + '/backoffice/tasks?all=1&order=' + order.id);
@@ -236,6 +281,8 @@ test('learner completes training and accepts employment', async ({ browser, page
     await expect(page.getByText(/Hem a skirt .*Assigned/)).toBeVisible();
     await expectFitsViewport(page);
     await signIn(workspace, shop + '/login', email, password);
+    await expect(workspace.getByRole('heading', { name: 'My Tasks' })).toBeVisible();
+    await workspace.getByRole('button', { name: 'Menu', exact: true }).click();
     await workspace.getByRole('link', { name: 'Staff', exact: true }).click();
     await expect(workspace.getByText('All Staff')).toHaveCount(0);
     await workspace.getByText('Submit for review').click();

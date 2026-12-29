@@ -1,5 +1,5 @@
 import { useBusinessAccess } from 'tailorspadi-shared';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -185,7 +185,8 @@ export function Customers() {
   const can = useBusinessAccess();
   const { api } = useAuth();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<Customer | 'new' | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Customer | 'new' | null>(can('EditCustomers') && params.has('new') ? 'new' : null);
   const query = useQuery({
     queryKey: ['backoffice', 'customers', 'list', search],
     queryFn: async ({ signal }) =>
@@ -206,7 +207,7 @@ export function Customers() {
         <WalkInEditor
           key={editing === 'new' ? 'new' : editing.id}
           customer={editing === 'new' ? undefined : editing}
-          close={() => setEditing(null)}
+          close={() => { setEditing(null); if (params.has('new')) setParams({}, { replace: true }); }}
         />
       )}
       <div className="studio-filterbar">
