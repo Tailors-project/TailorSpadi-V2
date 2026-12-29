@@ -30,19 +30,25 @@ public sealed class PlanCatalog
     public int Id { get; init; } = 1;
     public int Revision { get; set; }
     public string PlansJson { get; set; } = JsonSerializer.Serialize(PlanTerms.Defaults());
+    public string AccountsJson { get; set; } = "[]";
+    public BankAccount[] Accounts() => JsonSerializer.Deserialize<BankAccount[]>(AccountsJson)!;
     public int TrialDays { get; set; } = 30;
     public string TrialPlanId { get; set; } = "starter";
     public DateTime? ActivatedAtUtc { get; set; }
 
     public PlanTerms[] Plans() => JsonSerializer.Deserialize<PlanTerms[]>(PlansJson)!;
 
-    public PlanTerms? Effective(string? snapshot, DateTime? end, DateTime now)
+    public PlanTerms? Effective(string? snapshot, DateTime? end, DateTime now, string? subscription = null)
     {
         if (!ActivatedAtUtc.HasValue || ActivatedAtUtc > now)
         {
             return null;
         }
-        return snapshot != null && end > now ? JsonSerializer.Deserialize<PlanTerms>(snapshot)!
-            : Plans().Single(plan => plan.Id == "free");
+        if (snapshot != null && end > now)
+        {
+            return JsonSerializer.Deserialize<PlanTerms>(snapshot)!;
+        }
+        // A prepaid period can start between two passes of the reminder worker.
+        return Subscription.Read(subscription).Current(now)?.Terms ?? Plans().Single(plan => plan.Id == "free");
     }
 }

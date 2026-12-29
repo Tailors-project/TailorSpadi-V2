@@ -16,13 +16,15 @@ public sealed class PlanManagement(IAppDbContext db, ICurrentUser user, Commerce
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
-    private async Task RequireAdministrator(CancellationToken ct)
+    internal async Task<bool> RequireAdministrator(CancellationToken ct, bool superOnly = false)
     {
-        if (user.Scope != AuthScope.Admin || !await db.Users.AnyAsync(u => u.Id == user.Id && u.IsPlatformAdmin &&
-                u.IsActive && (u.AdminRole == AdminRole.Super || u.AdminRole == AdminRole.Subscription), ct))
+        var role = user.Scope == AuthScope.Admin ? await db.Users.Where(u => u.Id == user.Id && u.IsPlatformAdmin &&
+            u.IsActive).Select(u => u.AdminRole).SingleOrDefaultAsync(ct) : null;
+        if (role != AdminRole.Super && (superOnly || role != AdminRole.Subscription))
         {
             throw ProblemException.Forbidden("plan_admin", "Subscription administrator access is required.");
         }
+        return role == AdminRole.Super;
     }
 
     private static object View(PlanCatalog catalog) => new
@@ -43,8 +45,8 @@ public sealed class PlanManagement(IAppDbContext db, ICurrentUser user, Commerce
         var catalog = await db.PlanCatalogs.AsNoTracking().SingleOrDefaultAsync(ct) ?? new PlanCatalog();
         var now = Now;
         var period = await db.Tenants.AsNoTracking().Where(t => t.Id == shop)
-            .Select(t => new { t.PlanSnapshotJson, t.PlanEndsAtUtc }).SingleAsync(ct);
-        var current = catalog.Effective(period.PlanSnapshotJson, period.PlanEndsAtUtc, now);
+            .Select(t => new { t.PlanSnapshotJson, t.PlanEndsAtUtc, Subscription = t.PlanEndsAtUtc <= now ? t.SubscriptionJson : null }).SingleAsync(ct);
+        var current = catalog.Effective(period.PlanSnapshotJson, period.PlanEndsAtUtc, now, period.Subscription);
         var usage = await PlanUsage.Read(db, shop, time, now, ct);
         var local = time.ToLocalTime(now);
         static PlanTerms Visible(PlanTerms plan) => plan with { Prices = plan.Prices.Where(price => price.Enabled).ToArray() };
@@ -148,16 +150,30 @@ public sealed class PlanManagement(IAppDbContext db, ICurrentUser user, Commerce
         {
             var saved = shop.PlanSnapshotJson != null && shop.PlanEndsAtUtc > now
                 ? JsonSerializer.Deserialize<PlanTerms>(shop.PlanSnapshotJson) : null;
-            if ((saved?.Id ?? "free") != plan.Id)
+            var state = Subscription.Read(shop.SubscriptionJson);
+            var purchased = state.Periods.Where(p => p.End > now && p.Terms.Id == plan.Id &&
+                p.Months > 0 && state.Valid(p)).ToArray();
+            if (apply && purchased.Length > 0)
+            {
+                foreach (var period in purchased)
+                {
+                    var updated = period.Terms with { Limits = Increase(period.Terms.Limits, plan.Limits) };
+                    state.Periods[state.Periods.IndexOf(period)] = period with { Terms = updated };
+                }
+                state.Revision = Guid.NewGuid();
+                shop.SubscriptionJson = JsonSerializer.Serialize(state);
+                shop.Touch(now);
+            }
+            if ((saved?.Id ?? "free") != plan.Id && purchased.Length == 0)
             {
                 continue;
             }
-            if (apply && saved != null)
+            if (apply && saved?.Id == plan.Id && state.Current(now)?.Kind != "Trial")
             {
                 shop.PlanSnapshotJson = JsonSerializer.Serialize(saved with { Limits = Increase(saved.Limits, plan.Limits) });
                 shop.Touch(now);
             }
-            var message = saved == null ? "Free plan settings have changed. Existing records are preserved."
+            var message = plan.Id == "free" ? "Free plan settings have changed. Existing records are preserved."
                 : "Plan settings have changed. Paid terms are protected through the purchased period. Review the next renewal.";
             db.Notifications.Add(PlanUsage.Notice(shop.Id, shop.CreatedByUserId, message, now));
         }

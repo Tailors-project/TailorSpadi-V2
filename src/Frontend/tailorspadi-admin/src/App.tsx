@@ -1,3 +1,4 @@
+import { Subscriptions } from './Subscriptions';
 import { Plans } from './Plans';
 import { Accounts, AcceptInvitation } from './Accounts';
 import { BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
@@ -65,6 +66,7 @@ function AdminPage() {
       <nav className="admin-fields" aria-label="Management">
         <Link to="/admin">Dashboard</Link>
         <Link to="/admin/businesses">Business directory</Link>
+        {managePlans && <Link to="/admin/subscriptions">Subscription payments</Link>}
         {managePlans && <Link to="/admin/plans">Subscription plans</Link>}
         {data.support && <Link to="/admin/support">Support requests ({data.support.pending})</Link>}
         {superAdmin && <>
@@ -76,7 +78,8 @@ function AdminPage() {
       <Routes>
         <Route index element={<Dashboard data={data} />} />
         <Route path="businesses" element={<Directory />} />
-        <Route path="businesses/:id" element={<BusinessProfile support={!!data.support} />} />
+        <Route path="businesses/:id" element={<BusinessProfile support={!!data.support} billing={managePlans} />} />
+        {managePlans && <Route path="subscriptions" element={<Subscriptions />} />}
         {managePlans && <Route path="plans" element={<Plans />} />}
         {data.support && <Route path="support" element={<Support admin />} />}
         {superAdmin && <>

@@ -19,6 +19,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
     public DbSet<SupportGrant> SupportGrants => Set<SupportGrant>();
     public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
+    public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
     public DbSet<PlanCatalog> PlanCatalogs => Set<PlanCatalog>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
@@ -53,6 +54,12 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
         modelBuilder.Entity<PlanCatalog>().Property(row => row.Id).ValueGeneratedNever();
         modelBuilder.Entity<PlanCatalog>().Property(row => row.Revision).IsConcurrencyToken();
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.SubscriptionDueUtc);
+        var payments = modelBuilder.Entity<SubscriptionPayment>();
+        payments.HasQueryFilter(p => p.TenantId == CurrentTenantId);
+        payments.HasIndex(p => p.Reference).IsUnique().HasFilter("\"Rejection\" IS NULL");
+        payments.HasIndex(p => new { p.TenantId, p.SubmittedAtUtc });
+        payments.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
         var tickets = modelBuilder.Entity<SupportTicket>();
         tickets.HasIndex(row => row.Reference).IsUnique();
         tickets.HasIndex(row => new { row.TenantId, row.UpdatedAtUtc });

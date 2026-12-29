@@ -7,6 +7,8 @@ public sealed class Tenant
 
     public Guid Id { get; set; }
     // Purchased terms stay fixed for the full period, independently of catalog edits.
+    public string? SubscriptionJson { get; set; }
+    public DateTime? SubscriptionDueUtc { get; set; }
     public string? PlanSnapshotJson { get; set; }
     public DateTime? PlanEndsAtUtc { get; set; }
     public long LogoBytes { get; set; }

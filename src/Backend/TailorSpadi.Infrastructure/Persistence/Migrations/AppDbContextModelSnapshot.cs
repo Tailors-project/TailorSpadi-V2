@@ -1229,6 +1229,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<int>("Id")
                         .HasColumnType("integer");
 
+                    b.Property<string>("AccountsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<DateTime?>("ActivatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1250,6 +1254,72 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasKey("Id");
 
                     b.ToTable("PlanCatalogs");
+                });
+
+            modelBuilder.Entity("TailorSpadi.Domain.Tenancy.SubscriptionPayment", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Amount")
+                        .HasColumnType("numeric");
+
+                    b.Property<string>("BankJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Kind")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<int>("Months")
+                        .HasColumnType("integer");
+
+                    b.Property<Guid?>("PreviousPeriod")
+                        .HasColumnType("uuid");
+
+                    b.Property<decimal>("Price")
+                        .HasColumnType("numeric");
+
+                    b.Property<byte[]>("Proof")
+                        .HasColumnType("bytea");
+
+                    b.Property<string>("ProofType")
+                        .HasColumnType("text");
+
+                    b.Property<string>("Reference")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<string>("Rejection")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ReviewedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid?>("ReviewedBy")
+                        .HasColumnType("uuid");
+
+                    b.Property<DateTime>("SubmittedAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<Guid>("TenantId")
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("TermsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Reference")
+                        .IsUnique()
+                        .HasFilter("\"Rejection\" IS NULL");
+
+                    b.HasIndex("TenantId", "SubmittedAtUtc");
+
+                    b.ToTable("SubscriptionPayments");
                 });
 
             modelBuilder.Entity("TailorSpadi.Domain.Tenancy.Tenant", b =>
@@ -1382,6 +1452,12 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .HasMaxLength(63)
                         .HasColumnType("character varying(63)");
 
+                    b.Property<DateTime?>("SubscriptionDueUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SubscriptionJson")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1399,6 +1475,8 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
                     b.HasIndex("Subdomain")
                         .IsUnique();
+
+                    b.HasIndex("SubscriptionDueUtc");
 
                     b.ToTable("Tenants", (string)null);
                 });
@@ -1605,6 +1683,15 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.HasOne("TailorSpadi.Domain.Identity.User", null)
                         .WithMany()
                         .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TailorSpadi.Domain.Tenancy.SubscriptionPayment", b =>
+                {
+                    b.HasOne("TailorSpadi.Domain.Tenancy.Tenant", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId")
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
                 });

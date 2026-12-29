@@ -8,7 +8,7 @@ using TailorSpadi.Domain.Tenancy;
 namespace TailorSpadi.Application.Features.Identity;
 
 public sealed record DirectoryFilter(string? Search, string? Status, string? Country, string? State,
-    DateOnly? Registered, bool? Complete, int? Page);
+    DateOnly? Registered, bool? Complete, int? Page, string? Plan = null, string? SubscriptionStatus = null);
 
 public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimeProvider clock, BusinessTime time, IFileStorage files)
 {
@@ -84,8 +84,50 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
             Active = await db.SupportGrants.CountAsync(g => g.ClosedAtUtc == null && g.ExpiresAtUtc > now &&
                 (role == AdminRole.Super || g.AdministratorId == caller.Id), ct)
         } : null;
-        return new { Role = role.ToString(), businesses, activity, failedEmails, support,
+        var subscriptions = role is AdminRole.Super or AdminRole.Subscription ? await SubscriptionTotals(now, ct) : null;
+        return new { Role = role.ToString(), businesses, activity, failedEmails, support, subscriptions,
             Usage = role == AdminRole.Subscription ? null : await Usage(null, ct) };
+    }
+
+    private async Task<object?> SubscriptionTotals(DateTime now, CancellationToken ct)
+    {
+        if (!await db.PlanCatalogs.AnyAsync(c => c.ActivatedAtUtc <= now, ct))
+        {
+            return null;
+        }
+        var records = db.Tenants.Where(t => t.SubscriptionJson != null).Select(t => t.SubscriptionJson);
+        int paid = 0, trials = 0, expiring = 0, expired = 0;
+        var reversed = new List<Guid>();
+        await foreach (var json in records.AsAsyncEnumerable().WithCancellation(ct))
+        {
+            var state = Subscription.Read(json);
+            reversed.AddRange(state.Reversals.Select(r => r.PaymentId));
+            var period = state.Current(now);
+            if (period == null)
+            {
+                if (state.Periods.Any(p => p.End <= now && state.Valid(p)))
+                {
+                    expired++;
+                }
+                continue;
+            }
+            if (period.Kind == "Trial")
+            {
+                trials++;
+            }
+            else if (period.Months > 0)
+            {
+                paid++;
+            }
+            if (period.End <= now.AddDays(14) && !state.Upcoming(now).Any())
+            {
+                expiring++;
+            }
+        }
+        var payments = db.SubscriptionPayments.IgnoreQueryFilters().Where(p => p.Rejection == null);
+        var received = await payments.Where(p => p.ReviewedAtUtc != null && !reversed.Contains(p.Id)).SumAsync(p => p.Amount, ct);
+        var pending = await payments.Where(p => p.ReviewedAtUtc == null).SumAsync(p => p.Amount, ct);
+        return new { paid, trials, expiring, expired, received, pending };
     }
 
     public async Task<object> Search(DirectoryFilter filter, CancellationToken ct)
@@ -131,12 +173,31 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
             var (start, end) = time.GetUtcDayBounds(day);
             query = query.Where(x => x.shop.CreatedAtUtc >= start && x.shop.CreatedAtUtc < end);
         }
+        var catalog = await db.PlanCatalogs.AsNoTracking().SingleOrDefaultAsync(ct);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var available = catalog != null && catalog.ActivatedAtUtc <= now ? catalog.Plans() : [];
+        if (!string.IsNullOrEmpty(filter.Plan) || !string.IsNullOrEmpty(filter.SubscriptionStatus))
+        {
+            var candidates = await query.Where(x => x.shop.Status != TenantStatus.Onboarding)
+                .Select(x => new { x.shop.Id, x.shop.SubscriptionJson }).ToListAsync(ct);
+            var matches = candidates.Where(row =>
+            {
+                var state = Subscription.Read(row.SubscriptionJson);
+                var period = state.Current(now);
+                var status = period?.Kind == "Trial" ? "Trial" : period?.Months > 0 ? "Paid" :
+                    period != null ? "Complimentary" : state.Periods.Any(p => p.End <= now && state.Valid(p)) ? "Expired" : "Free";
+                return available.Length > 0 && (string.IsNullOrEmpty(filter.Plan) || (period?.Terms.Id ?? "free") == filter.Plan)
+                    && (string.IsNullOrEmpty(filter.SubscriptionStatus) || status == filter.SubscriptionStatus ||
+                        filter.SubscriptionStatus == "Pending" && state.Pending != null);
+            }).Select(row => row.Id).ToArray();
+            query = query.Where(x => matches.Contains(x.shop.Id));
+        }
         int page = Math.Clamp(filter.Page ?? 1, 1, 1000000);
         var rows = await query.OrderByDescending(x => x.shop.CreatedAtUtc).ThenBy(x => x.shop.Id)
             .Skip((page - 1) * 20).Take(20).Select(x => new { x.shop.Id, x.shop.BusinessName,
                 Owner = x.owner.FirstName + " " + x.owner.LastName, x.shop.Subdomain, x.shop.CreatedAtUtc,
                 Status = x.shop.Status.ToString(), x.shop.State, x.shop.Country }).ToListAsync(ct);
-        return new { rows, page, Total = await query.CountAsync(ct) };
+        return new { rows, page, Plans = available.Select(p => new { p.Id, p.Name }), Total = await query.CountAsync(ct) };
     }
 
     public async Task<object> Profile(Guid id, CancellationToken ct)

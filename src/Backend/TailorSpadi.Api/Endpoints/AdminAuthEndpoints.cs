@@ -44,6 +44,18 @@ public static class AdminAuthEndpoints
             Results.Ok(await mediator.Send(input, ct))).RequireRateLimiting(RateLimitPolicies.Register);
 
         var admin = endpoints.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthPolicies.PlatformAdmin);
+        admin.MapGet("/subscriptions", (string? search, int? page, Billing billing, CancellationToken ct) =>
+            billing.Directory(search, page, ct));
+        admin.MapPut("/subscriptions/bank", (BankChange input, Billing billing, CancellationToken ct) =>
+            billing.SaveBank(input, ct)).RequireAuthorization(AuthPolicies.SuperAdmin);
+        admin.MapGet("/subscriptions/{id:guid}", (Guid id, Billing billing, CancellationToken ct) => billing.Read(id, ct));
+        admin.MapGet("/subscriptions/proof/{id:guid}", (Guid id, Billing billing, CancellationToken ct) => billing.Proof(id, ct));
+        admin.MapPost("/subscriptions/{id:guid}", (Guid id, BillingAction input, Billing billing, CancellationToken ct) =>
+            billing.Change(id, input, ct));
+        var owner = endpoints.MapGroup("/api/backoffice/subscription").RequireAuthorization(AuthPolicies.TenantBackoffice);
+        owner.MapGet("/billing", (Billing billing, CancellationToken ct) => billing.Read(null, ct));
+        owner.MapPost("/billing", (BillingAction input, Billing billing, CancellationToken ct) => billing.Change(null, input, ct))
+            .WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(OnboardingEndpoints.RequestSizeLimitBytes));
         admin.MapGet("/plans", (PlanManagement plans, CancellationToken ct) => plans.Read(ct));
         admin.MapPut("/plans", (PlanChange input, PlanManagement plans, CancellationToken ct) => plans.Change(input, ct));
         endpoints.MapGet("/api/backoffice/subscription", (PlanManagement plans, CancellationToken ct) => plans.Business(ct))

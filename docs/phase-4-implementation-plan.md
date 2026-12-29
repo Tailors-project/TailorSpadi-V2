@@ -231,4 +231,39 @@ Storage includes processed file sizes and embedded images. Changes to plan limit
 
 The 16-test PostgreSQL run passed. A follow-up run passed both the updated plan limit test and the existing catalog publication test. The frontend suite passed 111 tests. All production builds passed with existing bundle size and SignalR warnings. The isolated browser test passed at 11 simulated widths from 320 to 1920 pixels before the final upgrade link and photo editor changes. Those UI changes passed the backoffice build. Active subscription screens and physical devices still need walkthroughs at launch rehearsal.
 
-Stage 10 connects these rules to manual subscription payment approval, trials, expiry and renewal. Stage 11 adds commercial activation and the independent review of stages 9 through 11. Production sign-off remains open.
+## Stage 10. Manual subscription payments and lifecycle
+
+Owners transfer money through their bank. TailorSpadi records the reference, optional receipt, receiving account, selected price and terms. A Super Admin or Subscription Admin checks the bank statement and approves or rejects the submission. Customer payment tracking remains separate. Reversals and cancellations do not move money. Arrange any refund separately.
+
+The new schema does not activate subscriptions. Stage 11 supplies the commercial launch controls and complimentary access for eligible businesses. Before launch, Super Admins can set up bank accounts in **Subscription payments** and authorized administrators can configure prices under **Subscription plans**.
+
+### What to check
+
+Use an isolated activated test shop, fictional bank details and Mailpit. Use separate owner and administrator sessions. Never make a real transfer.
+
+1. As Super Admin, add a bank account and choose a primary account. Enable monthly pricing on Starter and Professional. Confirm an inactive account is hidden from the owner.
+2. As owner, open **Subscription**, review the free trial and start it. Check the dashboard countdown. Extend it as Subscription Admin with a reason. Verify the new expiry and activity record.
+3. Select a plan and billing period. Copy the receiving account, submit a unique test reference and optionally attach a receipt. The dashboard should show **Payment verification pending**. Current benefits should stay in place.
+4. In **Subscription payments**, open the pending business and compare the amount, reference, bank and proof. Change the bank details and confirm the submission still shows the original account. Reject with a reason, resubmit and approve. Check the owner history, inbox and Mailpit.
+5. Check the subscription dashboard totals and the plan and status filters in **Business directory**. A Subscription Admin can review payments. Only a Super Admin can edit accounts or preview and confirm a reversal.
+6. Approve an early renewal and change the plan price. Verify the upcoming period keeps its original terms. For an immediate upgrade, confirm the difference due and verify approval keeps the previous expiry.
+7. Schedule a change or cancellation, then withdraw it. Let a cancellation reach expiry and verify the shop returns to Free. Confirm existing records remain available.
+8. Preview a reversal and check which plan and upcoming periods remain. Confirm with a reason. Verify the original approval, linked reversal, access, subscription totals and owner notifications.
+
+### Timing and implementation choices
+
+- The subscription worker checks due records every minute. Trial reminders are due at 7, 3 and 1 day. Paid reminders are due at 14, 7, 3 and 1 day. Billing emails use TailorSpadi branding with a plain-text alternative and are independent of customer order email preferences.
+- An early renewal starts at the paid boundary. A pending renewal preserves the previous paid terms for up to three more days. Approval during grace uses the original boundary. After grace, approval starts a new period. Calendar months use the business time zone and clamp to the last valid day.
+- Immediate upgrades compare prices for the same billing duration. The calculation uses remaining business calendar days divided by total days in the period and rounds the price difference to the nearest kobo. A submitted amount is checked again on the server. An expired upgrade needs manual resolution.
+- One submission per business can await verification. Transfer references are unique across pending and approved payments. A rejected reference can be corrected and resubmitted. Proof accepts PNG, JPEG or WebP up to 2 MB.
+- A paid change at renewal still requires payment approval. A scheduled change can be withdrawn before payment submission. Approved prepaid periods retain their purchased terms. The administrator overview counts periods ending within 14 days without an approved successor as expiring.
+
+### Stage 10 verification
+
+Run `BillingTests` with PostgreSQL for date changes, trial reminders, role separation, payment review and reversals. Run `tests/browser/plans.spec.ts` before activation. Run `tests/browser/billing.spec.ts` with the isolated seeded admin, Mailpit, Starter monthly pricing and `E2E_BILLING=1` on an activated test fixture. Set `E2E_RESPONSIVE=1` for all 11 simulated widths.
+
+The database regression run passed 18 checks across billing, plans, platform administration and migrations. Seven focused billing tests passed after the final changes, including a new leap-year month-end, reminder and cancellation test. This covers 19 distinct database checks. Both affected frontend workspaces built successfully with existing bundle and SignalR warnings. All 111 frontend tests passed.
+
+The isolated browser checks passed before and after test activation. The walkthrough covered bank setup, trial start, submission, approval, reversal, restored trial access and a TailorSpadi HTML email in Mailpit. The layout checks used 11 simulated widths from 320 to 1920 pixels. The later dashboard totals and directory filters passed API and build checks. Their UI still needs a walkthrough. External delivery and physical devices remain unverified.
+
+The next independent backend and responsive UI reviews cover stages 9 through 11 together. Production sign-off remains open.

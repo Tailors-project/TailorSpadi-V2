@@ -35,6 +35,8 @@ public static class DependencyInjection
         services.AddScoped<SessionService>();
         services.AddScoped<AdminDirectory>();
         services.AddScoped<Features.Subscriptions.PlanManagement>();
+        services.AddScoped<Features.Subscriptions.SubscriptionLifecycle>();
+        services.AddScoped<Features.Subscriptions.Billing>();
         services.AddScoped<Features.Support.SupportAccess>();
         services.AddScoped<Features.Support.SupportTickets>();
         services.AddScoped<CatalogAccess>();

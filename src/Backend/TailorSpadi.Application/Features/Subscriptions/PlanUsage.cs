@@ -20,8 +20,8 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
             return null;
         }
         var period = await db.Tenants.AsNoTracking().Where(t => t.Id == tenant)
-            .Select(t => new { t.PlanSnapshotJson, t.PlanEndsAtUtc }).SingleAsync(ct);
-        return catalog.Effective(period.PlanSnapshotJson, period.PlanEndsAtUtc, now);
+            .Select(t => new { t.PlanSnapshotJson, t.PlanEndsAtUtc, Subscription = t.PlanEndsAtUtc <= now ? t.SubscriptionJson : null }).SingleAsync(ct);
+        return catalog.Effective(period.PlanSnapshotJson, period.PlanEndsAtUtc, now, period.Subscription);
     }
 
     public static async Task<PlanUsage> Read(IAppDbContext db, Guid tenant, BusinessTime time, DateTime now, CancellationToken ct)

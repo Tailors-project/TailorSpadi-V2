@@ -1,15 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Review } from './Subscriptions';
 import { Support, ProblemAlert, toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from './time';
 
 type Metrics = Record<string, number | null>;
 type Event = { action: string; createdAtUtc: string; actor?: string; previousValue?: string; newValue?: string };
-export type Overview = { role: string; businesses: Metrics; usage?: Metrics; activity?: Event[]; failedEmails?: number; support?: { pending: number; active: number } };
+export type Overview = { role: string; businesses: Metrics; subscriptions?: Metrics; usage?: Metrics; activity?: Event[]; failedEmails?: number; support?: { pending: number; active: number } };
 type Business = { id: string; businessName: string; status: string; owner: string; state: string; country: string; createdAtUtc: string };
 type Profile = { overview: Business & Record<string, string>; activity: Event[]; usage?: Metrics };
 
 const names: Record<string, string> = {
+  paid: 'Active paid subscriptions', trials: 'On trial', expiring: 'Expiring within 14 days', expired: 'Expired',
+  received: 'Payments received (NGN)', pending: 'Awaiting verification (NGN)',
   newThisMonth: 'New this month', incomplete: 'Incomplete onboarding', publishedStyles: 'Published styles',
   storageBytes: 'Storage used', ownerEmail: 'Owner email', ownerPhone: 'Owner phone', createdAtUtc: 'Registered',
   businessName: 'Business name', subdomain: 'Shop address',
@@ -37,6 +40,7 @@ export function Dashboard({ data }: { data: Overview }) {
     <h1>TailorSpadi Administration</h1>
     <h2>Business overview</h2>
     <MetricsList data={data.businesses} />
+    {data.subscriptions && <><h2>Subscription overview</h2><MetricsList data={data.subscriptions} /></>}
     {data.usage && <><h2>Platform usage</h2><MetricsList data={data.usage} /></>}
     {data.support && <>
       <h2>Support</h2>
@@ -56,7 +60,7 @@ export function Directory() {
   const [params, setParams] = useSearchParams();
   const query = useQuery({
     queryKey: ['businesses', params.toString()], gcTime: 0, staleTime: 0,
-    queryFn: async ({ signal }) => (await api.get<{ rows: Business[]; total: number; page: number }>(
+    queryFn: async ({ signal }) => (await api.get<{ rows: Business[]; plans?: { id: string; name: string }[]; total: number; page: number }>(
       '/admin/businesses', { params, signal })).data,
   });
   const data = query.data;
@@ -86,6 +90,16 @@ export function Directory() {
       <label>Onboarding<select className="form-select" name="complete" defaultValue={params.get('complete') ?? ''}>
         <option value="">Any stage</option><option value="true">Complete</option><option value="false">Incomplete</option>
       </select></label>
+      {!!data?.plans?.length && <>
+        <label>Subscription plan<select className="form-select" name="plan" defaultValue={params.get('plan') ?? ''}>
+          <option value="">All plans</option>
+          {data.plans.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
+        </select></label>
+        <label>Subscription status<select className="form-select" name="subscriptionStatus" defaultValue={params.get('subscriptionStatus') ?? ''}>
+          <option value="">All subscriptions</option>
+          {['Free', 'Trial', 'Paid', 'Complimentary', 'Pending', 'Expired'].map(s => <option key={s}>{s}</option>)}
+        </select></label>
+      </>}
       <label>Registration date<input className="form-control" type="date" name="registered" defaultValue={params.get('registered') ?? ''} /></label>
       <label>Country<input className="form-control" name="country" defaultValue={params.get('country') ?? ''} /></label>
       <label>State<input className="form-control" name="state" defaultValue={params.get('state') ?? ''} /></label>
@@ -105,7 +119,7 @@ export function Directory() {
   </>;
 }
 
-export function BusinessProfile({ support }: { support: boolean }) {
+export function BusinessProfile({ support, billing }: { support: boolean; billing: boolean }) {
   const { api } = useAuth();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -122,11 +136,12 @@ export function BusinessProfile({ support }: { support: boolean }) {
     {query.error ? <ProblemAlert message={toProblem(query.error).title} /> : !data ? <p>Loading business…</p> : <>
       <h1>{data.overview.businessName || data.overview.owner}</h1>
       <nav className="admin-fields" aria-label="Business profile">
-        {['Overview', ...(data.usage ? ['Usage'] : []), 'Activity', ...(support ? ['Support'] : [])].map(name =>
+        {['Overview', ...(billing ? ['Subscription'] : []), ...(data.usage ? ['Usage'] : []), 'Activity', ...(support ? ['Support'] : [])].map(name =>
           <button key={name} className={name === tab ? 'btn btn-primary' : 'btn btn-outline-secondary'}
             aria-pressed={name === tab} onClick={() => { filters.set('tab', name); setParams(filters); }}>{name}</button>)}
       </nav>
-      {tab === 'Support' && support && id ? <Support key={id} admin shop={id} /> : tab === 'Activity' ? <Activity items={data.activity} /> : tab === 'Usage' && data.usage ?
+      {tab === 'Subscription' && billing && id ? <Review id={id} back={() => setParams(filters)} /> :
+        tab === 'Support' && support && id ? <Support key={id} admin shop={id} /> : tab === 'Activity' ? <Activity items={data.activity} /> : tab === 'Usage' && data.usage ?
         <MetricsList data={data.usage} /> : <dl className="admin-metrics">
           {Object.entries(data.overview).map(([key, value]) => <div key={key}><dt>{label(key)}</dt>
             <dd>{key === 'createdAtUtc' ? formatBusinessTime(value) : value || '—'}</dd></div>)}
