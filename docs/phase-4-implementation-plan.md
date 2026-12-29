@@ -150,3 +150,30 @@ To verify, compare the dashboard with Reports for the same dates, open each figu
 Independent backend and UI reviews covered stages 4–6. Follow-up changes excluded ready garments from overdue counts, counted each dispatch once, preserved deposit requests, restored dashboard and task filters, and retained the last successful dashboard during transient failures. Access errors clear the figures.
 
 Local checks covered 159 backend unit tests, 18 staff, workshop and payment integration tests, 43 backoffice tests and the production backoffice build. Three integration cases ran again after fixes. Browser checks covered onboarding, staff access, the solo dashboard, workshop assignments and learner conversion. Responsive layout checks used 11 browser widths from 320 to 1920 pixels. Physical-device testing and production sign-off remain separate.
+
+## Stage 7. Platform administrators and directory
+
+This checkpoint covers decisions 64, 69–71 and the directory, privacy and dashboard features of 65, 72 and 73 that have data sources today. The support and subscription sections follow in stages 8–10. Stage 11 adds business status changes. The next independent review covers stages 7 and 8 together.
+
+| Access | Super Admin | Operations Admin | Support Admin | Subscription Admin |
+| --- | --- | --- | --- | --- |
+| Business counts, directory and owner contacts | Yes | Yes | Yes | Yes |
+| Aggregate usage, including local storage | Yes | Yes | Yes | No |
+| Administrator accounts, activity and failed email count | Yes | No | No | No |
+| Platform categories and style gallery | Yes | No | No | No |
+| Private business records through the directory | No | No | No | No |
+
+Apply the PlatformAdministration migration before starting the API. Existing platform administrators become Super Admins. The original seed creates only the first administrator. Invitations require an unused email address under the existing unique identity rule. Opening the emailed link and setting a password verifies the address. The link expires after 24 hours. Resending invalidates the old link. Deactivation is reversible and archiving is permanent. Changes to account access end existing sessions.
+
+Business registration dates use the original shop creation date. New registrations count completed shops created this business month. Customer counts combine active customer memberships and walk-ins across shops. Learners are counted separately from staff. Local storage totals cover catalog, staff and logo files. Providers without a byte meter show **Unavailable**. Failed email counts cover recorded SMTP failures and unavailable administrator delivery, without storing message content.
+
+### Stage 7 checks
+
+1. Open **Administration** as a Super Admin. Invite an Operations, Support or Subscription Admin using a new email. Verify the HTML and text message in Mailpit or use the development console link.
+2. Resend and try the old link. Confirm it fails. Use the new link to create a password. Verify the same link fails a second time.
+3. Sign in on the administrator page. Search for a shop by owner email, filter by status and open its profile. Check that returning restores the search and that private business records are absent.
+4. Check the permissions table with each role. Try opening the administrator accounts page directly with a delegated account.
+5. Keep a second session open. Change the role, deactivate, reactivate and archive the test account. Check that older sessions remain invalid and that administrator activity remains visible.
+6. Verify self-deactivation and self-archiving are blocked. With one active Super Admin, try to demote that account. The action must fail.
+
+Local verification passed 159 backend unit tests, 13 targeted PostgreSQL integration tests, seven administrator UI tests and two browser workflows. The production admin build passed with a bundle-size warning. The isolated browser check used a fresh database initialized from the generated migration script, local Mailpit and 11 simulated widths from 320 to 1920 pixels. The separate gallery regression used mocked API responses. Physical devices and external email delivery were outside this check.

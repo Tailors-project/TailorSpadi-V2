@@ -46,7 +46,7 @@ public sealed class SessionValidator(IAppDbContext db, ITenantContext tenantCont
 
         if (claims.Scope == AuthScope.Admin)
         {
-            return claims.Role == "PlatformAdmin" ? null : "admin-role";
+            return user.AdminRole is { } role && claims.Role == role.ToString() ? null : "admin-role";
         }
 
         if (claims.Scope == AuthScope.Platform)

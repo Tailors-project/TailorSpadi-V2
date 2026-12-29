@@ -4,5 +4,6 @@ public sealed record EmailMessage(string To, string Subject, string TextBody, st
 
 public interface IEmailSender
 {
+    bool IsConfigured => true;
     Task SendAsync(EmailMessage message, CancellationToken cancellationToken);
 }

@@ -33,6 +33,7 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
 
         services.AddScoped<SessionService>();
+        services.AddScoped<AdminDirectory>();
         services.AddScoped<CatalogAccess>();
         services.AddScoped<CatalogFiles>();
         services.AddScoped<SessionValidator>();

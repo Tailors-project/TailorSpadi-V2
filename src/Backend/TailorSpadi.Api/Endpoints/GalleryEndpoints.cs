@@ -19,7 +19,7 @@ public static class GalleryEndpoints
         endpoints.MapGet("/api/style-gallery/{id:guid}/image", async (Guid id, IMediator mediator, CancellationToken ct) =>
             Results.Bytes(await mediator.Send(new ReadGalleryImage(id), ct), "image/webp"));
 
-        var admin = endpoints.MapGroup("/api/admin/style-gallery").RequireAuthorization(AuthPolicies.PlatformAdmin);
+        var admin = endpoints.MapGroup("/api/admin/style-gallery").RequireAuthorization(AuthPolicies.SuperAdmin);
         admin.MapPost("/", async (HttpRequest request, IMediator mediator, IOptions<StorageOptions> storage, CancellationToken ct) =>
         {
             byte[] bytes = await LogoUpload.ReadAsync(request, storage.Value, ct)

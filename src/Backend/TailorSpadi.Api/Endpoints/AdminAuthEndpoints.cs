@@ -39,6 +39,21 @@ public static class AdminAuthEndpoints
                 Results.Ok(await mediator.Send(new GetMeQuery(), ct)))
             .RequireAuthorization(AuthPolicies.PlatformAdmin);
 
+        group.MapPost("/accept", async (AcceptAdmin input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(input, ct))).RequireRateLimiting(RateLimitPolicies.Register);
+
+        var admin = endpoints.MapGroup("/api/admin").WithTags("Admin").RequireAuthorization(AuthPolicies.PlatformAdmin);
+        admin.MapGet("/overview", async (AdminDirectory directory, CancellationToken ct) =>
+            Results.Ok(await directory.Overview(ct)));
+        admin.MapGet("/businesses", async ([AsParameters] DirectoryFilter filter, AdminDirectory directory, CancellationToken ct) =>
+            Results.Ok(await directory.Search(filter, ct)));
+        admin.MapGet("/businesses/{id:guid}", async (Guid id, AdminDirectory directory, CancellationToken ct) =>
+            Results.Ok(await directory.Profile(id, ct)));
+        var accounts = admin.MapGroup("/accounts").RequireAuthorization(AuthPolicies.SuperAdmin);
+        accounts.MapGet("/", async (AdminDirectory directory, CancellationToken ct) => Results.Ok(await directory.Accounts(ct)));
+        accounts.MapPost("/", async (ManageAdmin input, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(input, ct)));
+
         return endpoints;
     }
 }

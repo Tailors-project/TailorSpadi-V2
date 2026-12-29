@@ -17,6 +17,35 @@ public sealed class LocalFileStorage : IFileStorage
         _root = Path.GetFullPath(options.Value.Root);
     }
 
+    public long? BusinessBytes(Guid? tenant, CancellationToken ct)
+    {
+        long bytes = 0;
+        foreach (var area in new[] { "styles", "staff", "logos" })
+        {
+            var directory = new DirectoryInfo(Path.Combine(_root, area, tenant?.ToString("N") ?? ""));
+            if (!directory.Exists)
+            {
+                continue;
+            }
+            try
+            {
+                foreach (var file in directory.EnumerateFiles("*", SearchOption.AllDirectories))
+                {
+                    ct.ThrowIfCancellationRequested();
+                    if (file.Extension != ".tmp")
+                    {
+                        bytes += file.Length;
+                    }
+                }
+            }
+            catch (IOException)
+            {
+                return null;
+            }
+        }
+        return bytes;
+    }
+
     public async Task SaveAsync(string key, byte[] content, CancellationToken cancellationToken)
     {
         string path = ResolvePath(key);

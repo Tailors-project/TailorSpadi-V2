@@ -123,7 +123,7 @@ public sealed class SessionService(
         string? role = scope switch
         {
             AuthScope.Tenant => membership?.Role.ToString(),
-            AuthScope.Admin => "PlatformAdmin",
+            AuthScope.Admin => user.AdminRole?.ToString(),
             _ => null
         };
 

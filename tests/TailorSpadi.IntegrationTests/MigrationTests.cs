@@ -35,11 +35,20 @@ public sealed class MigrationTests(PostgresFixture postgres)
             LastName = "Okafor",
             CreatedAtUtc = DateTime.UtcNow
         };
-        db.Users.Add(existing);
-        await db.SaveChangesAsync();
+        // Seed the historical schema without referencing columns introduced by later migrations.
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO "Users" ("Id", "Email", "NormalizedEmail", "Phone", "FirstName", "LastName",
+                "PasswordHash", "SecurityStamp", "IsActive", "EmailConfirmed", "IsPlatformAdmin", "CreatedAtUtc", "FailedLoginCount")
+            VALUES ({existing.Id}, {existing.Email}, {existing.NormalizedEmail}, '', 'Ada', 'Okafor', '', {existing.SecurityStamp},
+                true, true, false, {existing.CreatedAtUtc}, 0),
+                ({Guid.NewGuid()}, 'seed@example.test', 'SEED@EXAMPLE.TEST', '', 'Platform', 'Admin', '', {User.NewSecurityStamp()},
+                true, true, true, {existing.CreatedAtUtc}, 0)
+            """);
 
         await db.Database.MigrateAsync();
         db.ChangeTracker.Clear();
+        Assert.Equal(AdminRole.Super, (await db.Users.SingleAsync(user => user.IsPlatformAdmin)).AdminRole);
+        Assert.Null((await db.Users.SingleAsync(user => user.Id == existing.Id)).AdminRole);
         Assert.Equal("Ada", (await db.Users.SingleAsync(user => user.Id == existing.Id)).FirstName);
         db.MeasurementProfiles.Add(new MeasurementProfile { UserId = existing.Id, Name = "Everyday" });
         await db.SaveChangesAsync();

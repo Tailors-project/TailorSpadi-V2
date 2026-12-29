@@ -25,7 +25,7 @@ public static class CategoryEndpoints
             return Results.NoContent();
         });
         var platform = endpoints.MapGroup("/api/admin/catalog/categories").WithTags("Platform categories")
-            .RequireAuthorization(AuthPolicies.PlatformAdmin);
+            .RequireAuthorization(AuthPolicies.SuperAdmin);
         platform.MapGet("/", (IMediator mediator, CancellationToken ct) =>
             mediator.Send(new ListPlatformCategories(), ct).AsTask());
         platform.MapPost("/", (CategoryInput input, IMediator mediator, CancellationToken ct) =>

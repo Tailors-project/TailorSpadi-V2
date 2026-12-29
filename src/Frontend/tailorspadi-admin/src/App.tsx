@@ -1,3 +1,5 @@
+import { Accounts, AcceptInvitation } from './Accounts';
+import { BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
 import { PlatformCategories } from './PlatformCategories';
 import { GalleryManager } from './GalleryManager';
 import { StyleForm } from 'tailorspadi-shared';
@@ -6,7 +8,7 @@ import { useForm } from 'react-hook-form';
 import { Link, Route, Routes, useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import {
-  AuthProvider, ProblemAlert, RedirectIfAuthenticated, RequireAuth, TextField, toProblem, useAuth, type SessionInfo,
+  AuthProvider, ProblemAlert, RedirectIfAuthenticated, RequireAuth, TextField, toProblem, useAuth,
 } from 'tailorspadi-shared';
 
 const PATHS = { refresh: '/admin/auth/refresh', login: '/admin/auth/login', logout: '/admin/auth/logout' };
@@ -44,25 +46,41 @@ function AdminLogin() {
 }
 
 function AdminPage() {
-  const { api, logout } = useAuth();
-  const me = useQuery({
-    queryKey: ['admin-me'],
-    queryFn: async () => (await api.get<SessionInfo>('/admin/auth/me')).data,
+  const { api, logout, session } = useAuth();
+  const summary = useQuery({
+    queryKey: ['admin-overview', session?.user.id], staleTime: 0, gcTime: 0, retry: false, refetchInterval: 60000,
+    queryFn: async ({ signal }) => (await api.get<Overview>('/admin/overview', { signal })).data,
   });
-
-  return (
-    <section className="placeholder-card p-4 p-md-5">
-      <p className="eyebrow">Platform administration</p>
-      <h1>TailorSpadi Administration</h1>
-      {me.data && <p className="lead mt-3">Signed in as {me.data.user.email}.</p>}
-      {me.isError && <p role="alert">{toProblem(me.error).title}</p>}
-      <nav className="admin-tasks" aria-label="Management">
-        <Link to="/admin/categories">Manage style categories</Link>
-        <Link to="/admin/style-gallery">Manage style gallery</Link>
-      </nav>
+  const data = summary.data;
+  const superAdmin = data?.role === 'Super';
+  return <section className="placeholder-card p-3 p-md-5 admin-console">
+    <div className="admin-fields">
+      <span className="me-auto">{session?.user.email}{data && ' / ' + data.role + ' Admin'}</span>
       <button className="btn btn-outline-secondary" onClick={() => void logout()}>Sign out</button>
-    </section>
-  );
+    </div>
+    {summary.error ? <ProblemAlert message={toProblem(summary.error).title} /> : !data ? <p>Loading administration...</p> : <>
+      <nav className="admin-fields" aria-label="Management">
+        <Link to="/admin">Dashboard</Link>
+        <Link to="/admin/businesses">Business directory</Link>
+        {superAdmin && <>
+          <Link to="/admin/accounts">Administrators</Link>
+          <Link to="/admin/categories">Manage style categories</Link>
+          <Link to="/admin/style-gallery">Manage style gallery</Link>
+        </>}
+      </nav>
+      <Routes>
+        <Route index element={<Dashboard data={data} />} />
+        <Route path="businesses" element={<Directory />} />
+        <Route path="businesses/:id" element={<BusinessProfile />} />
+        {superAdmin && <>
+          <Route path="accounts" element={<Accounts />} />
+          <Route path="categories" element={<PlatformCategories />} />
+          <Route path="style-gallery" element={<GalleryManager />} />
+        </>}
+        <Route path="*" element={<p role="alert">This page is unavailable.</p>} />
+      </Routes>
+    </>}
+  </section>;
 }
 
 export function App() {
@@ -75,14 +93,13 @@ export function App() {
       </header>
       <main className="container py-5">
         <Routes>
+          <Route path="/admin/accept" element={<AcceptInvitation />} />
           <Route element={<RedirectIfAuthenticated scope="admin" to="/admin" />}>
             <Route path="/admin/login" element={<AdminLogin />} />
           </Route>
           <Route element={<RequireAuth scope="admin" roles={['PlatformAdmin']} loginPath="/admin/login" />}>
             <Route path="/" element={<AdminPage />} />
-            <Route path="/admin" element={<AdminPage />} />
-            <Route path="/admin/categories" element={<PlatformCategories />} />
-            <Route path="/admin/style-gallery" element={<GalleryManager />} />
+            <Route path="/admin/*" element={<AdminPage />} />
           </Route>
           <Route path="*" element={<section><h1>Page not found</h1><Link className="page-action page-back" to="/admin">Return to administration</Link></section>} />
         </Routes>

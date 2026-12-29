@@ -55,6 +55,7 @@ test('admin can preview a file and publish its caption and position', async ({ p
   await page.route('**/api/admin/auth/refresh', route => route.fulfill({
     json: { accessToken: 'test', session: { scope: 'admin', role: 'PlatformAdmin', user: { email: 'admin@example.test' } } },
   }));
+  await page.route('**/api/admin/overview', route => route.fulfill({ json: { role: 'Super', businesses: {} } }));
   await page.route('**/api/style-gallery', route => route.fulfill({ json: published ? [slide] : [] }));
   await page.route('**/api/admin/style-gallery', async route => {
     const body = route.request().postDataBuffer()!.toString('latin1');

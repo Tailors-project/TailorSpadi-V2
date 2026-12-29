@@ -4,6 +4,7 @@ using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using TailorSpadi.Application.Abstractions;
+using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Options;
 using TailorSpadi.Application.Security;
 using TailorSpadi.Domain.Identity;
@@ -38,8 +39,9 @@ public sealed class AdminSeedHostedService(
             var db = scope.ServiceProvider.GetRequiredService<IAppDbContext>();
             var passwords = scope.ServiceProvider.GetRequiredService<IPasswordService>();
 
+            await using var transaction = await db.LockAdministratorsAsync(cancellationToken);
             string normalized = User.NormalizeEmail(seed.Email);
-            if (await db.Users.AnyAsync(user => user.NormalizedEmail == normalized, cancellationToken))
+            if (await db.Users.AnyAsync(user => user.IsPlatformAdmin || user.NormalizedEmail == normalized, cancellationToken))
             {
                 logger.LogInformation("Platform administrator seed skipped: the account already exists.");
                 return;
@@ -53,12 +55,15 @@ public sealed class AdminSeedHostedService(
                 FirstName = seed.FirstName,
                 LastName = seed.LastName,
                 IsPlatformAdmin = true,
+                AdminRole = AdminRole.Super,
                 EmailConfirmed = true,
                 CreatedAtUtc = clock.GetUtcNow().UtcDateTime
             };
             admin.PasswordHash = passwords.Hash(admin, seed.Password);
             db.Users.Add(admin);
+            db.Audit(clock, "admin.seed", admin.Id, null, recordId: admin.Id);
             await db.SaveChangesAsync(cancellationToken);
+            await transaction.CommitAsync(cancellationToken);
             logger.LogInformation("Platform administrator account created.");
         }
         catch (Exception exception) when (exception is not OperationCanceledException)

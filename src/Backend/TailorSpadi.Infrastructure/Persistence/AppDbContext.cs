@@ -15,6 +15,7 @@ namespace TailorSpadi.Infrastructure.Persistence;
 public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock)
     : DbContext(options), IAppDbContext
 {
+    public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
     public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
@@ -46,6 +47,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<AdminInvitation>().HasIndex(row => row.NormalizedEmail)
+            .IsUnique().HasFilter("\"ClosedAtUtc\" IS NULL");
         modelBuilder.Entity<StaffInvitation>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
         modelBuilder.Entity<StaffEmployment>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogStyle>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
@@ -69,6 +72,22 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     {
         EnforceTenantWrites();
         return base.SaveChanges(acceptAllChangesOnSuccess);
+    }
+
+    // Serialize admin changes so concurrent demotions cannot remove the last Super Admin.
+    public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct)
+    {
+        var transaction = await Database.BeginTransactionAsync(ct);
+        try
+        {
+            await Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(472907)", ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockOnboardingAsync(
