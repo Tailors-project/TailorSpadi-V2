@@ -50,7 +50,9 @@ test('commercial activation, suspension, appeal and voluntary closure', async ({
       await panel.locator('textarea').fill('QA business review');
       if (label.startsWith('Permanently')) await panel.getByRole('checkbox').check();
       await expectFitsViewport(admin);
+      const response = admin.waitForResponse(result => result.request().method() === 'POST' && result.url().endsWith('/controls'));
       await panel.getByRole('button', { name: label }).click();
+      expect((await response).ok()).toBeTruthy();
       await expect(panel).toHaveCount(0);
     }
     await act('Suspend business');

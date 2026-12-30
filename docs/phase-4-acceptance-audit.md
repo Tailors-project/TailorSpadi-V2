@@ -1,17 +1,39 @@
 # Phase 4 acceptance audit
 
-**Hold production sign-off.** This review uses the [121 agreed product decisions](phase-4-requirements.md) and the [implementation plan](phase-4-implementation-plan.md). Independent backend and mobile UI reviewers assessed commit `b7b7f93`. The table includes subsequent corrections and identifies the evidence for each decision.
+**Ready for QA sign-off review. Production approval remains open.** All 121 original decisions have implementation evidence. The six gaps from Stage 12 have been revisited against 15 additional decisions. Independent reviewers inspected the backend and responsive UI. Their corrections are included in `1a17a90` and `03a618a`. See the [requirements](phase-4-requirements.md) and [implementation plan](phase-4-implementation-plan.md).
 
 **Reviewed** means the reviewers found implementation or test evidence. It does not mean every scenario passed a live test. **Partial** identifies missing behaviour or a check that still needs evidence. A passing automated test never overrides a known functional gap.
 
-## Release decisions
+## Stage 13 release review
 
-The review covers 121 decisions. Of these, 115 have implementation evidence without a known outstanding product gap and six are partial. The six partial decisions are 16, 17, 20, 99, 115 and 120.
+The Stage 12 baseline was 115 reviewed and six partial. Stage 13 adds [15 clarifications](phase-4-requirements.md#stage-13-clarifications) to those 121 decisions. The table groups related decisions by verification area. Use the [QA walkthrough](phase-4-testing-guide.md) for operational checks. Before production approval, obtain a clean uninterrupted regression run on the release candidate and complete the remaining QA checks for delivery, photo retention and storage recovery.
 
-- **Staff self-service and invitations (16, 17, 20).** Add personal name editing, verified email changes and an optional personal photograph. Copy the work phone and photo only when requested at acceptance. Check that later changes stay separate.
-- **Usage (99).** Reconcile byte counts for pre-existing files and verify quota boundaries on a migrated shop. No production data was provided.
-- **Regional settings (115).** Date calculations in some web screens still assume Lagos. Keep the time zone at Africa/Lagos until all clients and reports use the same configured time zone. Country and currency remain limited to Nigeria and NGN.
-- **Plan restrictions (120).** Show an upgrade option to the owner before they attempt an excluded action. Verify that the employee view hides it.
+| Decisions | Implementation evidence | Verification scope |
+| --- | --- | --- |
+| 16, C1–C2 | PersonalAccount and CustomerService update the shared identity. Verified changes rotate the security stamp and revoke refresh sessions and reset links. | StaffTests exercises the old and new addresses, wrong password, duplicate address, code binding, session rejection, owner notice and updated staff directory. Check historical receipts and delivery failures separately. |
+| 17, 20, C3–C6 | PersonalProfile is private. RespondToInvitation copies photo bytes into independent employment storage. StaffPhoto supports later changes. Photos are excluded from PlanUsage and PlanEnforcement. | StaffTests covers copying and independent upload. Browser invitation test previews a different photo. Inspect retained former-staff records and size limits in QA. |
+| 99, C7–C8 | StorageReview streams orders and designs, checks logo and catalogue data, preserves unavailable files and exposes one unresolved issue per file. StorageWorker checks hourly for daily work. | PlanTests covers missing files, retry, durable sizes, correction and resolution. Super Admin receives an in-app warning. No production data was available. |
+| 115, C9–C10 | BusinessTime, regional.ts, PlatformSettings and StaffMail share the platform zone. Nigeria and NGN remain fixed. | regional.test.ts checks year rollover, date-only values and currency. PlanTests checks a transaction across local midnight in the dashboard, report and subscription, including the UTC record and zone-change audit. Payments.test.tsx verifies the printed receipt for the same UTC instant in both zones. |
+| 120, C11–C12, C15 | StudioSidebar, Subscription, Billing and Support present qualifying offers, trial eligibility and a prefilled support subject. The backend retains manual approval. | The mobile billing test covers the unpriced-plan support subject, lock prompt, comparison, trial, manual payment and reversal. StudioSidebar.test.tsx verifies hidden actions for employees and learners. |
+| 120, C13–C14 | PlanEnforcement stores the highest warning by plan, resource, limit and applicable local month. A notification is queued for email only at the limit. | PlanTests covers collapsed thresholds, the 75% boundary and monthly counts. Verify inbox and email delivery together. |
+
+### Independent review
+
+The backend reviewer identified duplicate storage after accepting a quote, global locking and excessive memory use during reconciliation, missing recalculation after corrections, and notification cancellation on disconnect. The UI reviewer identified renewal pricing being displayed as the immediate upgrade, owner-only links in read-only views and mobile menu focus on same-page navigation. Commit `1a17a90` includes corrections. The UI reviewer verified the three fixes on reinspection. Backend reinspection confirmed the storage and alert fixes and identified a remaining shared mail timeout. Account-change email now uses independent bounded sends after commit. A persistent retry queue for these particular emails is not implemented.
+
+### Stage 13 verification
+
+| Check | Result and limits |
+| --- | --- |
+| Backend unit tests | 159 passed after the final review corrections. |
+| Database and API tests | The full run passed 152 of 153. Registration returned an internal server error during the refresh-origin test. A concurrent control run also reported two Npgsql disposal errors. A subsequent focused run passed all 12, including every failure, both new time-zone checks, identity mail cancellation and storage reconciliation. All 155 distinct cases have passing evidence across runs. The full suite has not passed in one uninterrupted run on the final code. |
+| Web tests | 116 passed in one run across the four workspaces. |
+| Web builds | Admin, backoffice and storefront production builds passed. Existing large-bundle and SignalR annotation warnings remain. |
+| Browser scenarios | 31 distinct scenarios passed across runs. The initial pre-activation run passed 20 of 28. Five exact price checks expected whole naira, two staff checks used an outdated selector and a measurement save timed out. Nine focused reruns passed, including the learner flow. The personal profile walkthrough passed separately. |
+| Commercial workflows | Activation, suspension, appeal, reactivation and closure passed after retries. One run stalled on suspension and another failed while opening admin settings. The billing walkthrough passed with a fictional transfer, manual approval and reversal. |
+| Device and email scope | Edge browser emulation and viewport checks from 320 to 1920 px where the responsive helper runs. Local Mailpit only. No physical devices, real transactions, production data or external SMTP delivery. |
+
+## Stage 12 baseline
 
 ## Changes during acceptance
 
@@ -68,11 +90,11 @@ Before release, close the six partial decisions and repeat the full suite on the
 | 13 | Personal business membership page | Reviewed | MyMembership filters by the current platform account and open employment, returning business, logo, roles, status and joined date even after deactivation. |
 | 14 | Rehiring a former employee | Reviewed | RespondToInvitation creates a new employment with the original staff ID and the new invitation’s roles, leaving historical grants behind. |
 | 15 | Staff profile information | Reviewed | StaffProfile combines identity and employment metadata. StaffEndpoints maps staff photo handlers and StaffMemberships limits access to sensitive fields. |
-| 16 | Staff profile access and self-service | Partial | StaffMemberships protects internal notes and emergency contacts. Personal name editing and verified email changes are missing, as noted in phase-4-implementation-plan.md line 65. |
-| 17 | Personal account and staff profile | Partial | Membership.tsx copies the personal phone once. StaffPhoto stores work photos separately but a personal photo cannot be copied at acceptance. |
+| 16 | Staff profile access and self-service | Reviewed | PersonalAccount and CustomerService share name and email changes. StaffTests covers identity continuity and access revocation. |
+| 17 | Personal account and staff profile | Reviewed | PersonalProfile and RespondToInvitation support optional independent personal and work photos. |
 | 18 | Staff IDs | Reviewed | RespondToInvitation reuses the prior shop and user StaffId or increments LastStaffNumber with four-digit formatting. |
 | 19 | Permanent staff ID prefix | Reviewed | RespondToInvitation initializes Tenant.StaffPrefix only once and reuses it after renames. |
-| 20 | Invitation and acceptance fields | Partial | StaffInvitations and RespondToInvitation validate roles, email, employment type and work phone. Staff photo upload is available only after joining. |
+| 20 | Invitation and acceptance fields | Reviewed | Invitation acceptance supports copy, upload and skip with preview in Membership.tsx. |
 | 21 | Invitations from multiple businesses | Reviewed | CancellationAndAcceptingAnotherBusinessCloseOutstandingLinks covers competing invitations. RespondToInvitation closes other pending invitations after acceptance. |
 | 22 | Duplicate invitations within a business | Reviewed | StaffInvitations checks current and expired invitations and existing active or deactivated memberships before issuing a new invitation. |
 | 23 | Learners and apprentices | Reviewed | StaffRole.Valid restricts apprentices to Learner. Training stores plan, skills and status. StaffMemberships handles suspension and withdrawal. |
@@ -176,7 +198,7 @@ Before release, close the six partial decisions and repeat the full suite on the
 | 96 | Initial monthly order and quotation allowances | Reviewed | PlanCatalog.cs seeds monthly order and quotation pairs 20/5, 100/50, 500/200 and configurable Enterprise limits. |
 | 97 | When plan changes take effect | Reviewed | PlanManagement.cs NotifySubscribers preserves purchased terms and selectively increases allowances. Plans.tsx exposes opt-in. |
 | 98 | Initial published style and photo allowances | Reviewed | PlanCatalog.cs seeds style/photo pairs 10/3, 50/5 and 200/8. PlanTests.cs covers unpublishing. |
-| 99 | Initial storage allowances per business | Partial | PlanCatalog seeds the storage limits. Reconcile older media whose stored size is zero before using quotas on an existing installation. |
+| 99 | Initial storage allowances per business | Reviewed | StorageReview and PlanUsage cover legacy byte counts, missing records and exclusion of staff and personal photos. |
 | 100 | Storage optimization and enforcement | Reviewed | Subscription.tsx shows used and remaining storage and upgrade path. PlanTests.cs covers excess uploads and PlanEnforcement.cs handles warnings. |
 | 101 | Unlimited customer records by default | Reviewed | PlanCatalog.cs defaults customer limits to null. Plans.tsx allows setting an explicit maximum. |
 | 102 | Default features by subscription plan | Reviewed | PlanCatalog.cs defines core, team and full feature sets. Subscription.tsx shows the comparison. |
@@ -202,10 +224,10 @@ Before release, close the six partial decisions and repeat the full suite on the
 
 | Decision | Product rule | Status | Evidence and remaining checks |
 | --- | --- | --- | --- |
-| 115 | Centralized platform settings and tailor-branded email | Partial | PlatformSettings validates Nigeria and NGN only. BusinessTime accepts a new time zone while several web date helpers still use Africa/Lagos. Check receipt dates and daily limits across midnight. Mailpit verifies local HTML only. |
+| 115 | Centralized platform settings and tailor-branded email | Reviewed | The midnight test verifies report and dashboard dates, local monthly order count, audit and UTC persistence. Payments.test.tsx checks receipt dates. Mailpit verifies local HTML only. |
 | 116 | Initial free trial plan | Reviewed | PlanCatalog.cs sets the initial trial to Starter for 30 days. PlatformSettings.tsx separately describes complimentary Professional access. |
 | 117 | Prepaid renewals and plan changes | Reviewed | Billing stores approved plan terms. ReversingCurrentPaymentPreservesPrepaidRenewalAndPreventsOverlap checks that the next period starts at the original prepaid end. |
 | 118 | Permanent business deactivation and voluntary closure | Reviewed | BusinessControls.tsx separates closure from suspension with confirmation. ControlTests.cs covers Super Admin approval and address reservation. |
 | 119 | Review outstanding obligations before closure | Reviewed | BusinessControls.tsx shows pending work and balances, disables premature requests and requires explicit override for blocked closure. |
-| 120 | Subscription restrictions and staff permissions | Partial | PlanUsage and WorkBoard restrict employee actions. Workspaces.tsx only offers an upgrade after some owner actions fail. Show unavailable tools with Upgrade plan before submitting. |
+| 120 | Subscription restrictions and staff permissions | Reviewed | Billing walkthrough covers locks, plan comparison, support, trial and manual payment. Staff visibility tests cover employees and learners. PlanTests checks threshold and queue behaviour. |
 | 121 | Controlled rollout and commercial activation | Reviewed | ControlTests passed empty launch and repeated activation. PhaseFourUpgradeTests passed a repeated upgrade with fictional Phase 3 records. Rehearse on a protected copy if production records exist at deployment. |

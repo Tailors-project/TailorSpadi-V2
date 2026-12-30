@@ -305,3 +305,14 @@ Use [C1–C15](phase-4-requirements.md#stage-13-clarifications) alongside the or
 | 13D | Premium access, upgrades and usage alerts (C11–C15) |
 | 13E | Independent backend and responsive UI reviews, fixes and repeat checks |
 | 13F | Regression tests, mobile walkthrough and acceptance audit against both sets of decisions |
+
+### Implementation record
+
+- 13A (`74e4d17`) adds account editing, verification, independent photos and the PersonalProfiles migration.
+- 13B (`9f2460c`) adds the StorageVerification migration, the daily check, Super Admin retry and a shared storage total. Only referenced business media count. Accepted designs use the order copy.
+- 13C (`81f6c88`) shares formatting and uses the platform time zone. Keep the zone as an IANA identifier supported by the browser and server.
+- 13D and review corrections (`1a17a90`) add the UsageAlerts migration, thresholds, locked feature explanations and qualifying offers. Paid access continues to require manual review.
+- 13E (`03a618a`) isolates each account notification timeout and converts optional local suspension deadlines through BusinessTime.
+- 13F uses the [acceptance audit](phase-4-acceptance-audit.md) and [QA guide](phase-4-testing-guide.md). Preserve the Stage 12 evidence separately from current results.
+
+Apply all three migrations in order before starting the updated API. On a staging copy, run storage verification and review outstanding records before activating commercial plans. Verify mail delivery in the local catcher. Never enable the development console email preview in production.

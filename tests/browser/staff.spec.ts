@@ -146,7 +146,7 @@ async function join(page: Page, employee: Page, baseURL: string, shop: string, o
   const verification = await readMail(email, 'Verify your staff invitation');
   await employee.getByLabel('Email code').fill(verification.Text.match(/\b\d{8}\b/)![0]);
   await employee.getByText('Copy personal phone').click();
-  await employee.getByLabel('Staff photograph', { exact: true }).selectOption('upload');
+  await employee.getByRole('combobox', { name: 'Staff photograph' }).selectOption('upload');
   await employee.getByLabel('New staff photograph').setInputFiles({
     name: 'profile.png', mimeType: 'image/png',
     buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
@@ -318,4 +318,44 @@ test('learner completes training and accepts employment', async ({ browser, page
     await workspace.close();
     await employee.close();
   }
+});
+
+test('personal name, photograph and verified sign-in address', async ({ page, baseURL }) => {
+  test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_MAILPIT, 'Requires a disposable database and Mailpit');
+  const email = 'profile-' + randomUUID() + '@example.test';
+  const next = 'next-' + randomUUID() + '@example.test';
+  const password = 'Sew#' + randomUUID();
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto(baseURL!);
+  await new ShopApi(page).send('POST', '/api/auth/register-tailor', {
+    firstName: 'Ada', lastName: 'Bello', email, phone: '+2348012345678', password, confirmPassword: password,
+  });
+  await signIn(page, baseURL + '/login', email, password);
+  const profile = page.locator('details').filter({ has: page.locator('summary', { hasText: 'Personal profile' }) });
+  await profile.locator('summary').click();
+  await profile.getByLabel('First name').fill('Adanna');
+  await profile.getByRole('button', { name: 'Save name' }).click();
+  await expect(profile.getByText('Name updated across your accounts.')).toBeVisible();
+  await profile.getByLabel('Private photograph').setInputFiles({
+    name: 'portrait.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+  });
+  await expect(profile.getByAltText('Photograph preview')).toBeVisible();
+  await expectFitsViewport(page);
+  await profile.getByRole('button', { name: 'Save photograph' }).click();
+  await expect(profile.getByAltText('Personal photograph')).toBeVisible();
+  await profile.getByRole('button', { name: 'Remove photograph' }).click();
+  await expect(profile.getByAltText('Personal photograph')).toHaveCount(0);
+  await profile.getByLabel('New email').fill(next);
+  await profile.getByLabel('Current password').fill(password);
+  await profile.getByRole('button', { name: 'Send email change code' }).click();
+  const verification = await readMail(next, 'Verify your new email');
+  await profile.getByLabel(/8-digit code sent/).fill(verification.Text.match(/\b\d{8}\b/)![0]);
+  await expectFitsViewport(page);
+  await profile.getByRole('button', { name: 'Verify and sign out everywhere' }).click();
+  await expect(page.getByRole('button', { name: 'Sign in', exact: true })).toBeVisible();
+  await readMail(email, 'Account details changed');
+  await signIn(page, baseURL + '/login', next, password);
+  await profile.locator('summary').click();
+  await expect(profile.getByLabel('First name')).toHaveValue('Adanna');
 });

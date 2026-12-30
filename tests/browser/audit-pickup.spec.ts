@@ -82,7 +82,7 @@ test('collect via third party and settle a paid alteration separately', async ({
     await studio.getByRole('combobox', { name: 'Order actions' }).selectOption('Discount');
     await studio.getByLabel('Amount (₦)').fill('10000');
     await studio.getByRole('button', { name: 'Discount', exact: true }).click();
-    await expect(studio.getByText('₦90,000', { exact: true })).toBeVisible();
+    await expect(studio.getByText('₦90,000.00', { exact: true })).toBeVisible();
     await capture(studio, "custom-work-74-studio");
     await page.reload();
     await page.getByRole('combobox', { name: 'Order actions' }).selectOption('Request cancellation');
@@ -98,12 +98,12 @@ test('collect via third party and settle a paid alteration separately', async ({
     await studio.getByRole('combobox', { name: 'Apply to' }).selectOption('0');
     studio.once('dialog', dialog => dialog.accept());
     await studio.getByRole('button', { name: 'Approve cancellation' }).click();
-    await expect(studio.getByText('₦45,000', { exact: true })).toBeVisible();
+    await expect(studio.getByText('₦45,000.00', { exact: true })).toBeVisible();
     await capture(studio, "custom-work-87-studio");
     await page.reload();
     await expect(page.getByText('Garment cancelled')).toHaveCount(1);
     await capture(page, "custom-work-89-page");
-    await expect(page.getByText('₦45,000', { exact: true })).toBeVisible();
+    await expect(page.getByText('₦45,000.00', { exact: true })).toBeVisible();
     await capture(page, "custom-work-90-page");
     await studio.getByRole('button', { name: 'Mark urgent' }).click();
     await expect(studio.getByRole('button', { name: 'Clear urgency' })).toBeVisible();

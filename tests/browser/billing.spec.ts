@@ -28,6 +28,13 @@ test('manual subscription review and reversal', async ({ browser, page, baseURL 
     await expectFitsViewport(admin);
     await signIn(page, shop + '/login', owner, password);
     await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'Custom Roles', exact: true }).click();
+    const unpriced = page.getByRole('dialog', { name: 'Custom Roles' });
+    await expect(unpriced.getByText('Pricing currently unavailable')).toBeVisible();
+    await expectFitsViewport(page);
+    await unpriced.getByRole('link', { name: 'Contact Support' }).click();
+    await expect(page.getByLabel('Subject', { exact: true })).toHaveValue('Custom Roles on Professional');
+    await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('link', { name: 'Reports', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Reports' });
     await expect(dialog).toBeVisible();

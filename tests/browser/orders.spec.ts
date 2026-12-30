@@ -205,7 +205,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expect(inbox.getByText('0 unread', { exact: true })).toHaveCount(0, { timeout: 30000 });
     await page.reload();
     await page.getByRole('button', { name: 'Approve fee' }).click();
-    await expect(page.getByText('Balance · ₦20,000')).toBeVisible();
+    await expect(page.getByText('Balance · ₦20,000.00')).toBeVisible();
     await studio.reload();
     const production = studio.locator('form').filter({ has: studio.getByRole('heading', { name: 'Production' }) });
     await production.getByRole('checkbox').first().check();
@@ -227,8 +227,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
 
     const reports = await office.newPage();
     await reports.goto(shop + '/backoffice/reports');
-    await expect(reports.getByText('₦2,000', { exact: true })).toBeVisible();
-    await expect(reports.getByText('₦20,000', { exact: true })).toHaveCount(2);
+    await expect(reports.getByText('₦2,000.00', { exact: true })).toBeVisible();
+    await expect(reports.getByText('₦20,000.00', { exact: true })).toHaveCount(2);
     await expectFitsViewport(reports);
     for (const [label, extension] of [['PDF', 'pdf'], ['Excel', 'xlsx']]) {
       const file = reports.waitForEvent('download', { timeout: 60000 });
