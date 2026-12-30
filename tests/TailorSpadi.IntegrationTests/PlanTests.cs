@@ -18,6 +18,43 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
     private const string Orders = "/api/backoffice/orders";
 
     [Fact]
+    public async Task StorageReviewKeepsMissingBytesAndAuditsEachTransitionOnce()
+    {
+        const string path = "/api/admin/settings/storage";
+        var account = await App.CreateAdminAsync();
+        string admin = (await App.LoginAsync("localhost", account, "/api/admin/auth/login")).AccessToken;
+        await App.OnboardTenantAsync();
+        await App.WithDbAsync(async db =>
+        {
+            var shop = await db.Tenants.SingleAsync();
+            shop.LogoStorageKey = $"logos/{shop.Id:N}/missing.png";
+            shop.LogoBytes = 125;
+            await db.SaveChangesAsync();
+        });
+        for (int i = 0; i < 2; i++)
+        {
+            var result = await App.PostAsync("localhost", path, bearer: admin);
+            Assert.Equal(HttpStatusCode.OK, result.Status);
+            Assert.Equal(1, result.Json.GetProperty("issues").GetArrayLength());
+        }
+        await App.WithDbAsync(async db =>
+        {
+            var shop = await db.Tenants.SingleAsync();
+            Assert.Equal(125, shop.LogoBytes);
+            Assert.Equal(1, await db.AuditLog.CountAsync(e => e.Action == "storage.unavailable"));
+            shop.LogoStorageKey = null;
+            await db.SaveChangesAsync();
+        });
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync("localhost", path, bearer: admin)).Status);
+        await App.WithDbAsync(async db =>
+        {
+            Assert.Equal(0, (await db.Tenants.SingleAsync()).LogoBytes);
+            Assert.True(await db.AuditLog.AnyAsync(e => e.Action == "storage.resolved"));
+            Assert.True(await db.AuditLog.AnyAsync(e => e.Action == "storage.corrected"));
+        });
+    }
+
+    [Fact]
     public void AssignmentsCannotRestoreProductionPermissionsOnCustomPlans()
     {
         var plan = PlanTerms.Defaults()[1];

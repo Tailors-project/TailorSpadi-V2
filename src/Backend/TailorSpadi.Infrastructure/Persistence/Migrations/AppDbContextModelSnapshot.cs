@@ -1426,6 +1426,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("MeasurementSettingsJson")
                         .HasColumnType("text");
 
+                    b.PrimitiveCollection<Guid[]>("MissingImages")
+                        .IsRequired()
+                        .HasColumnType("uuid[]");
+
                     b.Property<bool>("OffersDelivery")
                         .HasColumnType("boolean");
 
@@ -1482,6 +1486,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(20)
                         .HasColumnType("character varying(20)");
+
+                    b.Property<DateTime?>("StorageCheckedAtUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Subdomain")
                         .HasMaxLength(63)

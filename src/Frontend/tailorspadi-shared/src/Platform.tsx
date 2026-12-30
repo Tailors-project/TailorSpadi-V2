@@ -21,6 +21,18 @@ export function usePlatform() {
 export function PlatformGate({ children }: { children: ReactNode }) {
   const data = usePlatform();
   useEffect(() => {
+    function unavailable(event: Event) {
+      const image = event.target;
+      if (image instanceof HTMLImageElement && image.src.includes('/api/') && !image.src.startsWith('data:')) {
+        image.alt = 'Image unavailable';
+        image.src = "data:image/svg+xml," + encodeURIComponent(
+          '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#eef2ef"/><path d="M42 86l29-37 19 22 10-9 19 24Z" fill="#8ba399"/></svg>');
+      }
+    }
+    document.addEventListener('error', unavailable, true);
+    return () => document.removeEventListener('error', unavailable, true);
+  }, []);
+  useEffect(() => {
     if (!data?.favicon) return;
     const icon = document.createElement('link');
     icon.rel = 'icon';

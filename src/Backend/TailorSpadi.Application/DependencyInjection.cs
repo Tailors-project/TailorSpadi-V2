@@ -23,6 +23,7 @@ public static class DependencyInjection
             .ValidateOnStart();
         services.AddScoped<Features.Tenants.PlatformPolicy>();
         services.AddScoped<Features.Tenants.PlatformManagement>();
+        services.AddScoped<Features.Tenants.StorageReview>();
         services.AddScoped<BusinessTime>();
         services.AddSingleton(TimeProvider.System);
 

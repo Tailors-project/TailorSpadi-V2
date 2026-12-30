@@ -27,11 +27,11 @@ internal static class PlanEnforcement
                     shops.Add(shop.Id);
                     break;
                 case ShopOrder order:
-                    order.PhotoBytes = ImageBytes(order.ItemsJson, order.ChangesJson, order.PreparationJson, order.WorkJson);
+                    order.PhotoBytes = PlanUsage.ImageBytes(order.ItemsJson, order.ChangesJson, order.PreparationJson, order.WorkJson);
                     shops.Add(order.TenantId);
                     break;
                 case DesignRequest design:
-                    design.PhotoBytes = ImageBytes(design.DesignJson);
+                    design.PhotoBytes = PlanUsage.ImageBytes(design.DesignJson);
                     shops.Add(design.TenantId);
                     break;
                 case CatalogStyle or CatalogImage or StaffEmployment or TenantMembership or WalkInCustomer:
@@ -40,48 +40,6 @@ internal static class PlanEnforcement
             }
         }
         return shops.Order().ToArray();
-    }
-
-    private static long ImageBytes(params string?[] records)
-    {
-        long bytes = 0;
-        foreach (var record in records)
-        {
-            if (record?.Contains("data:image/", StringComparison.Ordinal) == true)
-            {
-                using var json = JsonDocument.Parse(record);
-                Count(json.RootElement);
-            }
-        }
-        return bytes;
-
-        void Count(JsonElement value)
-        {
-            switch (value.ValueKind)
-            {
-                case JsonValueKind.Array:
-                    foreach (var item in value.EnumerateArray())
-                    {
-                        Count(item);
-                    }
-                    break;
-                case JsonValueKind.Object:
-                    foreach (var item in value.EnumerateObject())
-                    {
-                        Count(item.Value);
-                    }
-                    break;
-                case JsonValueKind.String:
-                    var text = value.GetString()!;
-                    int offset = text.IndexOf(";base64,", StringComparison.Ordinal);
-                    if (offset > 0 && text.StartsWith("data:image/", StringComparison.Ordinal))
-                    {
-                        int padding = text.EndsWith("==", StringComparison.Ordinal) ? 2 : text.EndsWith('=') ? 1 : 0;
-                        bytes += Math.Max(0, (text.Length - offset - 8) / 4 * 3 - padding);
-                    }
-                    break;
-            }
-        }
     }
 
     public static async Task Check(AppDbContext db, Guid shop, BusinessTime time, DateTime now, CancellationToken ct)
@@ -224,7 +182,7 @@ internal static class PlanEnforcement
                 e.Entity.PhotoBytes - (e.State == EntityState.Added ? 0 : e.Property(o => o.PhotoBytes).OriginalValue));
         // Checkout archives the existing cover. Only new uploads can block submission.
         long archived = orders.Where(e => e.State == EntityState.Added && e.Entity.Status == OrderStatus.Pending)
-            .Sum(e => ImageBytes(e.Entity.ChangesJson));
+            .Sum(e => PlanUsage.ImageBytes(e.Entity.ChangesJson));
         if (delta > 0 && limit.StorageMb is int mb)
         {
             long max = mb * PlanUsage.Megabyte;

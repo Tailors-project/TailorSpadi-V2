@@ -17,6 +17,8 @@ public sealed class Tenant
     public DateTime? SubscriptionDueUtc { get; set; }
     public string? PlanSnapshotJson { get; set; }
     public DateTime? PlanEndsAtUtc { get; set; }
+    public DateTime? StorageCheckedAtUtc { get; set; }
+    public Guid[] MissingImages { get; set; } = [];
     public long LogoBytes { get; set; }
     public string? StaffPrefix { get; set; }
     public int LastStaffNumber { get; set; }

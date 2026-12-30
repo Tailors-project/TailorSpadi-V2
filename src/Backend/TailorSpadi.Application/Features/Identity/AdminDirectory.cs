@@ -10,7 +10,7 @@ namespace TailorSpadi.Application.Features.Identity;
 public sealed record DirectoryFilter(string? Search, string? Status, string? Country, string? State,
     DateOnly? Registered, bool? Complete, int? Page, string? Plan = null, string? SubscriptionStatus = null);
 
-public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimeProvider clock, BusinessTime time, IFileStorage files)
+public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimeProvider clock, BusinessTime time)
 {
     public async Task<object> Audit(string? search, string? category, int page, CancellationToken ct)
     {
@@ -86,7 +86,7 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
             Orders = await db.Orders.IgnoreQueryFilters().CountAsync(o => tenant == null || o.TenantId == tenant, ct),
             PublishedStyles = await db.CatalogStyles.IgnoreQueryFilters().CountAsync(s =>
                 (tenant == null || s.TenantId == tenant) && s.PublishedJson != null, ct),
-            StorageBytes = files.BusinessBytes(tenant, ct)
+            StorageBytes = await Subscriptions.PlanUsage.StorageAsync(db, tenant, ct)
         };
     }
 

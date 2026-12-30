@@ -34,6 +34,10 @@ export function PlatformSettings() {
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const path = '/admin/settings';
+  const storage = useQuery({
+    queryKey: [path, 'storage'], refetchInterval: 60000,
+    queryFn: async () => (await api.get<{ issues: { businessName: string; missingImages: string[] }[]; lastCheck?: string }>(path + '/storage')).data,
+  });
   const { data, error, refetch } = useQuery({
     queryKey: [path], gcTime: 0, retry: false, refetchOnWindowFocus: false,
     queryFn: async () => (await api.get<Overview>(path)).data,
@@ -70,6 +74,27 @@ export function PlatformSettings() {
 
   return <section className="text-break">
     <h2>Platform settings</h2>
+    <section className="card p-3 mb-3">
+      <h3>Business storage</h3>
+      <p>Files are verified daily. Unavailable files keep their last known size.</p>
+      {storage.isError && <p role="alert">Storage status unavailable.</p>}
+      {storage.data?.issues.map(issue => <details key={issue.missingImages[0]} className="alert alert-warning">
+        <summary>{issue.businessName} · {issue.missingImages.length} unavailable</summary>
+        {issue.missingImages.map(id => <div key={id}>{id}</div>)}
+      </details>)}
+      <button className="btn btn-outline-primary" disabled={busy} onClick={async () => {
+        setBusy(true);
+        try {
+          await api.post(path + '/storage');
+          await storage.refetch();
+          setMessage('Storage verification finished.');
+        } catch (error) {
+          setMessage(toProblem(error).title);
+        } finally {
+          setBusy(false);
+        }
+      }}>Verify storage and retry missing files</button>
+    </section>
     <p>Supported market · {settings.country} ({settings.currency})</p>
     <form key={revision} onSubmit={e => submit(e, false)}>
       <div className="admin-fields">

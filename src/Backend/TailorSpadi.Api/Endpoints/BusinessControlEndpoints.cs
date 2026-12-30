@@ -17,6 +17,12 @@ public static class BusinessControlEndpoints
             service.Change(id, input, ct));
 
         var settings = admin.MapGroup("/settings").RequireAuthorization(AuthPolicies.SuperAdmin);
+        settings.MapGet("/storage", (StorageReview review, CancellationToken ct) => review.StatusAsync(ct));
+        settings.MapPost("/storage", async (StorageReview review, CancellationToken ct) =>
+        {
+            await review.CheckAsync(true, ct);
+            return await review.StatusAsync(ct);
+        });
         settings.MapGet("/", (PlatformManagement service, CancellationToken ct) => service.Read(ct));
         settings.MapPut("/", (SettingsChange input, PlatformManagement service, CancellationToken ct) =>
             service.Change(input, false, ct));

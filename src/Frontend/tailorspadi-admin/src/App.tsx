@@ -57,6 +57,10 @@ function AdminPage() {
   });
   const data = summary.data;
   const superAdmin = data?.role === 'Super';
+  const storage = useQuery({
+    queryKey: ['/admin/settings', 'storage'], enabled: superAdmin, refetchInterval: 60000, gcTime: 0,
+    queryFn: async () => (await api.get<{ issues: { businessName: string; missingImages: string[] }[] }>('/admin/settings/storage')).data,
+  });
   const managePlans = superAdmin || data?.role === 'Subscription';
   return <section className="placeholder-card p-3 p-md-5 admin-console">
     <div className="admin-fields">
@@ -78,6 +82,9 @@ function AdminPage() {
           <Link to="/admin/style-gallery">Manage style gallery</Link>
         </>}
       </nav>
+      {superAdmin && !!storage.data?.issues.length && <p role="alert" className="alert alert-warning">
+        Files unavailable for {storage.data.issues.length} businesses. <Link to="/admin/settings">Review storage</Link>
+      </p>}
       <Routes>
         <Route index element={<Dashboard data={data} />} />
         <Route path="businesses" element={<Directory />} />

@@ -62,6 +62,7 @@ builder.Services.AddSignalR();
 builder.Services.AddHostedService<NotificationDispatcher>();
 builder.Services.AddHostedService<OfferExpiry>();
 builder.Services.AddHostedService<SubscriptionWorker>();
+builder.Services.AddHostedService<StorageWorker>();
 builder.Services.AddTailorSpadiRateLimiting();
 
 builder.Services.AddProblemDetails();

@@ -1,3 +1,4 @@
+using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -45,11 +46,57 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
         var designs = db.DesignRequests.IgnoreQueryFilters().Where(d => d.TenantId == tenant);
         int accepted = await orders.CountAsync(o => o.ReviewedAtUtc >= start && o.ReviewedAtUtc < end && o.DeclineReason == null, ct);
         int quoted = await designs.CountAsync(d => d.FirstQuotedAtUtc >= start && d.FirstQuotedAtUtc < end, ct);
-        long bytes = await db.Tenants.Where(t => t.Id == tenant).SumAsync(t => t.LogoBytes, ct)
-            + await db.CatalogImages.IgnoreQueryFilters().Where(i => i.TenantId == tenant).SumAsync(i => i.Bytes, ct)
-            + await orders.SumAsync(o => o.PhotoBytes, ct)
-            + await designs.SumAsync(d => d.PhotoBytes, ct);
+        long bytes = await StorageAsync(db, tenant, ct);
         return new(styles, active.Count - learners, learners, customers, accepted, quoted, bytes);
+    }
+
+    public static async Task<long> StorageAsync(IAppDbContext db, Guid? tenant, CancellationToken ct) =>
+        await db.Tenants.Where(t => tenant == null || t.Id == tenant).SumAsync(t => t.LogoBytes, ct)
+        + await db.CatalogImages.IgnoreQueryFilters().Where(i => tenant == null || i.TenantId == tenant).SumAsync(i => i.Bytes, ct)
+        + await db.Orders.IgnoreQueryFilters().Where(o => tenant == null || o.TenantId == tenant).SumAsync(o => o.PhotoBytes, ct)
+        + await db.DesignRequests.IgnoreQueryFilters().Where(d => tenant == null || d.TenantId == tenant).SumAsync(d => d.PhotoBytes, ct);
+
+    public static long ImageBytes(params string?[] records)
+    {
+        long bytes = 0;
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var record in records)
+        {
+            if (record?.Contains("data:image/", StringComparison.Ordinal) == true)
+            {
+                using var json = JsonDocument.Parse(record);
+                Count(json.RootElement);
+            }
+        }
+        return bytes;
+
+        void Count(JsonElement value)
+        {
+            switch (value.ValueKind)
+            {
+                case JsonValueKind.Array:
+                    foreach (var item in value.EnumerateArray())
+                    {
+                        Count(item);
+                    }
+                    break;
+                case JsonValueKind.Object:
+                    foreach (var item in value.EnumerateObject())
+                    {
+                        Count(item.Value);
+                    }
+                    break;
+                case JsonValueKind.String:
+                    var text = value.GetString()!;
+                    int offset = text.IndexOf(";base64,", StringComparison.Ordinal);
+                    if (offset > 0 && seen.Add(text) && text.StartsWith("data:image/", StringComparison.Ordinal))
+                    {
+                        int padding = text.EndsWith("==", StringComparison.Ordinal) ? 2 : text.EndsWith('=') ? 1 : 0;
+                        bytes += Math.Max(0, (text.Length - offset - 8) / 4 * 3 - padding);
+                    }
+                    break;
+            }
+        }
     }
 
     public static ProblemException Limit(string resource) => ProblemException.Conflict("plan_limit",
