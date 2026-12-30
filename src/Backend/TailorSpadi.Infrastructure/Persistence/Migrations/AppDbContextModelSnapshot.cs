@@ -751,6 +751,28 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.ToTable("PasswordResetTokens", (string)null);
                 });
 
+            modelBuilder.Entity("TailorSpadi.Domain.Identity.PersonalProfile", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Attempts")
+                        .HasColumnType("integer");
+
+                    b.Property<string>("CodeHash")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("ExpiresAtUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<byte[]>("Photo")
+                        .HasColumnType("bytea");
+
+                    b.HasKey("Id");
+
+                    b.ToTable("PersonalProfiles");
+                });
+
             modelBuilder.Entity("TailorSpadi.Domain.Identity.RefreshToken", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1644,6 +1666,15 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .WithMany()
                         .HasForeignKey("UserId")
                         .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("TailorSpadi.Domain.Identity.PersonalProfile", b =>
+                {
+                    b.HasOne("TailorSpadi.Domain.Identity.User", null)
+                        .WithOne()
+                        .HasForeignKey("TailorSpadi.Domain.Identity.PersonalProfile", "Id")
+                        .OnDelete(DeleteBehavior.Cascade)
                         .IsRequired();
                 });
 

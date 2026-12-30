@@ -1,4 +1,4 @@
-import { History, measurementDue } from 'tailorspadi-shared';
+import { PersonalProfile, History, measurementDue } from 'tailorspadi-shared';
 import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
@@ -194,6 +194,7 @@ export function CustomerAccount() {
         <h2>Contact details</h2>
         {profile.isPending && <p role="status">Loading contact details…</p>}
         {profile.isError && <Retry retry={() => void profile.refetch()} />}
+        {profile.data && <PersonalProfile customer />}
         {profile.data && <ProfileForm profile={profile.data} />}
       </section>
     </section>

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 
 type Platform = {
   name: string; logo: string; favicon: string; contact: string; registration: boolean;
-  formats: string[]; categories: string[]; supportEmail: string; supportPhone: string; maintenance: boolean;
+  uploadKb: number; formats: string[]; categories: string[]; supportEmail: string; supportPhone: string; maintenance: boolean;
   announcement: string; terms: string; privacy: string;
 };
 

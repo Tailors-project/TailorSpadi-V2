@@ -46,6 +46,7 @@ public static class DependencyInjection
         services.AddScoped<CatalogFiles>();
         services.AddScoped<SessionValidator>();
         services.AddScoped<AccountRegistrar>();
+        services.AddScoped<PersonalAccount>();
         services.AddScoped<OnboardingService>();
         services.AddScoped<LogoService>();
         services.AddScoped<SubdomainAllocator>();

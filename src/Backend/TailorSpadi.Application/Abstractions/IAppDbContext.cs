@@ -19,6 +19,7 @@ public interface IAppDbContext
     Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct);
     DbSet<SubscriptionPayment> SubscriptionPayments { get; }
     DbSet<PlanCatalog> PlanCatalogs { get; }
+    DbSet<PersonalProfile> PersonalProfiles { get; }
     DbSet<User> Users { get; }
     DbSet<CatalogStyle> CatalogStyles { get; }
     DbSet<CatalogImage> CatalogImages { get; }

@@ -219,7 +219,6 @@ internal static class PlanEnforcement
         long delta = images.Sum(e => e.State == EntityState.Deleted ? -e.Entity.Bytes : e.Entity.Bytes)
             + db.ChangeTracker.Entries<Tenant>().Where(e => e.Entity.Id == shop).Sum(e =>
                 e.Entity.LogoBytes - e.Property(t => t.LogoBytes).OriginalValue)
-            + Changes<StaffEmployment>().Sum(e => e.Entity.PhotoBytes - e.Property(j => j.PhotoBytes).OriginalValue)
             + designs.Where(e => e.State == EntityState.Added).Sum(e => e.Entity.PhotoBytes)
             + orders.Where(e => !designs.Any(d => d.Entity.OrderId == e.Entity.Id)).Sum(e =>
                 e.Entity.PhotoBytes - (e.State == EntityState.Added ? 0 : e.Property(o => o.PhotoBytes).OriginalValue));

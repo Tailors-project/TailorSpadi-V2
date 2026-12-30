@@ -9,6 +9,32 @@ namespace TailorSpadi.IntegrationTests;
 
 public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(postgres)
 {
+    [Fact]
+    public async Task PersonalEmailRequiresPasswordAndAddressBoundCodeThenRevokesBothSessions()
+    {
+        var shop = await App.OnboardTenantAsync("Personal Shop");
+        string host = shop.Subdomain + ".localhost";
+        var person = await App.RegisterCustomerAsync(host);
+        string token = (await App.LoginAsync("localhost", person)).AccessToken;
+        string customer = (await App.LoginAsync(host, person)).AccessToken;
+        const string path = "/api/auth/profile";
+        const string change = path + "/email";
+        const string email = "changed@example.com";
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync("localhost", change, new { email, password = "wrong" }, token)).Status);
+        Assert.Equal(HttpStatusCode.Conflict, (await App.PostAsync("localhost", change, new { shop.Owner.Email, person.Password }, token)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync("localhost", change, new { email, person.Password }, token)).Status);
+        var message = Factory.Emails.Messages.Last();
+        Assert.Equal(email, message.To);
+        string code = message.TextBody.Split("Your code is ")[1][..8];
+        Assert.Equal(person.Email, (await App.GetAsync(host, path, customer)).Str("email"));
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync("localhost", change, new { email = "different@example.com", code }, token)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync("localhost", change, new { email, code }, token)).Status);
+        Assert.Equal(person.Email, Factory.Emails.Messages.Last().To);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(host, path, customer)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync("localhost", path, token)).Status);
+        await App.LoginAsync(host, new Account(email, person.Password));
+    }
+
     private const string Staff = "/api/backoffice/staff";
     private const string Respond = "/api/staff/invitations/respond";
     private const string Personal = "/api/staff/membership";
@@ -39,7 +65,9 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         string code = ReadCode();
         Assert.Equal(HttpStatusCode.BadRequest, (await App.PostAsync("localhost", Respond,
             new { linkId, action = "accept", code = "invalid" }, token)).Status);
-        var accept = new { linkId, action = "accept", code, workPhone = "08012345678" };
+        Assert.Equal(HttpStatusCode.OK, (await App.UploadAsync("localhost", "/api/auth/profile/photo",
+            TestImages.Png(), "mine.png", "image/png", token)).Status);
+        var accept = new { linkId, action = "accept", code, copyPhoto = true, workPhone = "08012345678" };
         var attempts = await Task.WhenAll(App.PostAsync("localhost", Respond, accept, token),
             App.PostAsync("localhost", Respond, accept, token));
         var joined = Assert.Single(attempts, result => result.Status == HttpStatusCode.OK);
@@ -51,6 +79,11 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         var profile = await App.GetAsync("localhost", Personal, token);
         string id = profile.Str("membership", "id");
         string photo = $"{Personal}/{id}/photo";
+        Assert.Equal(HttpStatusCode.OK, (await App.GetAsync("localhost", photo, token)).Status);
+        Assert.Equal(HttpStatusCode.NoContent, (await App.PutAsync("localhost", "/api/auth/profile",
+            new { firstName = "Updated", lastName = "Person" }, token)).Status);
+        Assert.Equal(shop.Owner.Email, Factory.Emails.Messages.Last().To);
+        Assert.Contains("Updated Person", (await App.GetAsync(host, Staff, owner)).Body);
         Assert.Equal(HttpStatusCode.NoContent, (await App.UploadAsync("localhost", photo, TestImages.Png(), "staff.png", "image/png", token)).Status);
         Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, $"{Staff}/{id}/photo", owner)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync(host, $"{Staff}/{id}/profile",

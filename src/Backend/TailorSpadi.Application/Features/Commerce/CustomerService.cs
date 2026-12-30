@@ -8,7 +8,7 @@ using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
-public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILocationDirectory locations, TimeProvider clock)
+public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILocationDirectory locations, TimeProvider clock, Identity.PersonalAccount account)
 {
     public async Task<CustomerDetails> ProfileAsync(CustomerEdit? edit, CancellationToken ct)
     {
@@ -16,15 +16,13 @@ public sealed class CustomerService(IAppDbContext db, CommerceAccess access, ILo
         User user = await db.Users.SingleAsync(row => row.Id == owner, ct);
         if (edit is not null)
         {
-            user.FirstName = CommerceInput.Text(edit.FirstName, 80, "first name");
-            user.LastName = CommerceInput.Text(edit.LastName, 80, "last name");
             user.Phone = CommerceInput.Text(edit.Phone, 30, "phone number", required: false);
             if (user.Phone.Length > 0 && !PhonePolicy.IsValid(user.Phone))
             {
                 throw ProblemException.BadRequest("invalid_phone", "Enter a valid phone number.");
             }
 
-            await db.SaveChangesAsync(ct);
+            await account.RenameAsync(new(edit.FirstName, edit.LastName), ct);
         }
 
         return new(user.FirstName, user.LastName, user.Phone, user.Email);

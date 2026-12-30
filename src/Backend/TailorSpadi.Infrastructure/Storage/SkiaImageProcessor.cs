@@ -13,7 +13,7 @@ namespace TailorSpadi.Infrastructure.Storage;
 public sealed class SkiaImageProcessor(IOptions<StorageOptions> options, Application.Features.Tenants.PlatformPolicy? policy = null) : IImageProcessor
 {
     public ProcessedImage ProcessLogo(byte[] content) =>
-        Process(content, options.Value.LogoMaxEdge, SKEncodedImageFormat.Png, 100, "image/png", ".png");
+        Process(content, Math.Min(options.Value.LogoMaxEdge, 512), SKEncodedImageFormat.Png, 100, "image/png", ".png");
 
     public ProcessedImage ProcessGarmentPhoto(byte[] content) =>
         Process(content, options.Value.GarmentPhotoMaxEdge, SKEncodedImageFormat.Webp, policy?.Settings.Quality ?? 86, "image/webp", ".webp");
@@ -76,7 +76,7 @@ public sealed class SkiaImageProcessor(IOptions<StorageOptions> options, Applica
                 SKColorType.Rgba8888,
                 SKAlphaType.Premul);
             resized = decoded.Resize(target, new SKSamplingOptions(SKFilterMode.Linear, SKMipmapMode.Linear));
-            output = resized ?? decoded;
+            output = resized ?? throw new InvalidImageException("The image could not be resized.");
         }
 
         try

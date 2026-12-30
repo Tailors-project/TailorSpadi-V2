@@ -79,6 +79,11 @@ public static class StaffEndpoints
             var image = await mediator.Send(new StaffPhoto(id, personal, null), ct);
             return image == null ? Results.NoContent() : Results.Bytes(image, "image/png");
         });
+        group.MapDelete(path, async (Guid id, IMediator mediator, CancellationToken ct) =>
+        {
+            await mediator.Send(new StaffPhoto(id, personal, null, true), ct);
+            return Results.NoContent();
+        });
         group.MapPost(path, async (Guid id, HttpRequest request, IOptions<StorageOptions> storage, IMediator mediator, CancellationToken ct) =>
         {
             var content = await LogoUpload.ReadAsync(request, storage.Value, ct)

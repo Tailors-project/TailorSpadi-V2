@@ -11,13 +11,13 @@ using TailorSpadi.Domain.Tenancy;
 namespace TailorSpadi.Application.Features.Staff;
 
 public sealed record RespondToInvitation(Guid LinkId, string Action, string? Code = null, string? WorkPhone = null,
-    string? EmergencyContact = null) : ICommand<InvitationResponse>;
+    string? EmergencyContact = null, bool CopyPhoto = false, byte[]? Photo = null) : ICommand<InvitationResponse>;
 
 public sealed record InvitationResponse(string Business, string[] Roles, string EmploymentType, string Message,
     DateTime ExpiresAtUtc, string? StaffId = null);
 
 public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser current, ITokenService tokens,
-    IEmailSender email, IPublicUrlBuilder urls, TimeProvider clock)
+    IEmailSender email, IPublicUrlBuilder urls, TimeProvider clock, IImageProcessor images, IFileStorage files)
     : ICommandHandler<RespondToInvitation, InvitationResponse>
 {
     public async ValueTask<InvitationResponse> Handle(RespondToInvitation input, CancellationToken ct)
@@ -81,6 +81,8 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
             throw ProblemException.BadRequest("invalid_code", "Check the code or request a new one.");
         }
 
+        string? photoKey = null;
+        byte[]? photo = null;
         invite.CodeHash = null;
         user.EmailConfirmed = true;
         if (input.Action == "decline")
@@ -131,12 +133,23 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
             }
 
             shop.Touch(now);
-            db.StaffEmployments.Add(new StaffEmployment
+            var job = new StaffEmployment
             {
                 TenantId = shop.Id, UserId = userId, StaffId = staffId, JoinedAtUtc = now, Roles = invite.Roles,
                 EmploymentType = invite.EmploymentType, Skills = invite.Skills, WorkPhone = input.WorkPhone!.Trim(),
                 EmergencyContact = CommerceInput.Text(input.EmergencyContact, 160, "emergency contact", false)
-            });
+            };
+            photo = input.CopyPhoto
+                ? await db.PersonalProfiles.Where(p => p.Id == userId).Select(p => p.Photo).SingleOrDefaultAsync(ct)
+                    ?? throw ProblemException.BadRequest("missing_photo", "Select another photograph or skip.")
+                : input.Photo == null ? null : Identity.PersonalAccount.Compress(images, input.Photo);
+            if (photo != null)
+            {
+                photoKey = $"staff/{job.TenantId:N}/{job.Id:N}-{Guid.NewGuid():N}.png";
+                job.PhotoKey = photoKey;
+                job.PhotoBytes = photo.LongLength;
+            }
+            db.StaffEmployments.Add(job);
             invite.Status = "Accepted";
             invite.AcceptedAtUtc = now;
             response = response with { StaffId = staffId };
@@ -153,8 +166,23 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
         }
 
         db.Audit(clock, "staff." + input.Action, userId, shop.Id, recordId: invite.Id);
-        await StaffInvitations.SaveAsync(db, ct);
-        await transaction.CommitAsync(ct);
+        try
+        {
+            if (photoKey != null)
+            {
+                await files.SaveAsync(photoKey, photo!, ct);
+            }
+            await StaffInvitations.SaveAsync(db, ct);
+            await transaction.CommitAsync(ct);
+        }
+        catch
+        {
+            if (photoKey != null)
+            {
+                await files.DeleteAsync(photoKey, CancellationToken.None);
+            }
+            throw;
+        }
         return response;
     }
 }

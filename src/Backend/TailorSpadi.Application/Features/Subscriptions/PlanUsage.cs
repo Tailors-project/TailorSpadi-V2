@@ -47,7 +47,7 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
         int quoted = await designs.CountAsync(d => d.FirstQuotedAtUtc >= start && d.FirstQuotedAtUtc < end, ct);
         long bytes = await db.Tenants.Where(t => t.Id == tenant).SumAsync(t => t.LogoBytes, ct)
             + await db.CatalogImages.IgnoreQueryFilters().Where(i => i.TenantId == tenant).SumAsync(i => i.Bytes, ct)
-            + await jobs.SumAsync(j => j.PhotoBytes, ct) + await orders.SumAsync(o => o.PhotoBytes, ct)
+            + await orders.SumAsync(o => o.PhotoBytes, ct)
             + await designs.SumAsync(d => d.PhotoBytes, ct);
         return new(styles, active.Count - learners, learners, customers, accepted, quoted, bytes);
     }

@@ -21,6 +21,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
     public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
     public DbSet<PlanCatalog> PlanCatalogs => Set<PlanCatalog>();
+    public DbSet<PersonalProfile> PersonalProfiles => Set<PersonalProfile>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
     public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
@@ -48,6 +49,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PersonalProfile>().HasOne<User>().WithOne().HasForeignKey<PersonalProfile>(p => p.Id);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.

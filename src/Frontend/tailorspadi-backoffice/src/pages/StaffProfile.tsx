@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { toProblem, useAuth } from 'tailorspadi-shared';
+import { PhotoPicker, toProblem, useAuth } from 'tailorspadi-shared';
 
 export const employmentTypes = ['Full-time', 'Part-time', 'Contract', 'Apprentice'];
 
@@ -18,17 +18,25 @@ export function ProfileFields({ member, personal, busy, save }: {
   const path = (personal ? '/staff/membership/' : '/backoffice/staff/') + member.id + '/photo';
   const [preview, setPreview] = useState('');
   const [error, setError] = useState('');
+  const [file, setFile] = useState<File>();
   const [uploading, setUploading] = useState(false);
   useEffect(() => () => { if (preview) URL.revokeObjectURL(preview); }, [preview]);
-  async function photo(file?: File) {
+  async function photo(file?: File, remove = false) {
     setError('');
     setUploading(true);
     try {
+      if (remove) {
+        await api.delete(path);
+        setPreview('');
+        setFile(undefined);
+        return;
+      }
       if (file) {
         const data = new FormData();
         data.append('file', file);
         await api.post(path, data, { headers: { 'Content-Type': undefined } });
       }
+      setFile(undefined);
       const result = await api.get<Blob>(path, { responseType: 'blob' });
       if (result.status === 204) setError('No staff photograph yet.');
       else setPreview(URL.createObjectURL(result.data));
@@ -41,8 +49,9 @@ export function ProfileFields({ member, personal, busy, save }: {
   return <><div className="d-grid gap-2 mb-3">
     {preview && <img src={preview} width="96" alt={member.name} />}
     <button className="btn btn-outline-success" disabled={uploading} onClick={() => void photo()}>View staff photo</button>
-    <label>Upload staff photo<input className="form-control" type="file" accept="image/png,image/jpeg,image/webp"
-      disabled={uploading} onChange={e => { if (e.target.files?.[0]) void photo(e.target.files[0]); }} /></label>
+    <PhotoPicker key={preview} label="Upload staff photo" select={setFile} />
+    {file && <button type="button" className="btn btn-success" disabled={uploading} onClick={() => void photo(file)}>Save staff photo</button>}
+    {preview && <button type="button" className="btn btn-outline-danger" disabled={uploading} onClick={() => void photo(undefined, true)}>Remove staff photo</button>}
     {error && <p role="status">{error}</p>}
   </div>
   <form className="d-grid gap-2" onSubmit={event => {

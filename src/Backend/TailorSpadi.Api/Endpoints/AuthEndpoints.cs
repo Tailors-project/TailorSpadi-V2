@@ -21,6 +21,29 @@ public static class AuthEndpoints
                 Results.Json(await mediator.Send(request.ToTailorCommand(), ct), statusCode: StatusCodes.Status201Created))
             .RequireRateLimiting(RateLimitPolicies.Register);
 
+        var profile = group.MapGroup("/profile").RequireAuthorization(AuthPolicies.AnySession);
+        profile.MapGet("/", async (PersonalAccount account, HttpResponse response, CancellationToken ct) =>
+        {
+            response.Headers.CacheControl = "private, no-store";
+            return Results.Ok(await account.ReadAsync(ct));
+        });
+        profile.MapPut("/", async (PersonalEdit edit, PersonalAccount account, CancellationToken ct) =>
+        {
+            await account.RenameAsync(edit, ct);
+            return Results.NoContent();
+        });
+        profile.MapPost("/email", async (EmailEdit edit, PersonalAccount account, CancellationToken ct) =>
+            await account.EmailAsync(edit, ct)).RequireRateLimiting(RateLimitPolicies.Login);
+        profile.MapDelete("/photo", async (PersonalAccount account, CancellationToken ct) =>
+            await account.PhotoAsync(null, ct));
+        profile.MapPost("/photo", async (HttpRequest request, IOptions<StorageOptions> storage, PersonalAccount account, CancellationToken ct) =>
+        {
+            var upload = await LogoUpload.ReadAsync(request, storage.Value, ct)
+                ?? throw ProblemException.BadRequest("invalid_image", "Choose an image file.");
+            await account.PhotoAsync(upload, ct);
+        }).WithMetadata(new Microsoft.AspNetCore.Mvc.RequestSizeLimitAttribute(OnboardingEndpoints.RequestSizeLimitBytes))
+            .RequireRateLimiting(RateLimitPolicies.Upload);
+
         group.MapPost("/register-customer", async (RegisterRequest request, IMediator mediator, CancellationToken ct) =>
                 Results.Json(await mediator.Send(request.ToCustomerCommand(), ct), statusCode: StatusCodes.Status201Created))
             .RequireRateLimiting(RateLimitPolicies.Register);

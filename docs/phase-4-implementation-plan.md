@@ -292,3 +292,16 @@ All 21 targeted PostgreSQL tests and 111 frontend tests passed. All three web ap
 ## Stage 12 acceptance
 
 The [acceptance audit](phase-4-acceptance-audit.md) maps all 121 decisions, records the independent backend and mobile UI reviews, and separates initial results from reruns. Six decisions remain partial. Production sign-off remains open.
+
+## Stage 13 — close the six acceptance gaps
+
+Use [C1–C15](phase-4-requirements.md#stage-13-clarifications) alongside the original decision IDs. Commit each batch separately.
+
+| Batch | Deliverable |
+| --- | --- |
+| 13A | Identity, employment and private photos (C1–C6) |
+| 13B | Storage accounting and reconciliation (C7–C8) |
+| 13C | Regional settings and formatting (C9–C10) |
+| 13D | Premium access, upgrades and usage alerts (C11–C15) |
+| 13E | Independent backend and responsive UI reviews, fixes and repeat checks |
+| 13F | Regression tests, mobile walkthrough and acceptance audit against both sets of decisions |

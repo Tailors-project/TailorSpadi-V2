@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { toProblem, useAuth } from 'tailorspadi-shared';
+import { PhotoPicker, usePersonalProfile, toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from '../time';
 import { ProfileFields, type Profile } from './StaffProfile';
 
@@ -15,6 +15,9 @@ export default function Membership({ invite, unavailable }: { invite: string; un
   const [notice, setNotice] = useState('');
   const [sent, setSent] = useState(false);
   const [phone, setPhone] = useState('');
+  const profile = usePersonalProfile(!!invite && sent);
+  const [choice, setChoice] = useState('skip');
+  const [photo, setPhoto] = useState<File>();
   const membership = useQuery({
     queryKey: ['membership', session?.user.id],
     queryFn: async ({ signal }) => (await api.get<{ membership: Profile | null }>('/staff/membership', { signal })).data,
@@ -31,7 +34,17 @@ export default function Membership({ invite, unavailable }: { invite: string; un
   }, [cache, invite, membership.isSuccess, member?.id, member?.status, member?.offer?.expiresAtUtc, session?.user.id]);
   const action = useMutation({
     mutationFn: async ({ name, data }: { name: string; data?: object }) => {
-      if (invite) await api.post(respond, { linkId: invite, action: name, ...data });
+      if (invite) {
+        const accept = name === 'accept';
+        const bytes = accept && choice === 'upload' && photo
+          ? await new Promise<string>((resolve, reject) => {
+              const reader = new FileReader();
+              reader.onload = () => resolve(String(reader.result).split(',')[1]);
+              reader.onerror = reject;
+              reader.readAsDataURL(photo);
+            }) : undefined;
+        await api.post(respond, { linkId: invite, action: name, ...data, copyPhoto: accept && choice === 'copy', photo: bytes });
+      }
       else await api.post('/staff/membership/' + member?.id + '/' + name, data);
     },
     onError: () => { if (!invite) void membership.refetch(); },
@@ -79,9 +92,18 @@ export default function Membership({ invite, unavailable }: { invite: string; un
             type="tel" required maxLength={32} /></label>
           {session?.user.phone && <button type="button" className="btn btn-link" onClick={() => setPhone(session.user.phone!)}>Copy personal phone</button>}
           <label>Emergency contact (optional)<input className="form-control" name="emergencyContact" maxLength={160} /></label>
+          <label>Staff photograph<select className="form-select" value={choice}
+            onChange={event => { setChoice(event.target.value); setPhoto(undefined); }}>
+            <option value="skip">Skip for now</option>
+            {profile.data?.photo && <option value="copy">Copy personal photograph once</option>}
+            <option value="upload">Upload another photograph</option>
+          </select></label>
+          {choice === 'copy' && <><img width="96" alt="Staff photograph preview" src={'data:image/png;base64,' + profile.data?.photo} />
+            <small>Later changes to your personal photo will not change this copy.</small></>}
+          {choice === 'upload' && <PhotoPicker label="New staff photograph" select={setPhoto} />}
           <small>Accepting closes any other pending staff invitations.</small>
           <div className="d-flex flex-wrap gap-2">
-            <button className="btn btn-success" value="accept" disabled={action.isPending}>Accept invitation</button>
+            <button className="btn btn-success" value="accept" disabled={action.isPending || (choice === 'upload' && !photo)}>Accept invitation</button>
             <button className="btn btn-outline-danger" value="decline" formNoValidate disabled={action.isPending}>Decline</button>
           </div>
         </>}

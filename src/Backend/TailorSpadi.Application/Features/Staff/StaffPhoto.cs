@@ -7,7 +7,7 @@ using TailorSpadi.Application.Features.Commerce;
 
 namespace TailorSpadi.Application.Features.Staff;
 
-public sealed record StaffPhoto(Guid Id, bool Personal, byte[]? Upload) : ICommand<byte[]?>;
+public sealed record StaffPhoto(Guid Id, bool Personal, byte[]? Upload, bool Remove = false) : ICommand<byte[]?>;
 
 public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, StaffAccess staff, ICurrentUser current,
     IFileStorage files, IImageProcessor images, TimeProvider clock) : ICommandHandler<StaffPhoto, byte[]?>
@@ -17,7 +17,7 @@ public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, S
         if (!request.Personal)
         {
             await staff.LoadAsync(ct);
-            staff.Require(request.Upload == null ? StaffPermission.ViewStaff : StaffPermission.EditStaff);
+            staff.Require(request.Upload == null && !request.Remove ? StaffPermission.ViewStaff : StaffPermission.EditStaff);
         }
         Guid scope = request.Personal ? StaffMemberships.PlatformUser(current) : access.TenantId;
         var job = await db.StaffEmployments.IgnoreQueryFilters().SingleOrDefaultAsync(row =>
@@ -30,6 +30,16 @@ public sealed class StaffPhotoHandler(IAppDbContext db, CommerceAccess access, S
         }
 
         string key = job.PhotoKey ?? $"staff/{job.TenantId:N}/{job.Id:N}.png";
+        if (request.Remove)
+        {
+            job.PhotoKey = null;
+            job.PhotoBytes = 0;
+            job.Revision = Guid.NewGuid();
+            db.Audit(clock, "staff.photo-removed", current.Id, job.TenantId, job.StaffId, job.Id);
+            await db.SaveChangesAsync(ct);
+            await files.DeleteAsync(key, CancellationToken.None);
+            return null;
+        }
         if (request.Upload == null)
         {
             return await files.ReadAsync(key, ct);

@@ -919,3 +919,31 @@ Resolve the shop from the message and apply its branding to order updates, quota
 | Subscriptions and business access (9B–9C) | Test empty installation, upgrade with fictional businesses and repeated activation under decision 121. Verify plan changes, manual payment approval and reversal, expiry, suspension and restored access. |
 | Platform settings and automatic email branding (115) | Inspect platform messages and emails from two differently branded shops in Mailpit. Check HTML reading order, mobile and desktop layouts, contrast, blocked images, working links, equivalent plain text, opt-outs and cross-shop isolation. |
 | Final acceptance | Run regression checks for Phases 1–3 and independent backend and UI reviews. Record evidence separately from this requirements document. |
+
+## Stage 13 clarifications
+
+These decisions supersede conflicting wording in decisions 1–121. The original numbers remain stable for QA.
+
+### Identity and photographs
+
+- C1. Update names across linked accounts and current employment. Audit both names, notify each affected business owner and preserve issued documents.
+- C2. Require the current password and an OTP at the new address. Keep the old address active until verified, reject duplicates, then notify the previous address and affected owners, audit and sign out every session. Preserve staff IDs, permissions and employment history.
+- C3. Customers, tailors, employees and learners may upload, replace or remove their own optional private photo. Employers cannot edit it.
+- C4. When joining, employees and learners can preview and copy an existing personal photo once, upload a separate photo or skip. Hide copy when unavailable. Allow later staff photo edits without syncing.
+- C5. Exclude personal and staff photos from storage quotas. Keep one compressed image per user and one per employment, release replaced or removed images and retain former staff photos.
+- C6. Apply Super Admin upload settings (default 2 MB, JPEG, PNG and WebP). Preserve proportions within 512 × 512, strip metadata and show a preview and clear validation errors.
+
+### Storage and regional settings
+
+- C7. Count actual compressed bytes once on upload, replacement and deletion. Reconcile daily and on Super Admin request. Audit corrections and never delete files to enforce quotas.
+- C8. Preserve missing or inaccessible file records and last known sizes. Retry transient failures, flag unresolved cases, alert Super Admin once, audit detection and resolution and allow manual retry. Show safe placeholders without storage details.
+- C9. Use one platform time zone, initially Africa/Lagos, across dashboards, reports, receipts, notifications, subscriptions and deadlines. Confirm and audit Super Admin changes. Store instants in UTC and preserve history.
+- C10. Keep Nigeria and NGN read-only. Share money formatting (₦15,000.00), preserve historical currencies and keep payment tracking manual.
+
+### Premium access and usage
+
+- C11. Show owners locked features with a mobile-friendly explanation, benefit, minimum plan, applicable price, Upgrade plan and Maybe later. Hide excluded features from employees and learners. Preserve historical access after downgrade.
+- C12. Highlight the minimum qualifying plan in Subscription, show current plan and actual upgrade cost, compare higher qualifying plans, offer an eligible free trial and allow return to the original screen. Require manual transfer approval for paid access.
+- C13. Show usage and notify owners in-app at 80%, 90% and 100% with an upgrade action. Email only at 100%. Avoid duplicates and preserve records and access to existing data.
+- C14. Reset orders and quotes on day one of the local month. Rearm storage, staff, learners and published styles only below 75%. Recalculate on upgrade. Send only the highest threshold crossed together and skip unlimited resources.
+- C15. For missing prices show benefits, “Pricing currently unavailable”, priced alternatives, eligible qualifying trials and Contact Support with the feature and plan prefilled. Require valid pricing and payment details for submissions. Never label an unpriced paid plan free.

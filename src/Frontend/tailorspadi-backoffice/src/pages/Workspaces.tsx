@@ -7,7 +7,7 @@ import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { StyleEditor } from '../catalog/StyleEditor';
 import { Subscription } from './Subscription';
 import { canOpen, StudioSidebar } from './StudioSidebar';
-import { RestrictionNotice, BusinessControls, BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
+import { PersonalProfile, RestrictionNotice, BusinessControls, BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
@@ -45,6 +45,7 @@ export function PlatformHome() {
       </header>
       <Suspense fallback={<p role="status">Loading membership…</p>}>
         <RestrictionNotice />
+        {!invite && <PersonalProfile />}
         <Membership key={invite} invite={invite} unavailable={!!info && !canCreateBusiness && !info.businesses.length} />
       </Suspense>
       {info?.businesses.map((business) => (

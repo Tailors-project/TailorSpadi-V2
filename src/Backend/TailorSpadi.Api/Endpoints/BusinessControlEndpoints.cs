@@ -32,7 +32,7 @@ public static class BusinessControlEndpoints
         {
             var s = policy.Settings;
             return new { s.Name, s.Contact, s.Logo, s.Favicon, s.Country, s.Currency, s.TimeZone, s.Registration,
-                s.Formats, s.SupportEmail, s.SupportPhone, s.Categories, s.Maintenance, s.Announcement, s.Terms, s.Privacy };
+                s.UploadKb, s.Formats, s.SupportEmail, s.SupportPhone, s.Categories, s.Maintenance, s.Announcement, s.Terms, s.Privacy };
         });
     }
 }
