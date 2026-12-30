@@ -80,7 +80,8 @@ public sealed class PersonalAccount(IAppDbContext db, ICurrentUser current, IPas
         await db.SaveChangesAsync(ct);
         if (changed)
         {
-            await NotifyOwnersAsync(id, "name", ct);
+            using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+            await NotifyOwnersAsync(id, "name", delivery.Token);
         }
         return user;
     }
@@ -151,8 +152,9 @@ public sealed class PersonalAccount(IAppDbContext db, ICurrentUser current, IPas
             throw Taken();
         }
         await tx.CommitAsync(ct);
-        await NotifyAsync(previous, "Your sign-in email changed. Contact support immediately if you did not request this.", ct);
-        await NotifyOwnersAsync(id, "email address", ct);
+        using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(30));
+        await NotifyAsync(previous, "Your sign-in email changed. Contact support immediately if you did not request this.", delivery.Token);
+        await NotifyOwnersAsync(id, "email address", delivery.Token);
     }
 
     private async Task NotifyOwnersAsync(Guid id, string field, CancellationToken ct)

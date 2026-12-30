@@ -10,7 +10,7 @@ internal static class StaffMail
     public static string Link(IPublicUrlBuilder urls, StaffInvitation invite) =>
         urls.Platform($"/businesses#invite={invite.LinkId}");
 
-    public static EmailMessage Create(IPublicUrlBuilder urls, Tenant shop, StaffInvitation invite, string? code = null)
+    public static EmailMessage Create(Time.BusinessTime time, IPublicUrlBuilder urls, Tenant shop, StaffInvitation invite, string? code = null)
     {
         string title = code == null ? "Staff invitation" : "Verify your staff invitation";
         string subject = $"{title} from {shop.BusinessName}".ReplaceLineEndings(" ");
@@ -22,15 +22,15 @@ internal static class StaffMail
         string link = Link(urls, invite);
         string action = code ?? link;
         string message = code == null ? invite.Message : "";
-        string expiry = $"Invitation expires {invite.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC.";
+        string expiry = $"Invitation expires {time.ToLocalTime(invite.ExpiresAtUtc):dd MMM yyyy HH:mm zzz}.";
         return Render(urls, shop, invite.Email, title, subject, summary, details, message, action, expiry, code, "Review invitation");
     }
 
-    public static EmailMessage Offer(IPublicUrlBuilder urls, Tenant shop, string email, EmploymentOffer offer) =>
+    public static EmailMessage Offer(Time.BusinessTime time, IPublicUrlBuilder urls, Tenant shop, string email, EmploymentOffer offer) =>
         Render(urls, shop, email, "Employment offer", $"Employment offer from {shop.BusinessName}".ReplaceLineEndings(" "),
             "Your training is complete. Accept or decline in My Business Membership. Employment starts on acceptance.",
-            $"{offer.EmploymentType} · {string.Join(", ", offer.Roles)} · Earliest start: {offer.OfferedAtUtc.AddHours(1):dd MMM yyyy}", "Declining or allowing this offer to expire ends your membership.",
-            urls.Platform("/businesses"), $"Offer expires {offer.ExpiresAtUtc:dd MMM yyyy HH:mm} UTC.", null, "Review offer");
+            $"{offer.EmploymentType} · {string.Join(", ", offer.Roles)} · Earliest start: {time.ToLocalTime(offer.OfferedAtUtc):dd MMM yyyy}", "Declining or allowing this offer to expire ends your membership.",
+            urls.Platform("/businesses"), $"Offer expires {time.ToLocalTime(offer.ExpiresAtUtc):dd MMM yyyy HH:mm zzz}.", null, "Review offer");
 
     private static EmailMessage Render(IPublicUrlBuilder urls, Tenant shop, string email, string title, string subject,
         string summary, string details, string message, string action, string expiry, string? code, string label)

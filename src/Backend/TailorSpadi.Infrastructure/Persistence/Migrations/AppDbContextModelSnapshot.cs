@@ -1512,6 +1512,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
+                    b.Property<string>("UsageAlertsJson")
+                        .HasColumnType("text");
+
                     b.Property<string>("WhatsApp")
                         .IsRequired()
                         .HasMaxLength(30)

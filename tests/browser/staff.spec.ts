@@ -146,6 +146,12 @@ async function join(page: Page, employee: Page, baseURL: string, shop: string, o
   const verification = await readMail(email, 'Verify your staff invitation');
   await employee.getByLabel('Email code').fill(verification.Text.match(/\b\d{8}\b/)![0]);
   await employee.getByText('Copy personal phone').click();
+  await employee.getByLabel('Staff photograph', { exact: true }).selectOption('upload');
+  await employee.getByLabel('New staff photograph').setInputFiles({
+    name: 'profile.png', mimeType: 'image/png',
+    buffer: Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64'),
+  });
+  await expect(employee.getByAltText('Photograph preview')).toBeVisible();
   await expectFitsViewport(employee);
   await employee.getByText('Accept invitation').click();
   const heading = employee.getByRole('heading', { name: 'My Business Membership' });

@@ -17,7 +17,7 @@ public sealed record InvitationResponse(string Business, string[] Roles, string 
     DateTime ExpiresAtUtc, string? StaffId = null);
 
 public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser current, ITokenService tokens,
-    IEmailSender email, IPublicUrlBuilder urls, TimeProvider clock, IImageProcessor images, IFileStorage files)
+    IEmailSender email, IPublicUrlBuilder urls, Time.BusinessTime time, TimeProvider clock, IImageProcessor images, IFileStorage files)
     : ICommandHandler<RespondToInvitation, InvitationResponse>
 {
     public async ValueTask<InvitationResponse> Handle(RespondToInvitation input, CancellationToken ct)
@@ -60,7 +60,7 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
             invite.Attempts = 0;
             await StaffInvitations.SaveAsync(db, ct);
             await transaction.CommitAsync(ct);
-            await email.SendAsync(StaffMail.Create(urls, shop, invite, code), ct);
+            await email.SendAsync(StaffMail.Create(time, urls, shop, invite, code), ct);
             return response;
         }
 
@@ -148,6 +148,10 @@ public sealed class RespondToInvitationHandler(IAppDbContext db, ICurrentUser cu
                 photoKey = $"staff/{job.TenantId:N}/{job.Id:N}-{Guid.NewGuid():N}.png";
                 job.PhotoKey = photoKey;
                 job.PhotoBytes = photo.LongLength;
+            }
+            if (job.EmploymentType == "Apprentice")
+            {
+                Training.Read(job, time).Store(job);
             }
             db.StaffEmployments.Add(job);
             invite.Status = "Accepted";

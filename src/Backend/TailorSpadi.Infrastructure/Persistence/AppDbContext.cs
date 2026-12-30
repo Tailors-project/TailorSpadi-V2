@@ -103,6 +103,17 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         }
         await QueueNotifications.CaptureAsync(this, now, cancellationToken);
         int saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (enforce && acceptAllChangesOnSuccess)
+        {
+            foreach (var shop in shops)
+            {
+                await PlanEnforcement.NotifyAsync(this, shop, time, now, cancellationToken);
+            }
+            if (ChangeTracker.HasChanges())
+            {
+                saved += await base.SaveChangesAsync(true, cancellationToken);
+            }
+        }
         if (transaction != null)
         {
             await transaction.CommitAsync(cancellationToken);
@@ -114,6 +125,24 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         throw new InvalidOperationException("Use SaveChangesAsync to apply tenant, plan and notification checks.");
 
     // Serialize admin changes so concurrent demotions cannot remove the last Super Admin.
+    public Task RefreshUsageAsync(Guid shop, CancellationToken ct) =>
+        PlanEnforcement.NotifyAsync(this, shop, time, clock.GetUtcNow().UtcDateTime, ct);
+
+    public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockStorageAsync(Guid shop, CancellationToken ct)
+    {
+        var tx = await Database.BeginTransactionAsync(ct);
+        try
+        {
+            await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({shop.ToString()}, 9))", ct);
+            return tx;
+        }
+        catch
+        {
+            await tx.DisposeAsync();
+            throw;
+        }
+    }
+
     public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct)
     {
         var transaction = await Database.BeginTransactionAsync(ct);

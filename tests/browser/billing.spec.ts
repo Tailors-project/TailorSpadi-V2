@@ -28,6 +28,18 @@ test('manual subscription review and reversal', async ({ browser, page, baseURL 
     await expectFitsViewport(admin);
     await signIn(page, shop + '/login', owner, password);
     await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Reports' });
+    await expect(dialog).toBeVisible();
+    await expectFitsViewport(page);
+    await dialog.getByRole('button', { name: 'Maybe later' }).click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole('link', { name: 'Reports', exact: true }).click();
+    await dialog.getByRole('link', { name: 'Upgrade plan' }).click();
+    await expect(page.getByText('Minimum qualifying plan')).toBeVisible();
+    await expectFitsViewport(page);
+    await page.getByRole('link', { name: 'Return to previous screen' }).click();
+    await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('link', { name: 'Subscription', exact: true }).click();
     await page.getByText('Review free trial', { exact: true }).click();
     await page.getByRole('button', { name: 'Start Free Trial' }).click();

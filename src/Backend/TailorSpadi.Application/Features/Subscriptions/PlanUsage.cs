@@ -54,7 +54,7 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
         await db.Tenants.Where(t => tenant == null || t.Id == tenant).SumAsync(t => t.LogoBytes, ct)
         + await db.CatalogImages.IgnoreQueryFilters().Where(i => tenant == null || i.TenantId == tenant).SumAsync(i => i.Bytes, ct)
         + await db.Orders.IgnoreQueryFilters().Where(o => tenant == null || o.TenantId == tenant).SumAsync(o => o.PhotoBytes, ct)
-        + await db.DesignRequests.IgnoreQueryFilters().Where(d => tenant == null || d.TenantId == tenant).SumAsync(d => d.PhotoBytes, ct);
+        + await db.DesignRequests.IgnoreQueryFilters().Where(d => d.OrderId == null && (tenant == null || d.TenantId == tenant)).SumAsync(d => d.PhotoBytes, ct);
 
     public static long ImageBytes(params string?[] records)
     {
@@ -115,6 +115,8 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
         {
             "ViewOperations" or "ViewFinancialReports" => terms.Has("Reports"),
             "AssignWork" or "ViewAssignedWork" => terms.Has("Assignments") && terms.Has("Production"),
+            "ViewStaff" or "EditStaff" => terms.Has("Staff") || terms.Has("Learners"),
+            "ViewWorkshop" => terms.Has("Production"),
             "SuperviseLearners" => terms.Has("Learners"),
             "InviteStaff" => terms.Has("Staff") || terms.Has("Learners"),
             "ManageCatalog" or "ViewStyles" => terms.Has("Catalog"),
@@ -128,6 +130,17 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
             "ViewDashboard" => terms.Has("Dashboard"),
             _ => true
         }).ToArray();
+
+    public static int Warning(long used, long limit, int previous, bool monthly)
+    {
+        decimal percent = limit > 0 ? 100m * used / limit : 0;
+        if (!monthly && percent < 75)
+        {
+            return 0;
+        }
+        int reached = percent >= 100 ? 100 : percent >= 90 ? 90 : percent >= 80 ? 80 : 0;
+        return Math.Max(previous, reached);
+    }
 
     public static Notification Notice(Guid shop, Guid owner, string message, DateTime now) => new()
     {

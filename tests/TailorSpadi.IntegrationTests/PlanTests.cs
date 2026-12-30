@@ -55,6 +55,17 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
     }
 
     [Fact]
+    public void UsageAlertsChooseHighestThresholdAndRearmBelowThreeQuarters()
+    {
+        Assert.Equal(100, PlanUsage.Warning(1, 1, 0, false));
+        Assert.Equal(90, PlanUsage.Warning(9, 10, 0, false));
+        Assert.Equal(80, PlanUsage.Warning(4, 5, 0, false));
+        Assert.Equal(100, PlanUsage.Warning(75, 100, 100, false));
+        Assert.Equal(0, PlanUsage.Warning(74, 100, 100, false));
+        Assert.Equal(90, PlanUsage.Warning(0, 100, 90, true));
+    }
+
+    [Fact]
     public void AssignmentsCannotRestoreProductionPermissionsOnCustomPlans()
     {
         var plan = PlanTerms.Defaults()[1];
@@ -129,7 +140,7 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
         async Task<Guid> Submit()
         {
             var input = new DesignInput(Guid.NewGuid(), "Gown", "Lace sleeves", 2, due, "Ada Obi", "in",
-                new() { ["Bust"] = 36 }, []);
+                new() { ["Bust"] = 36 }, [Convert.ToBase64String(TestImages.Png())]);
             var response = await App.PostAsync(host, customer, input, buyer);
             return response.Json.GetProperty("request").GetProperty("id").GetGuid();
         }
@@ -142,7 +153,12 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
         Assert.Equal(HttpStatusCode.OK, (await Quote(first, 1)).Status);
         Assert.Equal(HttpStatusCode.OK, (await Quote(first, 2)).Status);
         Assert.Equal(HttpStatusCode.OK, (await Quote(second, 1)).Status);
+        async Task<long> StoredBytesAsync() => (await App.GetAsync(host, Subscription, owner))
+            .Json.GetProperty("usage").GetProperty("storageBytes").GetInt64();
+        long before = await StoredBytesAsync();
+        Assert.True(before > 0);
         Assert.Equal(HttpStatusCode.OK, (await Accept(first, 3)).Status);
+        Assert.Equal(before, await StoredBytesAsync());
         Assert.Equal(HttpStatusCode.Conflict, (await Quote(await Submit(), 1)).Status);
         Assert.Equal(HttpStatusCode.OK, (await Accept(second, 2)).Status);
         var usage = (await App.GetAsync(host, Subscription, owner)).Json.GetProperty("usage");
@@ -171,7 +187,9 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
             await db.SaveChangesAsync();
             tenant.LogoBytes = PlanUsage.Megabyte;
             await db.SaveChangesAsync();
-            Assert.Equal(3, await db.Notifications.IgnoreQueryFilters().CountAsync(n => n.Path == "/backoffice/subscription"));
+            var notice = Assert.Single(await db.Notifications.IgnoreQueryFilters().Where(n => n.Path == "/backoffice/subscription").ToListAsync());
+            Assert.Contains("100%", notice.Message);
+            Assert.NotNull(notice.NextAttemptUtc);
             tenant.LogoBytes++;
             await Assert.ThrowsAsync<TailorSpadi.Application.Common.ProblemException>(() => db.SaveChangesAsync());
         });

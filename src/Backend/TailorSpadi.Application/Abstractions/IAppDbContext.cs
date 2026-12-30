@@ -16,6 +16,8 @@ public interface IAppDbContext
     DbSet<SupportTicket> SupportTickets { get; }
     DbSet<SupportGrant> SupportGrants { get; }
     DbSet<AdminInvitation> AdminInvitations { get; }
+    Task RefreshUsageAsync(Guid shop, CancellationToken ct);
+    Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockStorageAsync(Guid shop, CancellationToken ct);
     Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct);
     DbSet<SubscriptionPayment> SubscriptionPayments { get; }
     DbSet<PlanCatalog> PlanCatalogs { get; }

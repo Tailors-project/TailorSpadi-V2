@@ -29,8 +29,8 @@ public sealed class Training
     public string? Outcome { get; set; }
     public DateTime? EmployedAtUtc { get; set; }
 
-    public static Training Read(StaffEmployment job) => job.TrainingJson == null
-        ? new() { Start = DateOnly.FromDateTime(job.JoinedAtUtc.AddHours(1)), Specialization = job.Skills }
+    public static Training Read(StaffEmployment job, Time.BusinessTime? time = null) => job.TrainingJson == null
+        ? new() { Start = DateOnly.FromDateTime(time?.ToLocalTime(job.JoinedAtUtc).DateTime ?? job.JoinedAtUtc), Specialization = job.Skills }
         : JsonSerializer.Deserialize<Training>(job.TrainingJson)!;
 
     public void Store(StaffEmployment job)
@@ -40,7 +40,7 @@ public sealed class Training
         job.Revision = Guid.NewGuid();
     }
 
-    public void Update(TrainingChange input, bool owner, bool supervisor, bool learner, string author, DateTime now)
+    public void Update(TrainingChange input, bool owner, bool supervisor, bool learner, string author, DateTime now, Time.BusinessTime time)
     {
         string Note() => CommerceInput.Text(input.Text, 500, "feedback or assessment");
         void Record(string text) => Notes.Add(new(now, author, text));
@@ -94,7 +94,7 @@ public sealed class Training
                 Recommendation = null;
                 break;
             case "release" or "offer" when owner && active && Expected != null && (supervisor || Recommendation != null):
-                if (Start > DateOnly.FromDateTime(now.AddHours(1)))
+                if (Start > DateOnly.FromDateTime(time.ToLocalTime(now).DateTime))
                 {
                     throw ProblemException.BadRequest("dates", "Training has not started yet.");
                 }

@@ -22,7 +22,7 @@ public sealed record InvitationView(Guid Id, string Email, string[] Roles, strin
 }
 
 public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IEmailSender mail, StaffAccess staff,
-    IPublicUrlBuilder urls, TimeProvider clock) : ICommandHandler<ManageInvitation, InvitationView>
+    IPublicUrlBuilder urls, Time.BusinessTime time, TimeProvider clock) : ICommandHandler<ManageInvitation, InvitationView>
 {
     public async ValueTask<InvitationView> Handle(ManageInvitation request, CancellationToken ct)
     {
@@ -111,7 +111,7 @@ public sealed class StaffInvitations(IAppDbContext db, CommerceAccess access, IE
         if (request.Action != "cancel" && request.Input?.SendEmail != false)
         {
             var shop = staff.Shop;
-            var message = StaffMail.Create(urls, shop, invite);
+            var message = StaffMail.Create(time, urls, shop, invite);
             try
             {
                 await mail.SendAsync(message, ct);

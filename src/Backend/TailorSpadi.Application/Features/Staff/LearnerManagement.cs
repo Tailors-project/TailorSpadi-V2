@@ -8,7 +8,7 @@ using TailorSpadi.Domain.Identity;
 namespace TailorSpadi.Application.Features.Staff;
 
 public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, CommerceAccess access, ICurrentUser current,
-    IPublicUrlBuilder urls, IEmailSender mail, TimeProvider clock)
+    IPublicUrlBuilder urls, IEmailSender mail, Time.BusinessTime time, TimeProvider clock)
 {
     private sealed record Person(StaffEmployment Job, string Name, bool Active);
 
@@ -35,7 +35,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         foreach (var row in people)
         {
             var job = row.Job;
-            var training = Training.Read(job);
+            var training = Training.Read(job, time);
             var supervisor = supervisors.Find(person => person.Job.Id == training.Supervisor);
             bool assigned = supervisor?.Job.UserId == access.UserId;
             bool self = job.UserId == access.UserId;
@@ -67,7 +67,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         await staff.LoadAsync(ct);
         var job = await db.StaffEmployments.SingleOrDefaultAsync(row => row.Id == id && row.EndedAtUtc == null
             && row.EmploymentType == "Apprentice", ct) ?? throw Missing();
-        var training = Training.Read(job);
+        var training = Training.Read(job, time);
         var supervisors = await SupervisorsAsync(ct);
         var supervisor = supervisors.Find(row => row.Job.Id == training.Supervisor);
         bool supervising = supervisor == null ? staff.Owner : supervisor.Job.UserId == access.UserId;
@@ -87,7 +87,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         {
             throw ProblemException.BadRequest("supervisor", "Choose an active supervisor with permission to supervise learners.");
         }
-        training.Update(input, staff.Owner, supervising, learner, staff.Owner ? "Owner" : supervisor?.Name ?? "Learner", now);
+        training.Update(input, staff.Owner, supervising, learner, staff.Owner ? "Owner" : supervisor?.Name ?? "Learner", now, time);
         if (input.Action == "recommend")
         {
             await StaffMemberships.NotifyOwnerAsync(db, job.TenantId, $"Review training completion for {job.StaffId}.", now, ct);
@@ -121,7 +121,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         var email = await db.Users.Where(user => user.Id == job.UserId).Select(user => user.Email).SingleAsync(ct);
         try
         {
-            await mail.SendAsync(StaffMail.Offer(urls, staff.Shop, email, training.Offer!), ct);
+            await mail.SendAsync(StaffMail.Offer(time, urls, staff.Shop, email, training.Offer!), ct);
             return true;
         }
         catch (Exception ex) when (ex is SmtpException or InvalidOperationException or IOException)
@@ -135,7 +135,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         var actor = StaffMemberships.PlatformUser(current);
         var job = await db.StaffEmployments.IgnoreQueryFilters().SingleOrDefaultAsync(row =>
             row.Id == id && row.UserId == actor && row.EndedAtUtc == null && row.OfferExpiresAtUtc != null, ct) ?? throw Missing();
-        var training = Training.Read(job);
+        var training = Training.Read(job, time);
         var offer = training.Offer!;
         var now = clock.GetUtcNow().UtcDateTime;
         var member = await MembershipAsync(job, ct);
@@ -180,7 +180,7 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
             && row.EndedAtUtc == null).OrderBy(row => row.OfferExpiresAtUtc).Take(50).ToListAsync(ct);
         foreach (var job in jobs)
         {
-            var training = Training.Read(job);
+            var training = Training.Read(job, time);
             await ReleaseAsync(job, training, await MembershipAsync(job, ct), "Expired", now, ct);
             await SaveOutcomeAsync(job, training, null, now, ct);
         }

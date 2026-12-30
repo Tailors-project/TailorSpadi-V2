@@ -78,8 +78,9 @@ public sealed class StorageReview(IAppDbContext db, IFileStorage storage, TimePr
             await ReadAsync(image.Id, image.StorageKey, image.Bytes);
         }
 
+        var corrections = await RecountAsync(id, ct);
         // Keep network reads outside the transaction. Discard stale or duplicate scans.
-        await using var tx = await db.LockAdministratorsAsync(ct);
+        await using var tx = await db.LockStorageAsync(id, ct);
         var now = clock.GetUtcNow().UtcDateTime;
         var current = db.Tenants.Where(t => t.Id == id && t.StorageCheckedAtUtc == shop.StorageCheckedAtUtc &&
             t.LogoStorageKey == shop.LogoStorageKey);
@@ -109,33 +110,47 @@ public sealed class StorageReview(IAppDbContext db, IFileStorage storage, TimePr
         {
             db.Audit(clock, "storage.resolved", user.Id, id, recordId: key);
         }
-        await RecountAsync(id, ct);
+        foreach (var (key, order, previous, corrected) in corrections)
+        {
+            int rows = order
+                ? await db.Orders.IgnoreQueryFilters().Where(o => o.TenantId == id && o.Id == key && o.PhotoBytes == previous)
+                    .ExecuteUpdateAsync(u => u.SetProperty(o => o.PhotoBytes, corrected), ct)
+                : await db.DesignRequests.IgnoreQueryFilters().Where(d => d.TenantId == id && d.Id == key && d.PhotoBytes == previous)
+                    .ExecuteUpdateAsync(u => u.SetProperty(d => d.PhotoBytes, corrected), ct);
+            if (rows > 0)
+            {
+                db.Audit(clock, "storage.corrected", user.Id, id, recordId: key);
+            }
+        }
+        await db.RefreshUsageAsync(id, ct);
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         db.DiscardChanges();
     }
 
-    private async Task RecountAsync(Guid id, CancellationToken ct)
+    private async Task<List<(Guid Id, bool Order, long Previous, long Corrected)>> RecountAsync(Guid id, CancellationToken ct)
     {
+        var corrections = new List<(Guid, bool, long, long)>();
         var orders = db.Orders.IgnoreQueryFilters().Where(o => o.TenantId == id);
-        var designs = db.DesignRequests.IgnoreQueryFilters().Where(d => d.TenantId == id);
-        foreach (var order in await orders.Select(o => new { o.Id, o.ItemsJson, o.ChangesJson, o.PreparationJson, o.WorkJson, o.PhotoBytes }).ToListAsync(ct))
+        var designs = db.DesignRequests.IgnoreQueryFilters().Where(d => d.TenantId == id && d.OrderId == null);
+        var orderRows = orders.Select(o => new { o.Id, o.ItemsJson, o.ChangesJson, o.PreparationJson, o.WorkJson, o.PhotoBytes });
+        await foreach (var order in orderRows.AsAsyncEnumerable().WithCancellation(ct))
         {
             long size = PlanUsage.ImageBytes(order.ItemsJson, order.ChangesJson, order.PreparationJson, order.WorkJson);
-            if (size != order.PhotoBytes && await orders.Where(o => o.Id == order.Id && o.PhotoBytes == order.PhotoBytes)
-                .ExecuteUpdateAsync(u => u.SetProperty(o => o.PhotoBytes, size), ct) > 0)
+            if (size != order.PhotoBytes)
             {
-                db.Audit(clock, "storage.corrected", user.Id, id, recordId: order.Id);
+                corrections.Add((order.Id, true, order.PhotoBytes, size));
             }
         }
-        foreach (var design in await designs.Select(d => new { d.Id, d.DesignJson, d.PhotoBytes }).ToListAsync(ct))
+        var designRows = designs.Select(d => new { d.Id, d.DesignJson, d.PhotoBytes });
+        await foreach (var design in designRows.AsAsyncEnumerable().WithCancellation(ct))
         {
             long size = PlanUsage.ImageBytes(design.DesignJson);
-            if (size != design.PhotoBytes && await designs.Where(d => d.Id == design.Id && d.PhotoBytes == design.PhotoBytes)
-                .ExecuteUpdateAsync(u => u.SetProperty(d => d.PhotoBytes, size), ct) > 0)
+            if (size != design.PhotoBytes)
             {
-                db.Audit(clock, "storage.corrected", user.Id, id, recordId: design.Id);
+                corrections.Add((design.Id, false, design.PhotoBytes, size));
             }
         }
+        return corrections;
     }
 }

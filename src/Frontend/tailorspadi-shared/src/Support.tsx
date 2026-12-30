@@ -1,7 +1,7 @@
 import { defaultTimeZone } from './regional';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { usePlatform } from './Platform';
@@ -43,6 +43,8 @@ export function Support({ admin = false, shop, appeal = false }: { appeal?: bool
   const { api, session } = useAuth();
   const client = useQueryClient();
   const platform = usePlatform();
+  const [params] = useSearchParams();
+  const subject = !admin && !appeal ? params.get('subject')?.slice(0, 120) : undefined;
   const base = appeal ? '/account/appeals' : admin ? '/admin/support' : '/backoffice/support';
   const scope = [base, session?.user.id, shop];
   const [selected, setSelected] = useState('');
@@ -105,11 +107,11 @@ export function Support({ admin = false, shop, appeal = false }: { appeal?: bool
         </form>}
       </>}
     </> : <>
-      {!admin && <details>
+      {!admin && <details open={!!subject}>
         <summary>{appeal ? 'Submit appeal or get help' : 'New support request'}</summary>
         <p>Only share details needed to investigate. A request does not grant access to business records.</p>
         <form onSubmit={submit}>
-          <label>Subject<input name="subject" required maxLength={120} /></label>
+          <label>Subject<input name="subject" defaultValue={subject} required maxLength={120} /></label>
           <label>Category<select name="category">{(platform?.categories ?? categories).map(value => <option key={value}>{value}</option>)}</select></label>
           <label>Description<textarea name="description" required maxLength={4000} /></label>
           <label>Screenshots (optional, up to 3)<input name="screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple /></label>

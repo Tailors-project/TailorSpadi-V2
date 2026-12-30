@@ -18,7 +18,7 @@ internal static class PlanEnforcement
     public static Guid[] Prepare(AppDbContext db)
     {
         var shops = new HashSet<Guid>();
-        foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified))
+        foreach (var entry in db.ChangeTracker.Entries().Where(e => e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
             switch (entry.Entity)
             {
@@ -60,7 +60,6 @@ internal static class PlanEnforcement
         }
         var limit = plan.Limits;
         var usage = await PlanUsage.Read(db, shop, time, now, ct);
-        var notices = new List<string>();
         IEnumerable<EntityEntry<T>> Changes<T>() where T : class, ITenantOwned =>
             db.ChangeTracker.Entries<T>().Where(e => e.Entity.TenantId == shop && e.State != EntityState.Unchanged);
 
@@ -94,14 +93,6 @@ internal static class PlanEnforcement
             PlanUsage.Require(plan, "Orders");
             CheckLimit(Math.Max(ordinary, 1), usage.Orders, limit.Orders, "monthly order");
         }
-        if (usage.Orders + accepted.Length >= limit.Orders &&
-            (accepted.Length > 0 || orders.Any(e => e.State == EntityState.Added && e.Entity.Status == OrderStatus.Pending)))
-        {
-            notices.Add(accepted.Length > 0 && usage.Orders + accepted.Length > limit.Orders
-                ? "An existing quotation was accepted above your monthly order allowance."
-                : "Monthly order allowance reached. Upgrade or wait for the monthly reset to accept new orders.");
-        }
-
         int published = 0;
         static int Photos(string? json) => string.IsNullOrEmpty(json) ? 0 :
             JsonSerializer.Deserialize<StyleDetails>(json)?.Photos?.Length ?? 0;
@@ -190,19 +181,60 @@ internal static class PlanEnforcement
             {
                 throw PlanUsage.Limit("storage");
             }
-            foreach (int percent in new[] { 80, 95, 100 })
+        }
+    }
+
+    // Read committed changes within the same shop lock, including removals and plan changes.
+    public static async Task NotifyAsync(AppDbContext db, Guid shop, BusinessTime time, DateTime now, CancellationToken ct)
+    {
+        var plan = await PlanUsage.Current(db, shop, now, ct);
+        if (plan == null)
+        {
+            return;
+        }
+        var tenant = db.Tenants.Where(t => t.Id == shop);
+        var state = await tenant.Select(t => new { t.CreatedByUserId, t.UsageAlertsJson }).SingleAsync(ct);
+        var usage = await PlanUsage.Read(db, shop, time, now, ct);
+        var alerts = JsonSerializer.Deserialize<Dictionary<string, int>>(state.UsageAlertsJson ?? "{}")!;
+        var month = time.ToLocalTime(now).ToString("yyyy-MM", System.Globalization.CultureInfo.InvariantCulture);
+        var next = new Dictionary<string, int>();
+        void Check(string resource, long used, long? limit, bool monthly = false)
+        {
+            if (limit is not > 0)
             {
-                long threshold = (max * percent + 99) / 100;
-                if (usage.StorageBytes < threshold && usage.StorageBytes + delta >= threshold)
+                return;
+            }
+            string key = $"{plan.Id}:{resource}:{limit}:{(monthly ? month : "")}";
+            int previous = alerts.GetValueOrDefault(key);
+            int threshold = PlanUsage.Warning(used, limit.Value, previous, monthly);
+            if (threshold > 0)
+            {
+                next[key] = threshold;
+            }
+            if (threshold > previous)
+            {
+                var notice = PlanUsage.Notice(shop, state.CreatedByUserId,
+                    $"{resource} usage reached {threshold}%. Review your subscription or upgrade plan.", now);
+                if (threshold == 100)
                 {
-                    notices.Add($"Storage has reached {percent}%. Remove unused files or review upgrade options.");
+                    notice.NextAttemptUtc = now;
                 }
+                db.Notifications.Add(notice);
             }
         }
-        if (notices.Count > 0)
+
+        var limits = plan.Limits;
+        Check("Monthly orders", usage.Orders, limits.Orders, true);
+        Check("Monthly quotes", usage.Quotes, limits.Quotes, true);
+        Check("Storage", usage.StorageBytes, limits.StorageMb * PlanUsage.Megabyte);
+        Check("Staff", usage.Staff, limits.Staff);
+        Check("Learners", usage.Learners, limits.Learners);
+        Check("Published styles", usage.Styles, limits.Styles);
+        Check("Customers", usage.Customers, limits.Customers);
+        string? json = next.Count == 0 ? null : JsonSerializer.Serialize(next);
+        if (json != state.UsageAlertsJson)
         {
-            var owner = await db.Tenants.Where(t => t.Id == shop).Select(t => t.CreatedByUserId).SingleAsync(ct);
-            db.Notifications.AddRange(notices.Select(message => PlanUsage.Notice(shop, owner, message, now)));
+            await tenant.ExecuteUpdateAsync(u => u.SetProperty(t => t.UsageAlertsJson, json), ct);
         }
     }
 }

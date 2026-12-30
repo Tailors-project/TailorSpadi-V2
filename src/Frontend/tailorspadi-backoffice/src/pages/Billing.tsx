@@ -5,10 +5,10 @@ import {
   TransferHistory, useAuth, type BillingInfo, type Plan,
 } from 'tailorspadi-shared';
 
-type Props = { revision: number; compact: boolean; plans: Plan[]; trialDays: number; trialPlanId: string };
+type Props = { feature?: string | null; revision: number; compact: boolean; plans: Plan[]; trialDays: number; trialPlanId: string };
 const path = '/backoffice/subscription/billing';
 
-export function Billing({ revision, compact, plans, trialDays, trialPlanId }: Props) {
+export function Billing({ feature, revision, compact, plans, trialDays, trialPlanId }: Props) {
   const { api, session } = useAuth();
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
@@ -25,7 +25,10 @@ export function Billing({ revision, compact, plans, trialDays, trialPlanId }: Pr
   if (revision !== data.catalogRevision) return <p>Plan details changed. Refresh to review the latest terms.</p>;
   if (compact) return <PeriodSummary data={data} />;
   const name = (id: string) => plans.find(p => p.id === id)?.name;
-  const trial = plans.find(p => p.id === trialPlanId);
+  const trial = plans.find(p => p.id === trialPlanId && (!feature || p.features.includes(feature)));
+  const offers = data.offers.filter(offer => offer.amount > 0 &&
+    (!feature || plans.some(p => p.id === offer.planId && p.features.includes(feature))))
+    .sort((a, b) => feature ? Number(a.kind === 'Renewal') - Number(b.kind === 'Renewal') : 0);
   async function change(input: object) {
     setBusy(true); setProblem(null); setMessage('');
     try {
@@ -38,6 +41,9 @@ export function Billing({ revision, compact, plans, trialDays, trialPlanId }: Pr
   }
   return <div style={{ overflowWrap: 'anywhere' }}>
     <PeriodSummary data={data} />
+    {feature && offers.map(offer => <p key={offer.kind + offer.planId + offer.months}>
+      {name(offer.planId)} · {naira(offer.amount)} · {offer.kind === 'Upgrade' ? 'Upgrade for remaining period after approval' : offer.kind + ' for ' + offer.months + ' month(s)'}
+    </p>)}
     {data.owner && <fieldset disabled={busy} key={JSON.stringify([data.revision, data.catalogRevision, data.offers, data.accounts])}>
       {data.trialAvailable && trial && <details className="border rounded p-3 mb-3">
         <summary>Review free trial</summary>
@@ -50,8 +56,8 @@ export function Billing({ revision, compact, plans, trialDays, trialPlanId }: Pr
       </p>}
       {data.current?.months && !data.upcoming.length && !data.pending && !data.schedule ?
         <Schedule current={data.current.terms} plans={plans.filter(p => p.id === 'free' || data.offers.some(o => o.planId === p.id))} change={change} /> : null}
-      {!data.pending && data.schedule?.planId !== 'free' && (data.offers.length ?
-        <Transfer data={data} name={name} change={change} /> : <p>Paid plans are unavailable until pricing and bank details are ready.</p>)}
+      {!data.pending && data.schedule?.planId !== 'free' && (offers.length && data.accounts.length ?
+        <Transfer key={feature} data={{ ...data, offers }} name={name} change={change} /> : <p>Paid plans are unavailable until pricing and bank details are ready.</p>)}
     </fieldset>}
     <ProblemAlert message={problem} />
     <p role="status">{message}</p>
