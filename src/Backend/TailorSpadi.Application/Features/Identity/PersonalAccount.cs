@@ -77,12 +77,9 @@ public sealed class PersonalAccount(IAppDbContext db, ICurrentUser current, IPas
         {
             db.Audit(clock, "user.name", id, null, recordId: id, previousValue: before, newValue: $"{first} {last}");
         }
+        var owners = changed ? await OwnersAsync(id, ct) : [];
         await db.SaveChangesAsync(ct);
-        if (changed)
-        {
-            using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-            await NotifyOwnersAsync(id, "name", delivery.Token);
-        }
+        await NotifyOwnersAsync(owners, "name");
         return user;
     }
 
@@ -133,6 +130,7 @@ public sealed class PersonalAccount(IAppDbContext db, ICurrentUser current, IPas
             throw ProblemException.BadRequest("invalid_code", "Check your code or request a new one.");
         }
 
+        var owners = await OwnersAsync(id, ct);
         string previous = user.Email;
         profile.CodeHash = null;
         user.Email = address;
@@ -152,34 +150,39 @@ public sealed class PersonalAccount(IAppDbContext db, ICurrentUser current, IPas
             throw Taken();
         }
         await tx.CommitAsync(ct);
-        using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(30));
-        await NotifyAsync(previous, "Your sign-in email changed. Contact support immediately if you did not request this.", delivery.Token);
-        await NotifyOwnersAsync(id, "email address", delivery.Token);
+        await NotifyAsync(previous, "Your sign-in email changed. Contact support immediately if you did not request this.");
+        await NotifyOwnersAsync(owners, "email address");
     }
 
-    private async Task NotifyOwnersAsync(Guid id, string field, CancellationToken ct)
+    private async Task<(string Email, string StaffId)[]> OwnersAsync(Guid id, CancellationToken ct)
     {
         var owners = await (from job in db.StaffEmployments.IgnoreQueryFilters()
                             where job.UserId == id && job.EndedAtUtc == null
                             join shop in db.Tenants on job.TenantId equals shop.Id
                             join owner in db.Users on shop.CreatedByUserId equals owner.Id
                             select new { owner.Email, job.StaffId }).ToListAsync(ct);
+        return owners.Select(o => (o.Email, o.StaffId)).ToArray();
+    }
+
+    private async Task NotifyOwnersAsync((string Email, string StaffId)[] owners, string field)
+    {
         foreach (var owner in owners)
         {
-            await NotifyAsync(owner.Email, $"Staff member {owner.StaffId} updated their {field}. Review the staff profile for details.", ct);
+            await NotifyAsync(owner.Email, $"Staff member {owner.StaffId} updated their {field}. Review the staff profile for details.");
         }
     }
 
-    private async Task NotifyAsync(string recipient, string message, CancellationToken ct)
+    private async Task NotifyAsync(string recipient, string message)
     {
+        using var delivery = new CancellationTokenSource(TimeSpan.FromSeconds(10));
         try
         {
-            await SendAsync(recipient, "Account details changed", message, ct);
+            await SendAsync(recipient, "Account details changed", message, delivery.Token);
         }
-        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or IOException)
+        catch (Exception ex) when (ex is SmtpException or InvalidOperationException or IOException or OperationCanceledException or TimeoutException)
         {
             db.Audit(clock, "user.notice-failed", Id, null);
-            await db.SaveChangesAsync(ct);
+            await db.SaveChangesAsync(CancellationToken.None);
         }
     }
 

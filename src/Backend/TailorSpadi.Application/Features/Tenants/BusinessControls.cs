@@ -11,9 +11,9 @@ using TailorSpadi.Domain.Tenancy;
 namespace TailorSpadi.Application.Features.Tenants;
 
 public sealed record BusinessAction(string Action, Guid Version, string? Reason = null, string? Category = null,
-    DateTimeOffset? Until = null, bool Confirm = false, bool Override = false, decimal? Balance = null);
+    DateTimeOffset? Until = null, bool Confirm = false, bool Override = false, decimal? Balance = null, DateTime? LocalUntil = null);
 
-public sealed class BusinessControls(IAppDbContext db, ICurrentUser user, ITenantCache cache, TimeProvider clock)
+public sealed class BusinessControls(IAppDbContext db, ICurrentUser user, ITenantCache cache, TimeProvider clock, Time.BusinessTime time)
 {
     private static readonly string[] Categories = ["Fraudulent activity", "Policy violation", "Security concern", "Platform misuse"];
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
@@ -102,14 +102,30 @@ public sealed class BusinessControls(IAppDbContext db, ICurrentUser user, ITenan
         switch (input.Action)
         {
             case "suspend" when admin && shop.Status == TenantStatus.Active:
-                if (!Categories.Contains(input.Category) || input.Until <= now)
+                DateTime? until = input.Until?.UtcDateTime;
+                if (input.LocalUntil is DateTime local)
+                {
+                    if (until != null)
+                    {
+                        throw Invalid("Choose one end date.");
+                    }
+                    try
+                    {
+                        until = time.ToUtc(local);
+                    }
+                    catch (ArgumentException)
+                    {
+                        throw Invalid("Choose a valid, unambiguous time in the platform time zone.");
+                    }
+                }
+                if (!Categories.Contains(input.Category) || until <= now)
                 {
                     throw Invalid("Select a category and choose a future end date or leave it blank.");
                 }
                 shop.Status = TenantStatus.Suspended;
                 shop.SuspensionCategory = input.Category;
                 shop.SuspensionReason = reason;
-                shop.SuspensionEndsUtc = input.Until?.UtcDateTime;
+                shop.SuspensionEndsUtc = until;
                 await Revoke(shop, now, ct);
                 message = $"Your business is suspended. {input.Category}. {reason} Sign in to your personal account for support.";
                 break;

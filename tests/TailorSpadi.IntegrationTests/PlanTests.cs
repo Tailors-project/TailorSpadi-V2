@@ -5,6 +5,7 @@ using TailorSpadi.Application.Features.Catalog;
 using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Application.Features.Subscriptions;
 using TailorSpadi.Domain.Tenancy;
+using TailorSpadi.Application.Features.Tenants;
 using TailorSpadi.IntegrationTests.Support;
 
 namespace TailorSpadi.IntegrationTests;
@@ -99,6 +100,46 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
         Assert.Equal(JsonValueKind.Null, summary.Json.GetProperty("current").ValueKind);
         Assert.Equal(14, summary.Json.GetProperty("trialDays").GetInt32());
         Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, Orders + "/reports", owner)).Status);
+    }
+
+    [Fact]
+    public async Task PlatformMidnightChangesReportsDashboardAndOrderAllowanceTogether()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string host = shop.Subdomain + ".localhost";
+        string owner = (await App.LoginAsync(host, shop.Owner)).AccessToken;
+        string admin = (await App.LoginAsync("localhost", await App.CreateAdminAsync(), "/api/admin/auth/login")).AccessToken;
+        await Activate(PlanTerms.Defaults()[0] with { Features = PlanTerms.All });
+        var customer = await App.PostAsync(host, "/api/backoffice/customers", new { name = "Ada", unit = "in" }, owner);
+        _clock.Advance(new DateTimeOffset(2030, 12, 31, 22, 30, 0, TimeSpan.Zero) - _clock.GetUtcNow());
+        var order = await App.PostAsync(host, Orders, new WalkInOrderInput(Guid.NewGuid(), Guid.Parse(customer.Str("id")),
+            [new WalkInGarment("Coat", 5000, new DateOnly(2099, 6, 1), null, FabricProvider: "tailor")]), owner);
+        Assert.True(order.Status is HttpStatusCode.OK or HttpStatusCode.Created);
+        _clock.Advance(TimeSpan.FromHours(1));
+
+        async Task VerifyAsync(string today, int orders)
+        {
+            var report = await App.GetAsync(host, Orders + "/reports?period=today", owner);
+            Assert.Equal(today, report.Str("to"));
+            Assert.Equal(orders, report.Json.GetProperty("orderCount").GetInt32());
+            var dashboard = await App.GetAsync(host, Orders + "/dashboard?period=today", owner);
+            Assert.Equal(today, dashboard.Str("to"));
+            var summary = await App.GetAsync(host, Subscription, owner);
+            Assert.Equal(orders, summary.Json.GetProperty("usage").GetProperty("orders").GetInt32());
+        }
+
+        await VerifyAsync("2031-01-01", 0);
+        const string path = "/api/admin/settings";
+        var settings = new PlatformSettings { TimeZone = "UTC" };
+        var change = new SettingsChange(0, true, settings);
+        Assert.Equal(HttpStatusCode.BadRequest, (await App.PutAsync("localhost", path, change with { Confirm = false }, admin)).Status);
+        Assert.Equal(HttpStatusCode.OK, (await App.PutAsync("localhost", path, change, admin)).Status);
+        await VerifyAsync("2030-12-31", 1);
+        await App.WithDbAsync(async db =>
+        {
+            Assert.True(await db.AuditLog.AnyAsync(e => e.Action == "admin.settings" && e.Detail == "TimeZone"));
+            Assert.Equal(22, (await db.Orders.IgnoreQueryFilters().SingleAsync()).SubmittedAtUtc.Hour);
+        });
     }
 
     [Fact]

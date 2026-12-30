@@ -12,11 +12,18 @@ public sealed partial class CapturingEmailSender : IEmailSender
 
     private int _failNext;
 
+    public void CancelNextSend() => Interlocked.Exchange(ref _failNext, 2);
+
     public void FailNextSend() => Interlocked.Exchange(ref _failNext, 1);
 
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
-        if (Interlocked.Exchange(ref _failNext, 0) == 1)
+        int failure = Interlocked.Exchange(ref _failNext, 0);
+        if (failure == 2)
+        {
+            throw new OperationCanceledException("Simulated mail timeout.");
+        }
+        if (failure == 1)
         {
             throw new InvalidOperationException("Temporary test email failure.");
         }

@@ -83,7 +83,11 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
         Assert.Equal(HttpStatusCode.NoContent, (await App.PutAsync("localhost", "/api/auth/profile",
             new { firstName = "Updated", lastName = "Person" }, token)).Status);
         Assert.Equal(shop.Owner.Email, Factory.Emails.Messages.Last().To);
-        Assert.Contains("Updated Person", (await App.GetAsync(host, Staff, owner)).Body);
+        Factory.Emails.CancelNextSend();
+        Assert.Equal(HttpStatusCode.NoContent, (await App.PutAsync("localhost", "/api/auth/profile",
+            new { firstName = "Updated", lastName = "Person Two" }, token)).Status);
+        await App.WithDbAsync(async db => Assert.True(await db.AuditLog.AnyAsync(row => row.Action == "user.notice-failed")));
+        Assert.Contains("Updated Person Two", (await App.GetAsync(host, Staff, owner)).Body);
         Assert.Equal(HttpStatusCode.NoContent, (await App.UploadAsync("localhost", photo, TestImages.Png(), "staff.png", "image/png", token)).Status);
         Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, $"{Staff}/{id}/photo", owner)).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync(host, $"{Staff}/{id}/profile",

@@ -49,7 +49,7 @@ export function BusinessControls({ id }: { id?: string }) {
     <h2>{id ? 'Business controls' : 'Business settings'}</h2>
     <p>{data.businessName} · {data.status}</p>
     {data.status === 'Suspended' && <Reason data={data} />}
-    {data.closureRequestedUtc && <p>Closure requested on {new Date(data.closureRequestedUtc).toLocaleDateString()}. Awaiting Super Admin review.</p>}
+    {data.closureRequestedUtc && <p>Closure requested on {new Date(data.closureRequestedUtc).toLocaleDateString('en-GB', { timeZone: defaultTimeZone })}. Awaiting Super Admin review.</p>}
     {due && <p>Pending orders: {due.pending} · Unfinished work: {due.unfinished} · Outstanding balance: {formatMoney(due.balance)}</p>}
     {message && <p role="status">{message}</p>}
     {data.status !== 'Deactivated' && actions.map(action =>
@@ -63,7 +63,7 @@ export function BusinessControls({ id }: { id?: string }) {
           setMessage('');
           try {
             await api.post(path, { version: data.version, action, category: form.get('category'), reason: form.get('reason'),
-              until: until ? new Date(String(until)).toISOString() : null, confirm: form.has('confirm'),
+              localUntil: until || null, confirm: form.has('confirm'),
               override: form.has('override'), balance: due?.balance });
             await client.invalidateQueries();
             setMessage('Business updated.');
@@ -72,7 +72,7 @@ export function BusinessControls({ id }: { id?: string }) {
         }}>
           {action === 'suspend' && <>
             <label>Reason category<select className="form-select" name="category">{data.categories.map(c => <option key={c}>{c}</option>)}</select></label>
-            <label>End date and time (local, optional)<input className="form-control" type="datetime-local" name="until" /></label>
+            <label>End date and time ({defaultTimeZone}, optional)<input className="form-control" type="datetime-local" name="until" /></label>
           </>}
           {id && <label>Reason<textarea className="form-control" name="reason" maxLength={200} required /></label>}
           {action === 'close' && data.blocked && <label><input type="checkbox" name="override" required /> Override unresolved obligations for the exceptional reason above</label>}

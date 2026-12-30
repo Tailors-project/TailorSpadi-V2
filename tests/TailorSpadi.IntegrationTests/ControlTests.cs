@@ -33,6 +33,20 @@ public sealed class ControlTests(PostgresFixture postgres) : DatabaseTestBase(po
     }
 
     [Fact]
+    public async Task SuspensionDeadlineUsesTheConfiguredZone()
+    {
+        var shop = await App.OnboardTenantAsync();
+        string admin = await Admin();
+        string path = $"/api/admin/businesses/{shop.TenantId}/controls";
+        var version = (await App.GetAsync(Host, path, admin)).Json.GetProperty("version").GetGuid();
+        var local = new DateTime(2099, 1, 2, 0, 30, 0, DateTimeKind.Unspecified);
+        var suspend = new BusinessAction("suspend", version, "Review pending", "Security concern", LocalUntil: local);
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync(Host, path, suspend, admin)).Status);
+        await App.WithDbAsync(async db => Assert.Equal(new DateTime(2099, 1, 1, 23, 30, 0, DateTimeKind.Utc),
+            (await db.Tenants.SingleAsync()).SuspensionEndsUtc));
+    }
+
+    [Fact]
     public async Task ScheduledReactivationRestoresShopButNotSession()
     {
         var shop = await App.OnboardTenantAsync();
