@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using TailorSpadi.Application.Time;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Domain.Catalog;
 using TailorSpadi.Domain.Commerce;
@@ -12,9 +13,15 @@ namespace TailorSpadi.Infrastructure.Persistence;
 /// The single database context. Tenant-owned sets are filtered by the resolved tenant (and return nothing
 /// when no tenant is resolved), and writes to another tenant's records are rejected before they reach the database.
 /// </summary>
-public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock)
+public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenantContext tenantContext, TimeProvider clock, BusinessTime time)
     : DbContext(options), IAppDbContext
 {
+    public DbSet<SupportTicket> SupportTickets => Set<SupportTicket>();
+    public DbSet<SupportGrant> SupportGrants => Set<SupportGrant>();
+    public DbSet<AdminInvitation> AdminInvitations => Set<AdminInvitation>();
+    public DbSet<SubscriptionPayment> SubscriptionPayments => Set<SubscriptionPayment>();
+    public DbSet<PlanCatalog> PlanCatalogs => Set<PlanCatalog>();
+    public DbSet<PersonalProfile> PersonalProfiles => Set<PersonalProfile>();
     public DbSet<User> Users => Set<User>();
     public DbSet<CatalogStyle> CatalogStyles => Set<CatalogStyle>();
     public DbSet<CatalogImage> CatalogImages => Set<CatalogImage>();
@@ -30,6 +37,8 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public DbSet<MeasurementProfile> MeasurementProfiles => Set<MeasurementProfile>();
     public DbSet<Tenant> Tenants => Set<Tenant>();
     public DbSet<TenantMembership> TenantMemberships => Set<TenantMembership>();
+    public DbSet<StaffInvitation> StaffInvitations => Set<StaffInvitation>();
+    public DbSet<StaffEmployment> StaffEmployments => Set<StaffEmployment>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<PasswordResetToken> PasswordResetTokens => Set<PasswordResetToken>();
     public DbSet<AuditLogEntry> AuditLog => Set<AuditLogEntry>();
@@ -40,10 +49,33 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         base.OnModelCreating(modelBuilder);
+        modelBuilder.Entity<PersonalProfile>().HasOne<User>().WithOne().HasForeignKey<PersonalProfile>(p => p.Id);
         modelBuilder.ApplyConfigurationsFromAssembly(typeof(AppDbContext).Assembly);
 
         // Fails closed: without a resolved tenant the comparison with NULL matches nothing.
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
+        modelBuilder.Entity<PlanCatalog>().Property(row => row.Id).ValueGeneratedNever();
+        modelBuilder.Entity<PlanCatalog>().Property(row => row.Revision).IsConcurrencyToken();
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.SuspensionEndsUtc);
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.SubscriptionDueUtc);
+        var payments = modelBuilder.Entity<SubscriptionPayment>();
+        payments.HasQueryFilter(p => p.TenantId == CurrentTenantId);
+        payments.HasIndex(p => p.Reference).IsUnique().HasFilter("\"Rejection\" IS NULL");
+        payments.HasIndex(p => new { p.TenantId, p.SubmittedAtUtc });
+        payments.HasOne<Tenant>().WithMany().HasForeignKey(p => p.TenantId).OnDelete(DeleteBehavior.Restrict);
+        var tickets = modelBuilder.Entity<SupportTicket>();
+        tickets.HasIndex(row => row.Reference).IsUnique();
+        tickets.HasIndex(row => new { row.TenantId, row.UpdatedAtUtc });
+        tickets.HasIndex(row => row.TokenHash);
+        tickets.Property(row => row.Screenshots).HasColumnType("bytea[]");
+        tickets.Property(row => row.Revision).IsConcurrencyToken();
+        var grants = modelBuilder.Entity<SupportGrant>();
+        grants.HasIndex(row => new { row.AdministratorId, row.TenantId });
+        grants.Property(row => row.Revision).IsConcurrencyToken();
+        modelBuilder.Entity<AdminInvitation>().HasIndex(row => row.NormalizedEmail)
+            .IsUnique().HasFilter("\"ClosedAtUtc\" IS NULL");
+        modelBuilder.Entity<StaffInvitation>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
+        modelBuilder.Entity<StaffEmployment>().HasQueryFilter(row => row.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogStyle>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogImage>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
         modelBuilder.Entity<CatalogCategory>().HasQueryFilter(entity => entity.TenantId == CurrentTenantId);
@@ -57,14 +89,73 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     public override async Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
     {
         EnforceTenantWrites();
-        await QueueNotifications.CaptureAsync(this, clock.GetUtcNow().UtcDateTime, cancellationToken);
-        return await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        var now = clock.GetUtcNow().UtcDateTime;
+        var shops = PlanEnforcement.Prepare(this);
+        bool enforce = shops.Length > 0 && await PlanCatalogs.AnyAsync(p => p.ActivatedAtUtc <= now, cancellationToken);
+        await using var transaction = enforce && Database.CurrentTransaction == null
+            ? await Database.BeginTransactionAsync(cancellationToken) : null;
+        if (enforce)
+        {
+            foreach (var shop in shops)
+            {
+                await PlanEnforcement.Check(this, shop, time, now, cancellationToken);
+            }
+        }
+        await QueueNotifications.CaptureAsync(this, now, cancellationToken);
+        int saved = await base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        if (enforce && acceptAllChangesOnSuccess)
+        {
+            foreach (var shop in shops)
+            {
+                await PlanEnforcement.NotifyAsync(this, shop, time, now, cancellationToken);
+            }
+            if (ChangeTracker.HasChanges())
+            {
+                saved += await base.SaveChangesAsync(true, cancellationToken);
+            }
+        }
+        if (transaction != null)
+        {
+            await transaction.CommitAsync(cancellationToken);
+        }
+        return saved;
     }
 
-    public override int SaveChanges(bool acceptAllChangesOnSuccess)
+    public override int SaveChanges(bool acceptAllChangesOnSuccess) =>
+        throw new InvalidOperationException("Use SaveChangesAsync to apply tenant, plan and notification checks.");
+
+    // Serialize admin changes so concurrent demotions cannot remove the last Super Admin.
+    public Task RefreshUsageAsync(Guid shop, CancellationToken ct) =>
+        PlanEnforcement.NotifyAsync(this, shop, time, clock.GetUtcNow().UtcDateTime, ct);
+
+    public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockStorageAsync(Guid shop, CancellationToken ct)
     {
-        EnforceTenantWrites();
-        return base.SaveChanges(acceptAllChangesOnSuccess);
+        var tx = await Database.BeginTransactionAsync(ct);
+        try
+        {
+            await Database.ExecuteSqlInterpolatedAsync($"SELECT pg_advisory_xact_lock(hashtextextended({shop.ToString()}, 9))", ct);
+            return tx;
+        }
+        catch
+        {
+            await tx.DisposeAsync();
+            throw;
+        }
+    }
+
+    public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockAdministratorsAsync(CancellationToken ct)
+    {
+        var transaction = await Database.BeginTransactionAsync(ct);
+        try
+        {
+            await Database.ExecuteSqlRawAsync("SELECT pg_advisory_xact_lock(472907)", ct);
+            return transaction;
+        }
+        catch
+        {
+            await transaction.DisposeAsync();
+            throw;
+        }
     }
 
     public async Task<Microsoft.EntityFrameworkCore.Storage.IDbContextTransaction> LockOnboardingAsync(
@@ -114,6 +205,20 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
     /// </summary>
     private void EnforceTenantWrites()
     {
+        foreach (var entry in ChangeTracker.Entries<AuditLogEntry>())
+        {
+            if (entry.State is EntityState.Modified or EntityState.Deleted)
+            {
+                throw new InvalidOperationException("Audit records cannot be changed or removed.");
+            }
+
+            if (entry.State == EntityState.Added && tenantContext.TenantId is { } shop
+                && entry.Entity.TenantId is { } target && target != shop)
+            {
+                throw new InvalidOperationException("An audit entry targeting another tenant was blocked.");
+            }
+        }
+
         foreach (var entry in ChangeTracker.Entries<Tenant>().Where(entry => entry.State == EntityState.Modified))
         {
             var subdomain = entry.Property(tenant => tenant.Subdomain);

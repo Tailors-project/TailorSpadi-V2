@@ -38,6 +38,7 @@ test('check profile history, unit round trips and starter templates', async ({ b
     await expect(length).toHaveValue('37 1/8');
     await capture(page,'wearer');
     await page.getByRole('button',{name:'Save profile'}).click();
+    await expect(page.getByRole('button', { name: 'Create profile' })).toBeVisible();
     await page.getByRole('button',{name:'Edit Wedding'}).click();
     await length.fill('38');
     await page.getByRole('button',{name:'Save profile'}).click();
@@ -45,7 +46,7 @@ test('check profile history, unit round trips and starter templates', async ({ b
     await expect(page.getByText(/Chest.*37.125/)).toBeVisible();
     await capture(page,'history');
     await signIn(studio,shop+'/login',owner,password);
-    await studio.getByRole('link',{name:/Orders.*Review requests/}).waitFor();
+    await studio.getByRole('heading', { name: 'Business dashboard' }).waitFor();
     await capture(studio,'dashboard');
     await studio.goto(shop+'/backoffice/measurements');
     const names=studio.getByLabel('Template name',{exact:true});

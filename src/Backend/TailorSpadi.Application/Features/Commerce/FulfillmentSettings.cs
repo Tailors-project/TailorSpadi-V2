@@ -3,6 +3,8 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record FulfillmentSettings(bool Pickup, bool Delivery, int Version);
@@ -14,7 +16,7 @@ public sealed class FulfillmentSettingsHandler(IAppDbContext db, CommerceAccess 
 {
     public async ValueTask<FulfillmentSettings> Handle(GetFulfillmentSettings request, CancellationToken ct)
     {
-        Guid tenant = request.Management ? access.RequireManager() : access.TenantId;
+        Guid tenant = request.Management ? access.Require(ViewOrders, EditBusinessSettings) : access.TenantId;
         return await db.Tenants.Where(row => row.Id == tenant)
             .Select(row => new FulfillmentSettings(!row.PickupDisabled, row.OffersDelivery, row.FulfillmentSettingsVersion))
             .SingleAsync(ct);
@@ -22,7 +24,7 @@ public sealed class FulfillmentSettingsHandler(IAppDbContext db, CommerceAccess 
 
     public async ValueTask<FulfillmentSettings> Handle(SaveFulfillmentSettings request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(EditBusinessSettings);
         var shop = await db.Tenants.SingleAsync(row => row.Id == tenant, ct);
         var input = request.Input;
         if (!input.Delivery && !input.Pickup)

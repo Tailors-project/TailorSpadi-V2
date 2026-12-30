@@ -9,6 +9,7 @@ public sealed class ShopOrder : ITenantOwned
     public Guid Id { get; init; } = Guid.NewGuid();
     public Guid TenantId { get; init; }
     public Guid? UserId { get; init; }
+    public long PhotoBytes { get; set; }
     public Guid? WalkInId { get; init; }
     public Guid CreatedBy { get; init; }
     public Guid RequestId { get; init; }
@@ -22,6 +23,7 @@ public sealed class ShopOrder : ITenantOwned
     public string? FulfillmentEvent { get; set; }
     public int FulfillmentVersion { get; set; }
     public string? PaymentsJson { get; set; }
+    public string? WorkJson { get; set; }
     public string ChangesJson { get; set; } = "{}";
     public int Quantity { get; init; }
     public DateOnly? PreferredDate { get; init; }

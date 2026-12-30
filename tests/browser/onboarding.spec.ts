@@ -47,9 +47,9 @@ test('register, resume onboarding, launch and sign in on the tenant host', async
     await page.getByLabel('Email', { exact: true }).fill(email);
     await page.getByLabel('Password', { exact: true }).fill(password);
     await page.getByRole('button', { name: 'Sign in', exact: true }).click();
-    await expect(page.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('heading', { name: 'Your workspace' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Business dashboard' })).toBeVisible();
     const tenantCookie = (await context.cookies()).find(cookie => cookie.name === 'ts_rt_t');
     expect(tenantCookie?.domain).toBe(tenantUrl.hostname);
     expect(tenantCookie?.secure).toBe(true);

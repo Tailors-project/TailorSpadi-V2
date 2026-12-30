@@ -18,6 +18,7 @@ public sealed class PaymentBook
     public decimal Deposit { get; set; }
     public List<PaymentEntry> Entries { get; init; } = [];
     public Dictionary<Guid, decimal> Alterations { get; set; } = [];
+    public Dictionary<Guid, decimal> DepositLimits { get; init; } = [];
     public Dictionary<Guid, decimal> DepositRequests { get; init; } = [];
 
     public static PaymentBook Read(ShopOrder order) => Read(order.PaymentsJson, order.ChangesJson);
@@ -26,7 +27,13 @@ public sealed class PaymentBook
     {
         if (json != null)
         {
-            return JsonSerializer.Deserialize<PaymentBook>(json)!;
+            var saved = JsonSerializer.Deserialize<PaymentBook>(json)!;
+            // Older receipts have no snapshot. Preserve their last known request before it changes.
+            foreach (var receipt in saved.Entries.Where(row => row.AlterationId == null))
+            {
+                saved.DepositLimits.TryAdd(receipt.Id, saved.Deposit);
+            }
+            return saved;
         }
 
         var book = new PaymentBook();
@@ -69,6 +76,10 @@ public sealed class PaymentBook
             Entries.Add(entry with { Id = Guid.NewGuid(), Amount = -original.Amount, Method = original.Method, Note = "" });
         }
 
+        if (entry.AlterationId == null)
+        {
+            DepositLimits[entry.Id] = original == null ? Deposit : DepositLimits.GetValueOrDefault(original.Id, Deposit);
+        }
         Entries.Add(entry);
     }
 }

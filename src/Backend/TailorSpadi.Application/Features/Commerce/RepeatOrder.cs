@@ -5,6 +5,8 @@ using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record RepeatOrder(Guid Id, bool Management, long? CartRevision) : ICommand<OrderLine[]>;
@@ -13,7 +15,7 @@ public sealed class RepeatOrderHandler(IAppDbContext db, CommerceAccess access) 
 {
     public async ValueTask<OrderLine[]> Handle(RepeatOrder request, CancellationToken ct)
     {
-        Guid tenant = request.Management ? access.RequireManager() : access.TenantId;
+        Guid tenant = request.Management ? access.Require(CreateWalkIns) : access.TenantId;
         Guid user = access.UserId;
         var order = await db.Orders.AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.Id
             && row.TenantId == tenant && (request.Management || row.UserId == user), ct) ?? throw CommerceInput.NotFound();

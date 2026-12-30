@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
-import { expectFitsViewport, openShop, ShopApi, signIn } from './shop-fixture';
+import { expectFitsViewport, openShop, openStudioOrders, ShopApi, signIn } from './shop-fixture';
 
 test('request a private design, revise the quote and cancel one garment', async ({ browser, page, baseURL }) => {
   const owner = 'browser-' + randomUUID() + '@example.test';
@@ -39,7 +39,7 @@ test('request a private design, revise the quote and cancel one garment', async 
     await page.getByRole('button', { name: 'Send design request' }).click();
     await expect(page.getByText('Requested', { exact: true })).toBeVisible();
     await signIn(studio, shop + '/login', owner, password);
-    await studio.getByRole('link', { name: /Orders.*Review requests/ }).click();
+    await openStudioOrders(studio);
     await studio.getByRole('link', { name: 'Custom designs and quotes' }).click();
     await studio.getByRole('link', { name: /Lace gown/ }).click();
     await expect(studio.getByText('Bust · 36.5 in')).toBeVisible();
@@ -71,7 +71,7 @@ test('request a private design, revise the quote and cancel one garment', async 
     await studio.getByRole('combobox', { name: 'Order actions' }).selectOption('Discount');
     await studio.getByLabel('Amount (₦)').fill('10000');
     await studio.getByRole('button', { name: 'Discount', exact: true }).click();
-    await expect(studio.getByText('₦90,000', { exact: true })).toBeVisible();
+    await expect(studio.getByText('₦90,000.00', { exact: true })).toBeVisible();
     await page.reload();
     await page.getByRole('combobox', { name: 'Order actions' }).selectOption('Request cancellation');
     await page.getByRole('combobox', { name: 'Apply to' }).selectOption('0');
@@ -84,12 +84,12 @@ test('request a private design, revise the quote and cancel one garment', async 
     await studio.getByRole('combobox', { name: 'Apply to' }).selectOption('0');
     studio.once('dialog', dialog => dialog.accept());
     await studio.getByRole('button', { name: 'Approve cancellation' }).click();
-    await expect(studio.getByText('₦45,000', { exact: true })).toBeVisible();
+    await expect(studio.getByText('₦45,000.00', { exact: true })).toBeVisible();
     await page.reload();
     await expect(page.getByText('Garment cancelled')).toHaveCount(1);
     await expect(page.getByText('Awaiting customer fabric')).toHaveCount(1);
     await expect(page.locator('section.order-panel').filter({ hasText: 'Garment cancelled' })).not.toContainText('Awaiting customer fabric');
-    await expect(page.getByText('₦45,000', { exact: true })).toBeVisible();
+    await expect(page.getByText('₦45,000.00', { exact: true })).toBeVisible();
     await studio.getByRole('button', { name: 'Mark urgent' }).click();
     await expect(studio.getByRole('button', { name: 'Clear urgency' })).toBeVisible();
     await studio.goto(shop + '/backoffice/workshop');
@@ -113,7 +113,7 @@ test('request a private design, revise the quote and cancel one garment', async 
     await expect(studio.getByText(/Updated · Ready for collection/)).toBeVisible();
     await expect(studio.getByRole('checkbox', { name: /Confirm fabric received/ })).toHaveCount(0);
     await stage.selectOption('Collected or delivered');
-    await expect(studio.getByText('Outstanding balance · ₦45,000.')).toBeVisible();
+    await expect(studio.getByText('Outstanding balance · ₦45,000.00.')).toBeVisible();
     await handover.check();
     await studio.getByRole('button', { name: /Update stage/ }).click();
     await expect(studio.getByText(/^(Urgent · )?Fulfilled$/)).toBeVisible();
@@ -134,7 +134,7 @@ test('request a private design, revise the quote and cancel one garment', async 
     page.once('dialog', dialog => dialog.accept());
     await page.getByRole('button', { name: 'Decline alteration' }).click();
     await expect(page.getByText(/· Declined/).first()).toBeVisible();
-    await expect(page.getByText('₦45,000', { exact: true })).toBeVisible();
+    await expect(page.getByText('₦45,000.00', { exact: true })).toBeVisible();
     await expectFitsViewport(page);
 
     await studio.reload();
@@ -143,31 +143,31 @@ test('request a private design, revise the quote and cancel one garment', async 
     await panel.getByRole('button', { name: 'Record payment' }).click();
     await panel.getByLabel('Amount received').fill('15000');
     await panel.getByRole('button', { name: 'Save payment' }).click();
-    await expect(panel.getByText('Balance · ₦30,000')).toBeVisible();
+    await expect(panel.getByText('Balance · ₦30,000.00')).toBeVisible();
     await panel.getByText('Payment history').click();
     await panel.getByRole('button', { name: 'Correct payment' }).click();
     await panel.getByLabel('Correct amount').fill('10000');
     await panel.getByLabel('Reason for correction').fill('Private accounting correction');
     studio.once('dialog', dialog => dialog.accept());
     await panel.getByRole('button', { name: 'Save correction' }).click();
-    await expect(panel.getByText('Balance · ₦35,000')).toBeVisible();
+    await expect(panel.getByText('Balance · ₦35,000.00')).toBeVisible();
     await expectFitsViewport(studio);
     await page.reload();
-    await expect(page.getByText('Balance · ₦35,000')).toBeVisible();
+    await expect(page.getByText('Balance · ₦35,000.00')).toBeVisible();
     await page.getByText('Payment history').click();
     await expect(page.getByText(/Reversal ·/)).toBeVisible();
     await expect(page.getByText('Private accounting correction')).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Correct payment' })).toHaveCount(0);
     await studio.goto(shop + '/backoffice/payments');
-    await expect(studio.getByText('₦35,000', { exact: true })).toBeVisible();
+    await expect(studio.getByText('₦35,000.00', { exact: true })).toBeVisible();
     await expectFitsViewport(studio);
     const reports = await office.newPage();
     await reports.goto(shop + '/backoffice/reports');
     for (const period of ['today', 'week', 'year', 'custom', 'month']) {
       await reports.getByLabel('Report period').selectOption(period);
       if (period === 'custom') await reports.getByRole('button', { name: 'Show report' }).click();
-      await expect(reports.getByText('₦35,000', { exact: true })).toBeVisible();
-      await expect(reports.getByText('₦45,000', { exact: true })).toBeVisible();
+      await expect(reports.getByText('₦35,000.00', { exact: true })).toBeVisible();
+      await expect(reports.getByText('₦45,000.00', { exact: true })).toBeVisible();
     }
     await studio.getByText('Payment tracking · On').click();
     await studio.getByLabel('Track payments manually').uncheck();

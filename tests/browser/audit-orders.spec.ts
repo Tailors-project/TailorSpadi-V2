@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
-import { expectFitsViewport, openShop, ShopApi, signIn, type StyleDraft } from './shop-fixture';
+import { expectFitsViewport, openShop, openStudioOrders, ShopApi, signIn, type StyleDraft } from './shop-fixture';
 
 test('submit a measured-later order, review dates and record a walk-in', async ({ browser, page, baseURL }) => {
   const id = randomUUID();
@@ -52,7 +52,9 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await capture(page, "orders-48-page");
     const studio = await office.newPage();
     await signIn(studio, shop + '/login', owner, password);
-    await capture(studio,'home-'+test.info().title.slice(0,4)); await studio.getByRole('link', { name: /Orders.*Review requests/ }).click();
+    await studio.getByRole('heading', { name: 'Business dashboard' }).waitFor();
+    await capture(studio, 'home-' + test.info().title.slice(0, 4));
+    await openStudioOrders(studio);
     await studio.getByRole('link', { name: /Ada Okafor/ }).click();
     await expect(studio.getByText(/Preferred completion/)).toContainText('14 Jun 2099');
     await capture(studio, "orders-53-studio");
@@ -189,7 +191,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await capture(inbox, "orders-163-inbox");
     await page.reload();
     await page.getByRole('button', { name: 'Approve fee' }).click();
-    await expect(page.getByText('Balance · ₦20,000')).toBeVisible();
+    await expect(page.getByText('Balance · ₦20,000.00')).toBeVisible();
     await capture(page, "orders-166-page");
     await studio.reload();
     const production = studio.locator('form').filter({ has: studio.getByRole('heading', { name: 'Production' }) });
@@ -216,9 +218,9 @@ test('submit a measured-later order, review dates and record a walk-in', async (
 
     const reports = await office.newPage();
     await reports.goto(shop + '/backoffice/reports');
-    await expect(reports.getByText('₦2,000', { exact: true })).toBeVisible();
+    await expect(reports.getByText('₦2,000.00', { exact: true })).toBeVisible();
     await capture(reports, "orders-188-reports");
-    await expect(reports.getByText('₦20,000', { exact: true })).toHaveCount(2);
+    await expect(reports.getByText('₦20,000.00', { exact: true })).toHaveCount(2);
     await capture(reports, "orders-189-reports");
     await expectFitsViewport(reports);
     await capture(reports, "orders-190-reports");

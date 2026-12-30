@@ -1,8 +1,16 @@
-import { useState } from 'react';
+import { defaultTimeZone } from './regional';
+import { useBusinessAccess } from './businessAccess';
+import { createPortal } from 'react-dom';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
 import { price, type OrderDetails } from './Orders';
+
+interface PrintableReceipt {
+  business: string; number: string; customer: string; id: string; amount: number;
+  receivedAtUtc: string; method: string; alterationId?: string;
+}
 
 interface Receipt {
   id: string;
@@ -39,7 +47,22 @@ export default function Payments({ details, account, management, report }: {
   const { api } = useAuth();
   const client = useQueryClient();
   const { balance, history, alterationId } = account;
+  const can = useBusinessAccess();
   const [action, setAction] = useState<Action | null>(null);
+  const [receipt, setReceipt] = useState<PrintableReceipt>();
+  useEffect(() => {
+    if (!receipt) return;
+    const close = () => setReceipt(undefined);
+    window.addEventListener('afterprint', close);
+    window.print();
+    return () => window.removeEventListener('afterprint', close);
+  }, [receipt]);
+  const print = useMutation({
+    mutationFn: async (id: string) => (await api.get<PrintableReceipt>(
+      '/backoffice/orders/' + details.order.id + '/payments/' + id + '/receipt')).data,
+    onSuccess: data => setReceipt(data),
+    onError: error => report(toProblem(error).title),
+  });
   const [amount, setAmount] = useState('');
   const [requestId, setRequestId] = useState(() => crypto.randomUUID());
   const original = action && typeof action === 'object' ? action : null;
@@ -75,9 +98,9 @@ export default function Payments({ details, account, management, report }: {
     </div>
     {balance.deposit > 0 && <p>Deposit requested · {price(balance.deposit)} · {price(balance.depositRemaining)} left to meet the deposit</p>}
     {balance.excess > 0 && <p role="alert">{price(balance.excess)} received above the revised total. Settle this directly with {management ? 'the customer' : 'your tailor'}.</p>}
-    {management && !action && <div className="order-heading">
+    {management && can('RecordPayments') && !action && <div className="order-heading">
       {balance.outstanding > 0 && <button className="studio-primary" onClick={() => open('payment')}>Record payment</button>}
-      {!alterationId && details.progress !== 'Fulfilled' && details.order.status === 'Accepted' &&
+      {can('EditOrders') && !alterationId && details.progress !== 'Fulfilled' && details.order.status === 'Accepted' &&
         <button onClick={() => open('deposit')}>{balance.deposit ? 'Change deposit' : 'Request deposit'}</button>}
     </div>}
     {action && <form key={requestId} onSubmit={e => {
@@ -120,12 +143,22 @@ export default function Payments({ details, account, management, report }: {
       {history.map((row, index) => <div key={row.id}>
         <small className="d-block">Entry {index + 1}{row.corrects && ' · Corrects entry ' + (history.findIndex(entry => entry.id === row.corrects) + 1)}</small>
         <strong>{row.amount < 0 ? 'Reversal' : row.corrects ? 'Correction' : 'Received'} · {price(row.amount)}</strong>
-        <p>{new Date(row.recordedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}{row.method && ' · ' + row.method}</p>
-        {row.corrects && row.amount >= 0 && <p>Originally received {new Date(row.receivedAtUtc).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })}</p>}
+        <p>{new Date(row.recordedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}{row.method && ' · ' + row.method}</p>
+        {row.corrects && row.amount >= 0 && <p>Originally received {new Date(row.receivedAtUtc).toLocaleDateString('en-GB', { timeZone: defaultTimeZone })}</p>}
         {row.note && <p>Private note · {row.note}</p>}
         {row.reason && row.amount >= 0 && <p>Reason · {row.reason}</p>}
-        {management && row.canCorrect && !action && <button onClick={() => open(row)}>Correct payment</button>}
+        {management && can('PrintReceipts') && row.amount > 0 && !history.some(entry => entry.corrects === row.id) &&
+          <button disabled={print.isPending} onClick={() => print.mutate(row.id)}>Print receipt</button>}
+        {management && can('CorrectPayments') && row.canCorrect && !action && <button onClick={() => open(row)}>Correct payment</button>}
       </div>)}
     </details>}
+    {receipt && createPortal(<article className="payment-receipt">
+      <h1>{receipt.business}</h1>
+      <h2>Payment receipt · {receipt.number}</h2>
+      <p>{receipt.customer} · {receipt.alterationId ? 'Alteration' : 'Order'}</p>
+      <strong>Received {price(receipt.amount)}</strong>
+      <p>{new Date(receipt.receivedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })} {defaultTimeZone} {receipt.method}</p>
+      <p>Receipt reference {receipt.id}</p>
+    </article>, document.body)}
   </div>;
 }

@@ -1,3 +1,5 @@
+import { defaultTimeZone } from './regional';
+import { useAccessKey } from './businessAccess';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
@@ -10,11 +12,12 @@ import './documents.css';
 
 export default function Documents({ management, path }: { management: boolean; path: string }) {
   const { api, session } = useAuth();
+  const scope = useAccessKey();
   const { id } = useParams();
   const [kind, setKind] = useState<Kind>('confirmation');
   const url = path + '/' + id + '/documents/' + kind;
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, url],
+    queryKey: ['orders', session?.user.id, url, scope],
     queryFn: async ({ signal }) => (await api.get<{ records: DocumentRecord[]; images: string[] }>(url, { signal })).data,
     gcTime: 0,
     staleTime: 0,
@@ -38,7 +41,7 @@ export default function Documents({ management, path }: { management: boolean; p
       <button onClick={() => void query.refetch()}>Retry</button>
     </p>}
     {query.data && <Preview key={url} records={query.data.records} images={query.data.images}
-      unavailable={query.isFetching || query.isError} management={management} orderId={id} />}
+      unavailable={query.isFetching || !query.isSuccess} management={management} orderId={id} />}
   </section>;
 }
 
@@ -108,7 +111,7 @@ function Preview({ records, images, management, orderId, unavailable }: {
           <input type="radio" name={'version-' + i} checked={selected[i]?.version === v.version}
             onChange={() => setVersions({ ...versions, [i]: v.version })} />
           <span>V{v.version} · {v.superseded ? 'Superseded' : 'Current'} · {v.action}
-            <br /><small>{v.by} · {new Date(v.atUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</small>
+            <br /><small>{v.by} · {new Date(v.atUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</small>
             {v.actor && <small className="d-block">Account {v.actor}</small>}
           </span>
         </label>)}

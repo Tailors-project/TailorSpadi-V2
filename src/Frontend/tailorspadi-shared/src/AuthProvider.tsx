@@ -1,3 +1,4 @@
+import { usePlatform } from './Platform';
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { createApiClient, type ApiClient } from './http';
 import { createSessionStore, type SessionStore } from './session';
@@ -25,6 +26,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null);
 
 export function AuthProvider({ paths, children }: { paths: AuthPaths; children: ReactNode }) {
+  const zone = usePlatform()?.timeZone;
   const queryClient = useQueryClient();
   const [store] = useState<SessionStore>(() => createSessionStore());
   const [client] = useState<ApiClient>(() => createApiClient({ store, refreshPath: paths.refresh }));
@@ -72,7 +74,7 @@ export function AuthProvider({ paths, children }: { paths: AuthPaths; children: 
       logout,
       applyResponse: (response) => store.set(response.accessToken, response.session),
     }),
-    [client.http, login, logout, restored, state.session, store],
+    [client.http, login, logout, restored, state.session, store, zone],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

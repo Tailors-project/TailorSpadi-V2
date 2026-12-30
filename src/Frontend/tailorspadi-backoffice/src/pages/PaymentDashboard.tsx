@@ -1,3 +1,4 @@
+import { useBusinessAccess, useAccessKey } from 'tailorspadi-shared';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,23 +24,25 @@ interface Dashboard {
 const path = '/backoffice/orders/payments';
 
 export default function PaymentDashboard() {
+  const can = useBusinessAccess();
+  const scope = useAccessKey();
   const { api, session } = useAuth();
   const [params] = useSearchParams();
   const page = Math.max(1, Number.parseInt(params.get('page') ?? '', 10) || 1);
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, 'payments', page],
+    queryKey: ['orders', session?.user.id, 'payments', page, scope],
     queryFn: async ({ signal }) => (await api.get<Dashboard>(path, { signal, params: { page } })).data,
     staleTime: 0, gcTime: 0,
   });
-  const summary = query.data?.summary;
+  const summary = query.isSuccess ? query.data.summary : null;
   return <section className="order-page">
     <div className="order-heading">
       <h1>Payments</h1>
-      <Link className="page-action" to="/backoffice/orders">Open orders</Link>
+      {can('ViewOrders') && <Link className="page-action" to="/backoffice/orders">Open orders</Link>}
     </div>
     {query.isPending && <p role="status">Loading payments…</p>}
     {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
-    {query.data && <Preferences key={query.data.settings.version} settings={query.data.settings} />}
+    {can('EditBusinessSettings') && query.isSuccess && <Preferences key={query.data.settings.version} settings={query.data.settings} />}
     {summary && <>
       <div className="order-panel">
         <h2>Money received</h2>
@@ -53,10 +56,10 @@ export default function PaymentDashboard() {
       {!summary.rows.length && <p>No matching orders on this page.</p>}
       {summary.rows.slice(0, 20).map(row => <article key={row.id} className="order-panel">
         <div className="order-heading">
-          <Link className="page-action" to={'/backoffice/customers/' + (row.walkIn ? 'walk-in' : 'member') + '/' + row.customerId}>
+          {can('ViewCustomers') ? <Link className="page-action" to={'/backoffice/customers/' + (row.walkIn ? 'walk-in' : 'member') + '/' + row.customerId}>
             {row.customer}
-          </Link>
-          <Link className="page-action" to={'/backoffice/orders/' + row.id}>{row.number}</Link>
+          </Link> : row.customer}
+          {can('ViewOrders') ? <Link className="page-action" to={'/backoffice/orders/' + row.id}>{row.number}</Link> : row.number}
         </div>
         <p>Today · {price(row.paidToday)} · This month · {price(row.paidMonth)}</p>
         <strong>Outstanding · {price(row.outstanding)}</strong>

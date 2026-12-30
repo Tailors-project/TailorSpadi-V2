@@ -6,6 +6,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record ListOrders(bool Management, int Page) : IQuery<List<OrderSummary>>;
@@ -26,7 +28,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
     private IQueryable<ShopOrder> Orders(bool management)
     {
-        Guid tenant = management ? access.RequireManager() : access.TenantId;
+        Guid tenant = management ? access.Require(ViewOrders) : access.TenantId;
         var query = db.Orders.Where(order => order.TenantId == tenant);
         Guid user = access.UserId;
         return management ? query : query.Where(order => order.UserId == user);
@@ -50,9 +52,9 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
     public async ValueTask<OrderView> Handle(GetOrder request, CancellationToken ct)
     {
         var order = await Orders(request.Management).AsNoTracking().SingleOrDefaultAsync(row => row.Id == request.Id, ct);
-        var view = View(order ?? throw CommerceInput.NotFound(), request.Management);
-        return order.CompletionDates.Length > 0 && await PaymentSettings.EnabledAsync(db, order.TenantId, ct)
-            ? view with { Payments = PaymentView.Read(order, request.Management) } : view;
+        var view = access.Visible(View(order ?? throw CommerceInput.NotFound(), request.Management), request.Management);
+        return (!request.Management || access.Can(ViewBalances)) && order.CompletionDates.Length > 0 && await PaymentSettings.EnabledAsync(db, order.TenantId, ct)
+            ? view with { Payments = PaymentView.Read(order, request.Management && access.Can(CorrectPayments)) } : view;
     }
 
     public async ValueTask<OrderSummary> Handle(SubmitOrder request, CancellationToken ct)
@@ -133,6 +135,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
     public async ValueTask<OrderSummary> Handle(CreateWalkInOrder request, CancellationToken ct)
     {
+        access.Require(CreateWalkIns);
         var input = request.Input;
         if (await PreviousAsync(input.RequestId, true, ct) is { } previous)
         {
@@ -203,6 +206,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
 
     private async ValueTask<OrderView> ReviewAsync(Guid id, int revision, DateOnly[] dates, string? reason, CancellationToken ct)
     {
+        access.Require(ReviewRequests);
         var order = await Orders(true).SingleOrDefaultAsync(row => row.Id == id, ct) ?? throw CommerceInput.NotFound();
         if (revision != order.Revision)
         {
@@ -219,7 +223,7 @@ public sealed class OrderRequestsHandler(IAppDbContext db, CommerceAccess access
             throw AlreadyReviewed();
         }
 
-        return View(order, true);
+        return access.Visible(View(order, true), true);
     }
 
     private async Task ReviewAsync(ShopOrder order, DateOnly[] dates, string? reason, CancellationToken ct)

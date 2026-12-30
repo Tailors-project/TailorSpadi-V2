@@ -1,4 +1,5 @@
-import { Link, Navigate, Route, Routes, useMatch } from 'react-router-dom';
+import { PlatformGate } from 'tailorspadi-shared';
+import { Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom';
 import {
   AuthProvider, RedirectIfAuthenticated, RequireAuth, TenantGate, TenantProvider, isPlatformHost, useTenant,
 } from 'tailorspadi-shared';
@@ -13,15 +14,17 @@ function NotFound() {
 }
 
 function PlatformRoutes() {
+  const { hash } = useLocation();
+  const invitation = /^#invite=[a-f0-9-]{36}$/i.test(hash) ? hash : '';
   return (
     <Routes>
-      <Route element={<RedirectIfAuthenticated scope="platform" to="/businesses" />}>
+      <Route element={<RedirectIfAuthenticated scope="platform" to={'/businesses' + invitation} />}>
         <Route path="/register" element={<RegisterPage />} />
         <Route path="/login" element={<LoginPage />} />
       </Route>
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />
       <Route path="/reset-password" element={<ResetPasswordPage />} />
-      <Route element={<RequireAuth scope="platform" loginPath="/login" />}>
+      <Route element={<RequireAuth scope="platform" loginPath={'/login' + invitation} />}>
         <Route path="/businesses" element={<PlatformHome />} />
         <Route path="/onboarding" element={<OnboardingPage />} />
       </Route>
@@ -75,7 +78,7 @@ function TenantShell() {
 export function App() {
   const platform = isPlatformHost(window.location.hostname);
   return (
-    <AuthProvider paths={PATHS}>
+    <PlatformGate><AuthProvider paths={PATHS}>
       {platform ? <>
       <header className="site-header py-3">
         <nav className="container" aria-label="Business navigation">
@@ -86,6 +89,6 @@ export function App() {
         <PlatformRoutes />
       </main>
       </> : <TenantProvider><TenantGate><TenantShell /></TenantGate></TenantProvider>}
-    </AuthProvider>
+    </AuthProvider></PlatformGate>
   );
 }

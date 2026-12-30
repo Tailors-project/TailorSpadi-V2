@@ -9,6 +9,8 @@ namespace TailorSpadi.Infrastructure.Email;
 /// </summary>
 public sealed class UnconfiguredEmailSender(ILogger<UnconfiguredEmailSender> logger) : IEmailSender
 {
+    public bool IsConfigured => false;
+
     public Task SendAsync(EmailMessage message, CancellationToken cancellationToken)
     {
         logger.LogWarning("Email delivery is not configured; a message was not sent.");

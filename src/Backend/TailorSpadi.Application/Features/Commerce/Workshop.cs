@@ -1,9 +1,12 @@
 using System.Text.Json;
 using Mediator;
+using TailorSpadi.Application.Features.Subscriptions;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Domain.Commerce;
+
+using static TailorSpadi.Domain.Identity.StaffPermission;
 
 namespace TailorSpadi.Application.Features.Commerce;
 
@@ -13,12 +16,23 @@ public sealed record StageInput(int Revision, StageTarget[] Targets, string Stag
 public sealed record StageResult(int Index, bool Updated, string Message);
 public sealed record UpdateStage(Guid Id, StageInput Input) : ICommand<List<StageResult>>;
 
-public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock)
+public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, TimeProvider clock, WorkBoard board)
     : ICommandHandler<UpdateStage, List<StageResult>>
 {
     public async ValueTask<List<StageResult>> Handle(UpdateStage request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(request.Input.Stage switch
+        {
+            "Fitting" => ManageFittings,
+            "Quality check" => QualityChecks,
+            OrderChanges.Ready => MarkReady,
+            OrderChanges.Delivered => ConfirmHandover,
+            _ => ManageProduction
+        });
+        if (WorkPlan.Stages.Contains(request.Input.Stage))
+        {
+            PlanUsage.Require(await PlanUsage.Current(db, tenant, clock.GetUtcNow().UtcDateTime, ct), "Production");
+        }
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.Id && row.TenantId == tenant, ct)
             ?? throw CommerceInput.NotFound();
         var input = request.Input;
@@ -38,6 +52,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
         decimal? releaseBalance = null;
         if (input.Stage == OrderChanges.Delivered)
         {
+            access.Require(ViewBalances);
             if (changes.Fulfillment.Method != "Pickup" || !changes.Fulfillment.Pickup)
             {
                 throw ProblemException.Conflict("delivery_required", "Use the delivery section to dispatch these garments.");
@@ -61,8 +76,15 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
         {
             int index = target.Index;
             var garment = view.Garments[index];
+            var remaining = OrderChanges.Stages.SkipWhile(stage => stage != garment.Stage).Skip(1).ToArray();
+            int skipped = Array.IndexOf(remaining, input.Stage);
+            if (skipped > 0)
+            {
+                access.Require(SkipStages);
+            }
             var preparation = Current(view, garment);
             string? error = changes.Fulfillment.Away(index) ? "Awaiting delivery or return." : Check(garment, preparation, input, target, reason);
+            error ??= await board.MoveAsync(order, index, garment.Stage, input.Stage, reason, ct);
             if (error != null)
             {
                 results.Add(new(index, false, error));
@@ -82,7 +104,13 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
                 changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, "Fabric received", index, ""));
             }
 
+            foreach (string stage in remaining.Take(skipped))
+            {
+                changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, "Skipped " + stage, index, reason));
+            }
             changes.Production[index] = input.Stage;
+            db.Audit(clock, "production.stage", access.UserId, tenant, $"{order.Number} · {garment.Number}",
+                order.Id, garment.Stage, input.Stage);
             changes.Events.Add(new(Guid.NewGuid(), access.UserId, true, now, $"{garment.Stage} → {input.Stage}", index, reason, ReleasedWithBalance: releaseBalance));
             results.Add(new(index, true, input.Stage));
         }

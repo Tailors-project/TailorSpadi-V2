@@ -92,6 +92,12 @@ export async function signIn(page: Page, url: string, email: string, password: s
   await page.getByRole('button', { name: 'Sign in', exact: true }).click();
 }
 
+export async function openStudioOrders(page: Page) {
+  await page.getByRole('button', { name: 'Menu', exact: true }).click();
+  await page.getByRole('navigation', { name: 'Workspace navigation' })
+    .getByRole('link', { name: 'Orders', exact: true }).click();
+}
+
 export async function expectFitsViewport(page: Page) {
   const original = page.viewportSize()!;
   const widths = process.env.E2E_RESPONSIVE

@@ -59,6 +59,13 @@ public sealed class JoinTenantHandler(ITenantContext tenantContext, IAppDbContex
             }
         }
 
+        if (membership.Role == TenantRole.FormerStaff)
+        {
+            membership.Role = TenantRole.Customer;
+            membership.IsActive = true;
+            db.Audit(clock, "customer.joined", user.Id, tenantId);
+        }
+
         if (!membership.IsActive)
         {
             throw SessionService.InvalidCredentials();

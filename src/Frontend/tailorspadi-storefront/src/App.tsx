@@ -1,4 +1,6 @@
+import { PlatformGate } from 'tailorspadi-shared';
 import { useLayoutEffect, useRef } from 'react';
+import { PublicSupport } from './pages/PublicSupport';
 import { PlatformLanding } from './pages/PlatformLanding';
 import { ShopHome, Catalog } from './pages/Catalog';
 import { contactLink } from './pages/shopApi';
@@ -139,16 +141,18 @@ function Shell() {
   );
 }
 export function App() {
+  const { pathname, hash } = useLocation();
+  if (pathname === '/support' || pathname === '/support/') return <PlatformGate><PublicSupport key={hash} /></PlatformGate>;
   if (isPlatformHost(window.location.hostname)) {
-    return <PlatformLanding />;
+    return <PlatformGate><PlatformLanding /></PlatformGate>;
   }
   return (
-    <AuthProvider paths={PATHS}>
+    <PlatformGate><AuthProvider paths={PATHS}>
       <TenantProvider>
         <TenantGate>
           <Shell />
         </TenantGate>
       </TenantProvider>
-    </AuthProvider>
+    </AuthProvider></PlatformGate>
   );
 }

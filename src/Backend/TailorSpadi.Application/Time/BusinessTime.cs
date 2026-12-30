@@ -2,13 +2,13 @@ using Microsoft.Extensions.Options;
 
 namespace TailorSpadi.Application.Time;
 
-public sealed class BusinessTime(IOptions<BusinessTimeOptions> options)
+public sealed class BusinessTime(IOptions<BusinessTimeOptions> options, Features.Tenants.PlatformPolicy? policy = null)
 {
-    private readonly TimeZoneInfo _timeZone = TimeZoneInfo.FindSystemTimeZoneById(options.Value.DefaultTimeZone);
+    private TimeZoneInfo Zone => TimeZoneInfo.FindSystemTimeZoneById(policy?.Settings.TimeZone ?? options.Value.DefaultTimeZone);
 
     public DateTimeOffset ToLocalTime(DateTimeOffset instant)
     {
-        return TimeZoneInfo.ConvertTime(instant, _timeZone);
+        return TimeZoneInfo.ConvertTime(instant, Zone);
     }
 
     public DateTime ToUtc(DateTime localTime)
@@ -18,12 +18,12 @@ public sealed class BusinessTime(IOptions<BusinessTimeOptions> options)
             throw new ArgumentException("Business-local input must have an unspecified DateTime kind.", nameof(localTime));
         }
 
-        if (_timeZone.IsInvalidTime(localTime) || _timeZone.IsAmbiguousTime(localTime))
+        if (Zone.IsInvalidTime(localTime) || Zone.IsAmbiguousTime(localTime))
         {
             throw new ArgumentException("The local time must identify one valid instant.", nameof(localTime));
         }
 
-        return TimeZoneInfo.ConvertTimeToUtc(localTime, _timeZone);
+        return TimeZoneInfo.ConvertTimeToUtc(localTime, Zone);
     }
 
     public (DateTime Start, DateTime End) GetUtcDayBounds(DateOnly date)

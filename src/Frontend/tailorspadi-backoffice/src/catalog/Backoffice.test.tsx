@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { BusinessAccess } from 'tailorspadi-shared';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { createMemoryRouter, RouterProvider } from 'react-router-dom';
@@ -42,7 +43,7 @@ function record(live: boolean): ManagedStyle {
     featuredOrder: null,
   };
 }
-function show(path = '/backoffice/styles/style1/edit') {
+function show(path = '/backoffice/styles/style1/edit', actions: string[] | null = null) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
@@ -54,7 +55,7 @@ function show(path = '/backoffice/styles/style1/edit') {
   ], { initialEntries: ['/backoffice/styles', path] });
   render(
     <QueryClientProvider client={client}>
-      <RouterProvider router={router} />
+      <BusinessAccess.Provider value={actions}><RouterProvider router={router} /></BusinessAccess.Provider>
     </QueryClientProvider>,
   );
   return router;
@@ -288,6 +289,14 @@ describe('catalog management', () => {
 });
 
 describe('walk-in customers', () => {
+  it('keeps contacts read-only when the employee can only view customers', async () => {
+    api.get.mockResolvedValue({ data: [{ id: 'ada', name: 'Ada', kind: 'walk-in', measurements: {} }] });
+    show('/backoffice/customers', ['ViewCustomers']);
+    expect(await screen.findByRole('link', { name: 'View Ada' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Edit Ada' })).toBeNull();
+    expect(screen.queryByText('New walk-in')).toBeNull();
+  });
+
   it('focuses the active customer and protects unsaved measurements until cancellation', async () => {
     api.get.mockResolvedValue({ data: ['Ada', 'Ben'].map(name => ({
       id: name, name, kind: 'walk-in', unit: 'cm', measurements: {},

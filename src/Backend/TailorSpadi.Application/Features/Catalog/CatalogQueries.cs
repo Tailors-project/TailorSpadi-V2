@@ -23,7 +23,7 @@ public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
 {
     public async ValueTask<PublicStyle[]> Handle(ListShopGallery request, CancellationToken ct)
     {
-        Guid shop = access.Shop;
+        Guid shop = await access.PublicShopAsync(ct);
         var candidates = db.CatalogStyles.AsNoTracking()
             .Where(s => s.TenantId == shop && s.PublishedJson != null &&
                 db.CatalogImages.Any(image => image.TenantId == shop && image.StyleId == s.Id))
@@ -50,7 +50,7 @@ public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
 
     public async ValueTask<CatalogPage<PublicStyle>> Handle(ListPublicStyles request, CancellationToken ct)
     {
-        Guid shop = access.Shop;
+        Guid shop = await access.PublicShopAsync(ct);
         CatalogFilter filter = request.Filter;
         IQueryable<CatalogStyle> query = db.CatalogStyles.AsNoTracking().Where(s => s.TenantId == shop && s.PublishedJson != null);
         if (!string.IsNullOrWhiteSpace(filter.Search))
@@ -98,19 +98,19 @@ public sealed class CatalogQueries(IAppDbContext db, CatalogAccess access) :
             "pending" => query.Where(s => s.PublishedJson != null && s.DraftJson != s.PublishedJson),
             _ => query
         };
-        return await PageAsync(query.OrderByDescending(s => s.UpdatedAtUtc), filter, ManagedStyle.FromEntity, ct);
+        return await PageAsync(query.OrderByDescending(s => s.UpdatedAtUtc), filter, style => ManagedStyle.FromEntity(style, access.PhotoLimit), ct);
     }
 
     public async ValueTask<PublicStyle> Handle(GetPublicStyle request, CancellationToken ct)
     {
-        Guid shop = access.Shop;
+        Guid shop = await access.PublicShopAsync(ct);
         CatalogStyle? style = await db.CatalogStyles.AsNoTracking()
             .SingleOrDefaultAsync(s => s.TenantId == shop && s.Slug == request.Slug && s.PublishedJson != null, ct);
         return style is null ? throw CatalogAccess.StyleMissing() : PublicStyle.FromEntity(style);
     }
 
     public async ValueTask<ManagedStyle> Handle(GetManagedStyle request, CancellationToken ct) =>
-        ManagedStyle.FromEntity(await access.OwnedStyleAsync(request.Id, null, ct));
+        ManagedStyle.FromEntity(await access.OwnedStyleAsync(request.Id, null, ct), access.PhotoLimit);
 
     private static async Task<CatalogPage<T>> PageAsync<T>(IOrderedQueryable<CatalogStyle> query, CatalogFilter filter,
         Func<CatalogStyle, T> map, CancellationToken ct)

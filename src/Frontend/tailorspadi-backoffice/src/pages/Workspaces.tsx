@@ -1,17 +1,23 @@
-import { lazy, Suspense, useState } from 'react';
-import { Link, Route, Routes } from 'react-router-dom';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useMeasurementSettings, Orders, ProblemAlert, toProblem, useAuth, useTenant, type SessionInfo } from 'tailorspadi-shared';
 import { CatalogList, NewStyle } from '../catalog/CatalogList';
 
 import { StyleEditor } from '../catalog/StyleEditor';
-import { StudioSidebar } from './StudioSidebar';
-import { Notifications } from 'tailorspadi-shared';
+import { Subscription } from './Subscription';
+import { canOpen, StudioSidebar } from './StudioSidebar';
+import { PersonalProfile, RestrictionNotice, BusinessControls, BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
 const PaymentDashboard = lazy(() => import('./PaymentDashboard'));
 const Reports = lazy(() => import('./Reports'));
+const BusinessActivity = lazy(() => import('./BusinessActivity'));
+const Staff = lazy(() => import('./Staff'));
+const Membership = lazy(() => import('./Membership'));
+const Dashboard = lazy(() => import('./Dashboard'));
+const Tasks = lazy(() => import('./Tasks'));
 const Workshop = lazy(() => import('./Workshop'));
 const Customers = lazy(async () => ({ default: (await import('./Customers')).Customers }));
 const CustomerDetail = lazy(async () => ({ default: (await import('./Customers')).CustomerDetail }));
@@ -20,6 +26,8 @@ const WalkInOrder = lazy(() => import('./WalkInOrder'));
 
 /** Platform host home for a signed-in owner: their businesses and any unfinished setup. */
 export function PlatformHome() {
+  const { hash } = useLocation();
+  const invite = /^#invite=[a-f0-9-]{36}$/i.test(hash) ? hash.slice(8) : '';
   const { api, session, logout } = useAuth();
   const me = useQuery({
     queryKey: ['me', session?.user.id],
@@ -35,6 +43,11 @@ export function PlatformHome() {
         <h1 id="business-hub-heading">Hello, {info?.user.firstName}</h1>
         <button className="hub-signout" onClick={() => void logout()}>Sign out</button>
       </header>
+      <Suspense fallback={<p role="status">Loading membership…</p>}>
+        <RestrictionNotice />
+        {!invite && <PersonalProfile />}
+        <Membership key={invite} invite={invite} unavailable={!!info && !canCreateBusiness && !info.businesses.length} />
+      </Suspense>
       {info?.businesses.map((business) => (
         <article className="hub-card" key={business.subdomain}>
           <span className="hub-monogram" aria-hidden="true">{Array.from(business.name.trim())[0]}</span>
@@ -49,10 +62,7 @@ export function PlatformHome() {
           <p className="hub-note">Use your TailorSpadi email and password to sign in at your backoffice.</p>
         </article>
       ))}
-      {info && !canCreateBusiness && !info.businesses.some((business) => business.role === 'TenantOwner') && (
-        <p className="hub-card hub-setup">Your business workspace is currently unavailable.</p>
-      )}
-      {info && canCreateBusiness && (
+      {info && !invite && canCreateBusiness && (
         <div className="hub-card hub-setup">
           <h2>{info.hasDraft ? 'Finish setting up your business' : 'Set up your business'}</h2>
           <Link className="hub-primary" to="/onboarding">{info.hasDraft ? 'Continue setup' : 'Get started'} <span aria-hidden="true">→</span></Link>
@@ -64,19 +74,17 @@ export function PlatformHome() {
 
 /** Tenant host backoffice landing for owners, managers and staff. */
 function WorkspaceHome() {
-  const settings = useMeasurementSettings();
   const { api, session } = useAuth();
+  const can = useBusinessAccess();
+  const settings = useMeasurementSettings(can('EditBusinessSettings'));
   const tenant = useTenant();
   const [error, setError] = useState<string | null>(null);
   const queryClient = useQueryClient();
   const isOwner = session?.role === 'TenantOwner';
 
-  const workshop = useQuery({
-    queryKey: ['orders', session?.user.id, 'workshop', ''],
-    queryFn: async ({ signal }) => (await api.get<{ urgentOrders: number; reminders: Record<string, number> }>(
-      '/backoffice/orders/workshop', { signal })).data,
-    enabled: isOwner, staleTime: 0,
-  });
+  const dashboard = can('ViewDashboard');
+  if (!dashboard && can('ViewOrders')) return <Navigate to="/backoffice/orders" replace />;
+  if (!dashboard && can('ViewAssignedWork')) return <Navigate to="/backoffice/tasks" replace />;
 
   async function replaceLogo(file: File | undefined) {
     if (!file) { return; }
@@ -96,43 +104,17 @@ function WorkspaceHome() {
     <section className="workspace-home">
       <header>
         <p>{tenant.name}</p>
-        <h1>Your workspace</h1>
+        <h1>{dashboard ? 'Business dashboard' : 'Your workspace'}</h1>
       </header>
-      {isOwner && <nav aria-label="Shop management" className="workspace-tasks">
-        {settings.data?.reviewNeeded && <Link to="/backoffice/measurements">
-          <strong>Review measurement settings</strong>
-          <span>Check your units, starter templates and existing fabric arrangements.</span>
-        </Link>}
-        <Link to="/backoffice/orders">
-          <strong>Orders</strong>
-          <span>Review requests and create walk-in orders</span>
-        </Link>
-        <Link to="/backoffice/workshop">
-          <strong>Workshop</strong>
-          {workshop.data ? <span>{workshop.data.urgentOrders} urgent orders · {workshop.data.reminders.Overdue ?? 0} overdue · {workshop.data.reminders.Today ?? 0} due today</span>
-            : <span>Track production and alterations</span>}
-        </Link>
-        <Link to="/backoffice/payments">
-          <strong>Payments</strong>
-          <span>Review balances and manage tracking</span>
-        </Link>
-        <Link to="/backoffice/reports">
-          <strong>Reports</strong>
-          <span>Review order totals and download summaries</span>
-        </Link>
-        <Link to="/backoffice/styles">
-          <strong>Open catalog</strong>
-          <span>Manage styles, photos and pricing</span>
-        </Link>
-        <Link to="/backoffice/categories">
-          <strong>Manage categories</strong>
-          <span>Organize your collection</span>
-        </Link>
-        <Link to="/backoffice/customers">
-          <strong>Manage customers</strong>
-          <span>Find shop members and walk-ins</span>
-        </Link>
+      {isOwner && <Subscription compact />}
+      {dashboard && <Suspense fallback={<p role="status">Loading dashboard…</p>}><Dashboard /></Suspense>}
+      {!dashboard && <nav aria-label="Available tools" className="workspace-tasks">
+        {['Orders', 'Customers', 'Workshop', 'Tasks', 'Staff', 'Reports', 'Payments', 'Styles', 'Categories', 'Measurements']
+          .map(label => ({ label, path: '/backoffice/' + label.toLowerCase() }))
+          .filter(item => canOpen(item.path, can))
+          .map(item => <Link key={item.path} to={item.path}><strong>{item.label}</strong></Link>)}
       </nav>}
+      {settings.data?.reviewNeeded && <Link className="page-action" to="/backoffice/measurements">Review measurement settings</Link>}
       {(tenant.logoUrl || isOwner) && <section className="workspace-logo">
         <h2>Shop logo</h2>
         {tenant.logoUrl && <img src={tenant.logoUrl} alt={tenant.name + ' logo'} />}
@@ -151,16 +133,52 @@ function WorkspaceHome() {
 }
 
 export function TenantBackoffice() {
-  const { session } = useAuth();
+  const { api, session } = useAuth();
   const owner = session?.role === 'TenantOwner';
-  return <div className="studio">
+  useShopEvents(!owner, true);
+  const access = useQuery({
+    queryKey: ['staff-access', session?.tenant?.subdomain, session?.user.id],
+    queryFn: async ({ signal }) => (await api.get<import('./StaffRoles').Access>('/backoffice/staff/access', { signal })).data,
+    staleTime: 0, gcTime: 0, refetchInterval: owner ? false : 10000, retry: false,
+  });
+  const refreshAccess = access.refetch;
+  const [restrictedPage, setRestrictedPage] = useState('');
+  const { pathname } = useLocation();
+  useEffect(() => {
+    const interceptor = api.interceptors.response.use(undefined, error => {
+      const code = toProblem(error).code;
+      if (owner && (code === 'plan_feature' || code === 'plan_limit')) setRestrictedPage(pathname);
+      if (!owner && error.response?.status === 403 && error.config?.url !== '/backoffice/staff/access') void refreshAccess();
+      return Promise.reject(error);
+    });
+    return () => api.interceptors.response.eject(interceptor);
+  }, [api, owner, refreshAccess, pathname]);
+  const rights = access.isError ? undefined : access.data;
+  const actions = owner ? null : rights?.actions ?? [];
+  const allowed = canOpen(pathname, (...keys) => actions === null || keys.some(key => actions.includes(key)));
+  return <BusinessAccess.Provider value={actions}><div className="studio">
     <a className="studio-skip" href="#workspace-content">Skip to workspace</a>
     <StudioSidebar />
     <main className="studio-content" id="workspace-content" tabIndex={-1}>
-    <Routes>
+    {owner && restrictedPage === pathname && <p role="status">
+      <Link to="/backoffice/subscription">Upgrade plan</Link> to access more features or capacity.
+    </p>}
+    {!owner && access.isPending ? <p role="status">Checking access...</p> :
+      !owner && access.isError ? <button onClick={() => void access.refetch()}>Retry loading access</button> :
+      !allowed ? <p role="alert">You no longer have permission to open this page.</p> :
+    <Routes key={actions?.join(',') ?? 'owner'}>
       <Route index element={<WorkspaceHome />} />
+      <Route path="tasks" element={<Suspense fallback={<p role="status">Loading tasks…</p>}><Tasks /></Suspense>} />
       <Route path="notifications" element={<Notifications management />} />
-      {owner && <>
+      <Route path="staff" element={access.isPending ? <p role="status">Checking access...</p> :
+        access.isError ? <button onClick={() => void access.refetch()}>Retry loading access</button> :
+        rights ? <Suspense fallback={<p role="status">Loading staff...</p>}>
+          <Staff access={rights} reload={async () => { await access.refetch(); }} />
+        </Suspense> : <p role="alert">You no longer have permission to view staff.</p>} />
+        <Route path="subscription" element={<Subscription />} />
+        {owner && <Route path="settings" element={<BusinessControls />} />}
+        {owner && <Route path="support" element={<Support />} />}
+        <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />
         <Route path="orders/new" element={
           <Suspense fallback={<p role="status">Loading walk-in form...</p>}>
@@ -180,9 +198,8 @@ export function TenantBackoffice() {
         <Route path="workshop" element={<Suspense fallback={<p role="status">Loading workshop…</p>}><Workshop /></Suspense>} />
         <Route path="customers" element={<Suspense fallback={<p role="status">Loading customers...</p>}><Customers /></Suspense>} />
         <Route path="customers/:kind/:id" element={<Suspense fallback={<p role="status">Loading customer...</p>}><CustomerDetail /></Suspense>} />
-      </>}
       <Route path="*" element={<section><h1>Page unavailable</h1><Link className="page-action page-back" to="/backoffice">Return to workspace</Link></section>} />
-    </Routes>
+    </Routes>}
     </main>
-  </div>;
+  </div></BusinessAccess.Provider>;
 }

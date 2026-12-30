@@ -5,6 +5,8 @@ using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record PaymentSettings(bool Enabled, decimal? DefaultPercent, int Version)
@@ -43,7 +45,7 @@ public sealed class PaymentSettingsHandler(IAppDbContext db, CommerceAccess acce
 {
     public async ValueTask<PaymentSettings> Handle(UpdatePaymentSettings request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(EditBusinessSettings);
         var shop = await db.Tenants.SingleAsync(row => row.Id == tenant, ct);
         var input = request.Input;
         if (input.Version != shop.PaymentSettingsVersion)
@@ -54,6 +56,12 @@ public sealed class PaymentSettingsHandler(IAppDbContext db, CommerceAccess acce
         if (input.DefaultPercent is decimal percent && (percent <= 0 || percent > 100 || decimal.Round(percent, 2) != percent))
         {
             throw ProblemException.BadRequest("invalid_deposit", "Choose a deposit above zero and up to 100%.");
+        }
+
+        if (shop.PaymentTrackingDisabled == input.Enabled)
+        {
+            db.Audit(clock, "settings.tracking", access.UserId, tenant, recordId: tenant,
+                previousValue: input.Enabled ? "Off" : "On", newValue: input.Enabled ? "On" : "Off");
         }
 
         shop.PaymentTrackingDisabled = !input.Enabled;
@@ -70,11 +78,11 @@ public sealed class PaymentSettingsHandler(IAppDbContext db, CommerceAccess acce
 
     public async ValueTask<PaymentDashboard> Handle(PaymentOverview request, CancellationToken ct)
     {
-        Guid tenant = access.RequireManager();
+        Guid tenant = access.Require(ViewFinancialReports, EditBusinessSettings);
         var settings = await db.Tenants.Where(row => row.Id == tenant)
             .Select(row => new PaymentSettings(!row.PaymentTrackingDisabled, row.DefaultDepositPercent, row.PaymentSettingsVersion))
             .SingleAsync(ct);
-        if (!settings.Enabled)
+        if (!settings.Enabled || !access.Can(ViewFinancialReports))
         {
             return new(settings, null);
         }

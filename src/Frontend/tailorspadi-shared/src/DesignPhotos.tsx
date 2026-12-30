@@ -24,7 +24,7 @@ export function DesignPhotos({ photos, change, limit = 3 }: {
           reader.onloadend = () => { input.setCustomValidity(''); setReading(false); };
           reader.readAsDataURL(file);
         }} />
-      <small>Up to three private photos per request or order, 1 MB each.</small>
+      <small>{limit === 1 ? 'One private photo, up to 1 MB.' : 'Up to three private photos per request or order, 1 MB each.'}</small>
     </label>}
     {error && <p role="alert">{error}</p>}
     {photos.map((src, i) => <figure key={i}>

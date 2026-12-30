@@ -12,7 +12,7 @@ public static class CategoryEndpoints
             mediator.Send(new ListCategories(false), ct).AsTask()).WithTags("Categories");
 
         var manage = endpoints.MapGroup("/api/backoffice/catalog/categories").WithTags("Shop categories")
-            .RequireAuthorization(AuthPolicies.ManageBusiness);
+            .RequireAuthorization(AuthPolicies.TenantBackoffice);
         manage.MapGet("/", (IMediator mediator, CancellationToken ct) =>
             mediator.Send(new ListCategories(true), ct).AsTask());
         manage.MapPost("/", (CategoryInput input, IMediator mediator, CancellationToken ct) =>
@@ -25,7 +25,7 @@ public static class CategoryEndpoints
             return Results.NoContent();
         });
         var platform = endpoints.MapGroup("/api/admin/catalog/categories").WithTags("Platform categories")
-            .RequireAuthorization(AuthPolicies.PlatformAdmin);
+            .RequireAuthorization(AuthPolicies.SuperAdmin);
         platform.MapGet("/", (IMediator mediator, CancellationToken ct) =>
             mediator.Send(new ListPlatformCategories(), ct).AsTask());
         platform.MapPost("/", (CategoryInput input, IMediator mediator, CancellationToken ct) =>

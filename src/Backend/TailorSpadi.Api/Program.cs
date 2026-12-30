@@ -60,6 +60,9 @@ else
 builder.Services.AddTailorSpadiAuthentication();
 builder.Services.AddSignalR();
 builder.Services.AddHostedService<NotificationDispatcher>();
+builder.Services.AddHostedService<OfferExpiry>();
+builder.Services.AddHostedService<SubscriptionWorker>();
+builder.Services.AddHostedService<StorageWorker>();
 builder.Services.AddTailorSpadiRateLimiting();
 
 builder.Services.AddProblemDetails();
@@ -114,9 +117,12 @@ app.MapGet("/api/locations/nigeria", (ILocationDirectory locations, Cancellation
 app.MapSystemInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapAdminAuthEndpoints();
+app.MapBusinessControls();
+app.MapSupportEndpoints();
 app.MapGalleryEndpoints();
 app.MapOnboardingEndpoints();
 app.MapTenantEndpoints();
+app.MapStaffEndpoints();
 app.MapCatalogEndpoints();
 app.MapCategoryEndpoints();
 app.MapCommerceEndpoints();

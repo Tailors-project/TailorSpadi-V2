@@ -14,6 +14,8 @@ public sealed class DesignRequest : ITenantOwned
     public DateOnly? PreferredDate { get; init; }
     public DateTime CreatedAtUtc { get; init; }
     public int Revision { get; set; } = 1;
+    public long PhotoBytes { get; set; }
+    public DateTime? FirstQuotedAtUtc { get; set; }
     public string QuotesJson { get; set; } = "[]";
     public Guid? OrderId { get; set; }
     public DateTime? ExpiresAtUtc { get; set; }

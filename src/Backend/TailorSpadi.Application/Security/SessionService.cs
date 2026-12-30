@@ -123,12 +123,13 @@ public sealed class SessionService(
         string? role = scope switch
         {
             AuthScope.Tenant => membership?.Role.ToString(),
-            AuthScope.Admin => "PlatformAdmin",
+            AuthScope.Admin => user.AdminRole?.ToString(),
             _ => null
         };
 
         AccessToken token = tokens.CreateAccessToken(new AccessTokenRequest(
-            user.Id, scope, scope == AuthScope.Tenant ? membership?.TenantId : null, role, user.SecurityStamp));
+            user.Id, scope, scope == AuthScope.Tenant ? membership?.TenantId : null, role,
+            user.SecurityStamp + membership?.StaffSessionId?.ToString("N")));
         SessionInfo info = await BuildInfoAsync(user, scope, membership, cancellationToken);
         return new SessionResponse(token.Token, token.ExpiresInSeconds, info);
     }
@@ -173,8 +174,8 @@ public sealed class SessionService(
             .ToList();
 
         bool hasDraft = await db.Tenants.AsNoTracking().AnyAsync(t => t.DraftOwnerUserId == user.Id, cancellationToken);
-        bool ownsBusiness = await db.OwnsBusinessAsync(user.Id, cancellationToken);
-        return new SessionInfo("platform", summary, null, null, businesses, hasDraft && !ownsBusiness, !ownsBusiness);
+        bool affiliated = await db.HasBusinessAffiliationAsync(user.Id, cancellationToken);
+        return new SessionInfo("platform", summary, null, null, businesses, hasDraft && !affiliated, !affiliated);
     }
 
     /// <summary>Revokes every refresh token of the user, optionally keeping one session family alive.</summary>

@@ -8,6 +8,44 @@ namespace TailorSpadi.IntegrationTests;
 public sealed class TenantIsolationTests(PostgresFixture postgres) : DatabaseTestBase(postgres)
 {
     [Fact]
+    public async Task InactiveEmploymentStillReservesOneBusinessAndAuditHistoryCannotBeEdited()
+    {
+        var first = await App.OnboardTenantAsync("Alpha Wear");
+        var second = await App.OnboardTenantAsync("Beta Wear");
+        string host = first.Subdomain + ".localhost";
+        var session = await App.LoginAsync(host, first.Owner);
+        var history = await App.GetAsync(host, "/api/tenant/activity?search=Alpha", session.AccessToken);
+        Assert.Equal(HttpStatusCode.OK, history.Status);
+        Assert.Equal("tenant.created", Assert.Single(history.Json.GetProperty("items").EnumerateArray())
+            .GetProperty("action").GetString());
+        Assert.Equal(HttpStatusCode.BadRequest,
+            (await App.GetAsync(host, "/api/tenant/activity?category=login", session.AccessToken)).Status);
+
+        await App.RegisterCustomerAsync(host);
+        await App.WithDbAsync(async db =>
+        {
+            var member = await db.TenantMemberships.IgnoreQueryFilters().SingleAsync(m =>
+                m.TenantId == first.TenantId && m.Role == TenantRole.Customer);
+            member.Role = TenantRole.TenantStaff;
+            member.IsActive = false;
+            await db.SaveChangesAsync();
+            db.TenantMemberships.Add(new TenantMembership
+            {
+                Id = Guid.NewGuid(), UserId = member.UserId, TenantId = second.TenantId,
+                Role = TenantRole.TenantManager, CreatedAtUtc = DateTime.UtcNow
+            });
+            var conflict = await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+            Assert.True(db.IsUniqueViolation(conflict));
+            db.ChangeTracker.Clear();
+            var entry = await db.AuditLog.FirstAsync(row => row.TenantId == first.TenantId);
+            entry.Detail = "replacement";
+            await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            db.AuditLog.Remove(entry);
+            Assert.Throws<InvalidOperationException>(() => db.SaveChanges());
+        });
+    }
+
+    [Fact]
     public async Task OneAccountCanBeCustomerOfTwoTenantsAndOwnerOfAnother()
     {
         OnboardedTenant a = await App.OnboardTenantAsync("Alpha Wear");

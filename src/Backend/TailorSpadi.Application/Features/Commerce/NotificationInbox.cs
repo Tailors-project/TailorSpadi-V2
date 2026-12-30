@@ -19,7 +19,10 @@ public sealed class NotificationInbox(IAppDbContext db, CommerceAccess access, I
     {
         Guid recipient = access.UserId;
         bool management = current.Role is { } role && Permissions.Has(role, Permissions.ManageBusiness);
-        return db.Notifications.Where(n => n.RecipientId == recipient && (!n.Management || management));
+        bool tasks = access.Can(StaffPermission.AssignWork) || access.Can(StaffPermission.ViewAssignedWork);
+        bool schedules = access.Can(StaffPermission.AssignWork);
+        return db.Notifications.Where(n => n.RecipientId == recipient && (!n.Management || management)
+            && (tasks || n.Path != "/backoffice/tasks") && (schedules || n.Path != "/backoffice/tasks?all=1"));
     }
 
     private IQueryable<TenantMembership> Membership()

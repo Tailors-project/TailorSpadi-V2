@@ -1,4 +1,5 @@
-import { Link, useParams } from 'react-router-dom';
+import { useBusinessAccess } from 'tailorspadi-shared';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useForm } from 'react-hook-form';
@@ -23,6 +24,7 @@ const customersPath = '/backoffice/customers';
 
 function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close: () => void; wearer?: Wearer | 'new' }) {
   const settings = useMeasurementSettings().data;
+  const can = useBusinessAccess();
   const profile = wearer && wearer !== 'new' ? wearer : undefined;
   const values = wearer ? profile?.values : customer?.measurements;
   const sourceUnit = wearer ? profile?.unit : customer?.unit;
@@ -75,7 +77,7 @@ function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close:
         email: details.email.trim() || null,
         phone: details.phone.trim() || null,
         unit: storedUnit,
-        measurements,
+        measurements: can('RecordMeasurements') ? measurements : undefined,
       };
       if (customer) await api.put(customersPath + '/' + customer.id, body);
       else await api.post(customersPath, body);
@@ -103,19 +105,19 @@ function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close:
       <fieldset disabled={save.isPending}>
         <label>
           {wearer ? 'Wearer’s full name' : 'Customer name'}
-          <input autoFocus required maxLength={160} autoComplete="off" {...register('name', { required: true })} />
+          <input readOnly={!wearer && !can('EditCustomers')} autoFocus required maxLength={160} autoComplete="off" {...register('name', { required: true })} />
         </label>
         {wearer ? <label>Profile label (optional)<input {...register('label')} maxLength={80} placeholder="e.g. Daughter" /></label> : <div className="studio-fields">
           <label>
             Phone
-            <input type="tel" {...register('phone')} />
+            <input type="tel" readOnly={!can('EditCustomers')} {...register('phone')} />
           </label>
           <label>
             Email
-            <input type="email" {...register('email')} />
+            <input type="email" readOnly={!can('EditCustomers')} {...register('email')} />
           </label>
         </div>}
-        <h3>Walk-in measurements</h3>
+        {can('RecordMeasurements') && <><h3>Walk-in measurements</h3>
         <p className="studio-hint">Only this shop can access these measurements.</p>
         <TemplatePicker settings={settings} apply={template => {
           const missing = template.fields.filter(name => !fields.some(field => field.name.toLowerCase() === name.toLowerCase()));
@@ -160,6 +162,7 @@ function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close:
           <input type="checkbox" checked={confirm} onChange={e => setConfirm(e.target.checked)} />
           I confirm these measurements are up to date
         </label>}
+        </>}
         {error && (
           <p className="studio-error" role="alert">
             {error}
@@ -179,9 +182,11 @@ function WalkInEditor({ customer, close, wearer }: { customer?: Customer; close:
 }
 
 export function Customers() {
+  const can = useBusinessAccess();
   const { api } = useAuth();
   const [search, setSearch] = useState('');
-  const [editing, setEditing] = useState<Customer | 'new' | null>(null);
+  const [params, setParams] = useSearchParams();
+  const [editing, setEditing] = useState<Customer | 'new' | null>(can('EditCustomers') && params.has('new') ? 'new' : null);
   const query = useQuery({
     queryKey: ['backoffice', 'customers', 'list', search],
     queryFn: async ({ signal }) =>
@@ -194,15 +199,15 @@ export function Customers() {
           <h1>Customers</h1>
           <p>Shop members and walk-in customers.</p>
         </div>
-        <button className="studio-primary" disabled={!!editing} onClick={() => setEditing('new')}>
+        {can('EditCustomers') && <button className="studio-primary" disabled={!!editing} onClick={() => setEditing('new')}>
           New walk-in
-        </button>
+        </button>}
       </header>
       {editing && (
         <WalkInEditor
           key={editing === 'new' ? 'new' : editing.id}
           customer={editing === 'new' ? undefined : editing}
-          close={() => setEditing(null)}
+          close={() => { setEditing(null); if (params.has('new')) setParams({}, { replace: true }); }}
         />
       )}
       <div className="studio-filterbar">
@@ -246,7 +251,7 @@ export function Customers() {
                 </div>
                 <div className="studio-actions">
                   <Link className="page-action" to={`${customersPath}/${person.kind}/${person.id}`} aria-label={'View ' + person.name}>View details</Link>
-                  {person.kind === 'walk-in' && (
+                  {person.kind === 'walk-in' && can('EditCustomers') && (
                     <button disabled={!!editing} aria-label={'Edit ' + person.name} onClick={() => setEditing(person)}>Edit</button>
                   )}
                 </div>
@@ -259,6 +264,7 @@ export function Customers() {
 }
 
 export function CustomerDetail() {
+  const can = useBusinessAccess();
   const { kind, id } = useParams();
   const { api } = useAuth();
   const [editing, setEditing] = useState(false);
@@ -282,8 +288,10 @@ export function CustomerDetail() {
           </div>
           {person.kind === 'walk-in' && !editing && !wearer && (
             <div className="order-heading">
-              <Link className="studio-primary" to={'/backoffice/orders/new?customer=' + person.id}>New order</Link>
-              <button onClick={() => setEditing(true)}>Edit customer</button>
+              {can('CreateWalkIns') && <Link className="studio-primary" to={'/backoffice/orders/new?customer=' + person.id}>New order</Link>}
+              {can('EditCustomers', 'RecordMeasurements') && <button onClick={() => setEditing(true)}>
+                {can('EditCustomers') ? 'Edit customer' : 'Record measurements'}
+              </button>}
             </div>
           )}
         </header>
@@ -313,9 +321,9 @@ export function CustomerDetail() {
                   <p key={field}>{field} · {convertLength(value, row.unit, unit)} {unit}</p>)}
                 {measurementDue(row.confirmedAtUtc) && <p>Review and save to confirm these measurements.</p>}
                 <History versions={row.history} unit={unit} />
-                <button onClick={() => setWearer(row)}>Edit wearer</button>
+                {can('RecordMeasurements') && <button onClick={() => setWearer(row)}>Edit wearer</button>}
               </section>)}
-              <button onClick={() => setWearer('new')}>Add wearer</button>
+              {can('RecordMeasurements') && <button onClick={() => setWearer('new')}>Add wearer</button>}
             </section>}
           </div>
         )}

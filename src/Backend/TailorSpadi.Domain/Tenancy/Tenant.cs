@@ -6,6 +6,23 @@ public sealed class Tenant
     public const int FinalOnboardingStep = 4;
 
     public Guid Id { get; set; }
+    // Purchased terms stay fixed for the full period, independently of catalog edits.
+    public string? SuspensionCategory { get; set; }
+    public string? SuspensionReason { get; set; }
+    public DateTime? SuspensionEndsUtc { get; set; }
+    public DateTime? ClosureRequestedUtc { get; set; }
+    public decimal? AcknowledgedBalance { get; set; }
+    public bool LaunchEligible { get; set; }
+    public string? SubscriptionJson { get; set; }
+    public DateTime? SubscriptionDueUtc { get; set; }
+    public string? PlanSnapshotJson { get; set; }
+    public DateTime? PlanEndsAtUtc { get; set; }
+    public string? UsageAlertsJson { get; set; }
+    public DateTime? StorageCheckedAtUtc { get; set; }
+    public Guid[] MissingImages { get; set; } = [];
+    public long LogoBytes { get; set; }
+    public string? StaffPrefix { get; set; }
+    public int LastStaffNumber { get; set; }
     public bool OffersDelivery { get; set; }
     public bool PickupDisabled { get; set; }
     public int FulfillmentSettingsVersion { get; set; }
@@ -46,6 +63,7 @@ public sealed class Tenant
 
     /// <summary>Portable optimistic-concurrency token. Replace it on every update.</summary>
     public Guid ConcurrencyStamp { get; set; } = Guid.NewGuid();
+    public string StaffRolesJson { get; set; } = "[]";
 
     public const string DefaultPrimaryColor = "#164A41";
     public const string DefaultSecondaryColor = "#C9A227";

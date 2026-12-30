@@ -3,6 +3,8 @@ import { readFileSync } from 'node:fs';
 
 /** Delete only the accounts created by this test and their businesses from the local Compose database. */
 export function removeBrowserAccounts(...emails: string[]) {
+  // Disposable runs discard the entire test database when their Compose project stops.
+  if (process.env.E2E_ISOLATED === '1') return;
   if (
     !emails.length ||
     emails.some(

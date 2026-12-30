@@ -1,3 +1,4 @@
+import { formatMoney } from 'tailorspadi-shared';
 import { useQuery } from '@tanstack/react-query';
 import {
   toProblem,
@@ -25,9 +26,7 @@ export const statusNames = {
 export const formatPrice = (value: number | null) =>
   value === null
     ? 'No price'
-    : new Intl.NumberFormat('en-NG', { style: 'currency', currency: 'NGN', maximumFractionDigits: 2 }).format(
-        value,
-      );
+    : formatMoney(value);
 
 export function useCategories() {
   const { api } = useAuth();

@@ -1,0 +1,95 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expectFitsViewport, openShop, ShopApi, signIn } from './shop-fixture';
+
+const viewport = { width: 360, height: 800 };
+
+test('support conversation, scoped lookup and owner revocation', async ({ browser, page, baseURL }) => {
+  test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_ADMIN_PASSWORD, 'Requires isolated seeded platform');
+  const owner = 'support-' + randomUUID() + '@example.test';
+  const password = 'Sew#' + randomUUID();
+  const business = 'Studio ' + randomUUID().replace(/[^a-z]/g, '').slice(0, 8);
+  page.setDefaultTimeout(30000);
+  await page.setViewportSize(viewport);
+  const shop = await openShop(new ShopApi(page), baseURL!, owner, password, business);
+  await signIn(page, shop + '/login', owner, password);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('link', { name: 'Help & Support' }).click();
+  await page.getByText('New support request', { exact: true }).click();
+  await page.getByLabel('Subject').fill('Check pickup');
+  await page.getByLabel('Category').selectOption('Technical issues');
+  await page.getByLabel('Description').fill('Check the pickup setting.');
+  await page.getByLabel(/Screenshots/).setInputFiles('src/Frontend/tailorspadi-shared/public/style-gallery/ivory-senator.webp');
+  await expectFitsViewport(page);
+  await page.getByRole('button', { name: 'Submit request' }).click();
+  await expect(page.getByAltText('Screenshot 1')).toBeVisible();
+  await expectFitsViewport(page);
+  const admin = await browser.newPage({ viewport });
+  admin.setDefaultTimeout(30000);
+  try {
+    await signIn(admin, baseURL + '/admin/login', 'seed@example.test', process.env.E2E_ADMIN_PASSWORD!);
+    await admin.getByRole('link', { name: /Support requests/ }).click();
+    await admin.getByRole('link', { name: 'Open business support' }).first().click();
+    await admin.getByRole('button', { name: /Check pickup/ }).first().click();
+    await expect(admin.getByAltText('Screenshot 1')).toBeVisible();
+    await admin.getByLabel('Request status').selectOption('Awaiting Response');
+    await admin.getByLabel('Reply').fill('Please approve settings access.');
+    await admin.getByRole('button', { name: 'Send update' }).click();
+    await expect(admin.getByText('Update saved.')).toBeVisible();
+    await admin.getByLabel('Reason for access').fill('Review pickup availability');
+    await admin.getByRole('button', { name: 'Request read-only access' }).click();
+    await expect(admin.getByText('Review pickup availability')).toBeVisible();
+    await page.getByRole('button', { name: 'Refresh access' }).click();
+    await page.getByLabel('Business settings').check();
+    await expectFitsViewport(page);
+    page.on('dialog', dialog => dialog.accept());
+    await page.getByRole('button', { name: 'Approve selected areas' }).click();
+    await expect(page.getByRole('button', { name: 'Revoke access' })).toBeVisible();
+    await admin.getByRole('button', { name: 'Refresh access' }).click();
+    await expect(admin.getByLabel('Approved area').locator('option')).toHaveCount(1);
+    await admin.getByRole('button', { name: 'View record' }).click();
+    await expect(admin.getByText('Pickup', { exact: true })).toBeVisible();
+    await expectFitsViewport(admin);
+    await page.getByRole('button', { name: 'Refresh access' }).click();
+    await page.getByText(/Records viewed/).click();
+    await expect(page.getByText('Business settings · ' + business, { exact: false })).toBeVisible();
+    await page.getByRole('button', { name: 'Revoke access' }).click();
+    await expect(page.getByText(/· Revoked/)).toBeVisible();
+    await expect(admin.getByText('Pickup', { exact: true })).toHaveCount(0, { timeout: 20000 });
+    await expect(page.getByText('Please approve settings access.')).toBeVisible({ timeout: 30000 });
+  } finally {
+    await admin.close();
+  }
+});
+
+test('public help requires a private email link', async ({ page }) => {
+  test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_MAILPIT, 'Requires isolated Mailpit');
+  const email = 'guest-' + randomUUID() + '@example.test';
+  await page.setViewportSize(viewport);
+  await page.goto('/login');
+  await page.getByRole('link', { name: 'Get help' }).click();
+  await page.getByLabel('Full name').fill('Ada Bello');
+  await page.getByLabel('Email address').fill(email);
+  await page.getByLabel('Description').fill('Help me access my shop');
+  await expectFitsViewport(page);
+  await page.getByRole('button', { name: 'Send verification email' }).click();
+  await expect(page.getByText(/Check your email/)).toBeVisible();
+  const inbox = process.env.E2E_MAILPIT_URL + '/api/v1';
+  const { messages } = await (await fetch(inbox + '/search?query=' + encodeURIComponent('to:' + email))).json();
+  const mail = await (await fetch(inbox + '/message/' + messages[0].ID)).json();
+  await page.goto(mail.Text.match(/https?:\/\/\S+/)[0]);
+  await page.getByRole('button', { name: 'Verify email and continue' }).click();
+  await expect(page.getByText(/TS-[0-9A-F]+/)).toBeVisible();
+  await page.getByLabel('Reply').fill('Second message');
+  const submit = page.getByRole('button', { name: 'Send reply' });
+  await page.route('**/api/support/verify', route => route.fulfill({ status: 503, json: { title: 'Temporarily offline' } }), { times: 1 });
+  await submit.click();
+  await expect(page.getByRole('alert')).toContainText('Temporarily offline');
+  await expect(page.getByLabel('Reply')).toHaveValue('Second message');
+  await submit.click();
+  await expect(page.getByText('Second message')).toBeVisible();
+  await expectFitsViewport(page);
+  await page.goto('/support#token=another-ticket');
+  await expect(page.getByRole('button', { name: 'Verify email and continue' })).toBeVisible();
+  await expect(page.getByText('Second message')).toHaveCount(0);
+});

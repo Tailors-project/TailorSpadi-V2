@@ -1,3 +1,4 @@
+import { formatMoney } from 'tailorspadi-shared';
 import { fabricLabel } from 'tailorspadi-shared';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -95,7 +96,7 @@ function Garment({ style }: { style: PublicStyle }) {
           </p>
           {details.description && <p className="description">{details.description}</p>}
           <p>{fabricLabel(details.fabricProvider)}</p>
-          {details.fabricPrice != null && <p>Sewing ₦{((details.price ?? 0) - details.fabricPrice).toLocaleString('en-NG', { maximumFractionDigits: 2 })} · Fabric ₦{details.fabricPrice.toLocaleString('en-NG')}</p>}
+          {details.fabricPrice != null && <p>Sewing {formatMoney((details.price ?? 0) - details.fabricPrice)} · Fabric {formatMoney(details.fabricPrice)}</p>}
           {details.measurementGuide && <p>{details.measurementGuide}</p>}
           {details.productionDays != null && <p>Estimated production time · {details.productionDays} days</p>}
           {!!details.requiredMeasurements.length && (

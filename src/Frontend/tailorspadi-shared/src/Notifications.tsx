@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useEffect } from 'react';
 import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,10 +12,10 @@ interface Inbox {
   items: { id: string; message: string; path: string; readAtUtc: string | null; createdAtUtc: string }[];
 }
 
-const time = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' });
+const time = () => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: defaultTimeZone });
 
-function useInbox(page: number, listen = false) {
-  const { api, session, accessToken } = useAuth();
+export function useShopEvents(listen: boolean, access = false) {
+  const { session, accessToken } = useAuth();
   const client = useQueryClient();
   const user = session?.user.id;
   const shop = session?.tenant?.subdomain;
@@ -23,7 +24,8 @@ function useInbox(page: number, listen = false) {
     let closed = false;
     let stop: (() => void) | undefined;
     const sync = () => {
-      if (!closed) void client.invalidateQueries({ queryKey: ['notifications', shop, user] });
+      if (!closed && !access) void client.invalidateQueries({ queryKey: ['work', shop, user] });
+      if (!closed) void client.invalidateQueries({ queryKey: [access ? 'staff-access' : 'notifications', shop, user] });
     };
     void import('@microsoft/signalr').then(({ HubConnectionBuilder, HttpTransportType, LogLevel }) => {
       if (closed) return;
@@ -35,7 +37,12 @@ function useInbox(page: number, listen = false) {
         .configureLogging(LogLevel.None)
         .withAutomaticReconnect()
         .build();
-      connection.on('InboxChanged', sync);
+      connection.on(access ? 'AccessChanged' : 'InboxChanged', sync);
+      if (access || session?.role === 'TenantOwner') {
+        connection.on('DashboardChanged', () => {
+          if (!closed && !document.hidden) void client.invalidateQueries({ queryKey: ['dashboard', shop, user] });
+        });
+      }
       connection.onreconnected(sync);
       connection.onclose(sync);
       stop = () => void connection.stop();
@@ -45,8 +52,14 @@ function useInbox(page: number, listen = false) {
       closed = true;
       stop?.();
     };
-  }, [listen, client, shop, user, accessToken]);
+  }, [listen, client, shop, user, accessToken, access, session?.role]);
+}
 
+function useInbox(page: number, listen = false) {
+  const { api, session } = useAuth();
+  const user = session?.user.id;
+  const shop = session?.tenant?.subdomain;
+  useShopEvents(listen);
   return useQuery({
     queryKey: ['notifications', shop, user, page],
     queryFn: async ({ signal }) => (await api.get<Inbox>('/notifications', { signal, params: { page } })).data,
@@ -113,7 +126,7 @@ export function Notifications({ management = false }: { management?: boolean }) 
         const mark = () => { if (!item.readAtUtc) update.mutate({ id: item.id }); };
         return <article className="order-panel" key={item.id}>
           <div className="order-heading">
-            <time dateTime={item.createdAtUtc}>{time.format(new Date(item.createdAtUtc))} WAT</time>
+            <time dateTime={item.createdAtUtc}>{time().format(new Date(item.createdAtUtc))} {defaultTimeZone}</time>
             {!item.readAtUtc && <span className="order-status">Unread</span>}
           </div>
           <div className="order-heading">

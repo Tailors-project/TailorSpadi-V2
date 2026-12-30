@@ -29,7 +29,7 @@ public static class DependencyInjection
         services.AddSingleton<IPasswordService, PasswordService>();
         services.AddSingleton<ITokenService, TokenService>();
         services.AddFileStorage(configuration);
-        services.AddSingleton<IImageProcessor, SkiaImageProcessor>();
+        services.AddScoped<IImageProcessor, SkiaImageProcessor>();
         services.AddSingleton<IPublicUrlBuilder, PublicUrlBuilder>();
         services.AddSingleton<TenantResolver>();
         services.AddSingleton<ITenantResolver>(provider => provider.GetRequiredService<TenantResolver>());

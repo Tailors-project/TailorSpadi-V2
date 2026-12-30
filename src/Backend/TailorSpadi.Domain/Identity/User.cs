@@ -20,6 +20,8 @@ public sealed class User
     public bool IsActive { get; set; } = true;
     public bool EmailConfirmed { get; set; }
     public bool IsPlatformAdmin { get; set; }
+    public AdminRole? AdminRole { get; set; }
+    public DateTime? ArchivedAtUtc { get; set; }
     public DateTime CreatedAtUtc { get; set; }
     public DateTime? LastLoginAtUtc { get; set; }
     public int FailedLoginCount { get; set; }

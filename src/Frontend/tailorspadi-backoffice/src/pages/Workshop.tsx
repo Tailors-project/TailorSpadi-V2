@@ -1,3 +1,4 @@
+import { useBusinessAccess, useAccessKey } from 'tailorspadi-shared';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { dateLabel, stages, toProblem, useAuth } from 'tailorspadi-shared';
@@ -13,12 +14,14 @@ interface Queue {
 }
 
 export default function Workshop() {
+  const can = useBusinessAccess();
+  const scope = useAccessKey();
   const { api, session } = useAuth();
   const [params, setParams] = useSearchParams();
   const archived = params.has('archived');
   const page = Number(params.get('page')) || 1;
   const query = useQuery({
-    queryKey: ['orders', session?.user.id, 'workshop', params.toString()],
+    queryKey: ['orders', session?.user.id, 'workshop', params.toString(), scope],
     queryFn: async ({ signal }) => (await api.get<Queue>('/backoffice/orders/workshop', { params, signal })).data,
     staleTime: 0,
   });
@@ -33,7 +36,8 @@ export default function Workshop() {
   return <section className="order-page">
     <div className="order-heading">
       <h1>Workshop</h1>
-      <Link className="page-action" to="/backoffice/orders">All orders</Link>
+      {can('AssignWork') && <Link className="page-action" to="/backoffice/tasks?all=1">Manage assignments</Link>}
+      {can('ViewOrders') && <Link className="page-action" to="/backoffice/orders">All orders</Link>}
     </div>
     <nav aria-label="Workshop views" className="order-heading">
       <Link className={archived ? 'page-action' : 'studio-primary'} aria-current={!archived ? 'page' : undefined} to="/backoffice/workshop">Active work</Link>
@@ -83,8 +87,8 @@ export default function Workshop() {
     {query.isPending && <p role="status">Loading garments…</p>}
     {query.isError && <p role="alert">{toProblem(query.error).title} <button onClick={() => void query.refetch()}>Retry</button></p>}
     {query.data?.rows.length === 0 && <p role="status">No garments match this view.</p>}
-    {query.data?.rows.slice(0, 20).map((row, i) =>
-      <Link className="order-panel d-block" key={row.number + i} state={{ workshop: params.toString() }} to={'/backoffice/orders/' + row.orderId}>
+    {query.isSuccess && query.data.rows.slice(0, 20).map((row, i) => {
+      const content = <>
         <div className="order-heading">
           <strong>{row.urgent && 'Urgent · '}{row.name}</strong>
           <span className="order-status">{row.stage}</span>
@@ -92,7 +96,11 @@ export default function Workshop() {
         <p>{row.number} · {row.customer}{row.wearer !== row.customer && ' · For ' + row.wearer}</p>
         {row.due && <strong>{row.reminder || 'Due'} · {dateLabel(row.due)}</strong>}
         {row.blocker && <span className="order-status" data-status="Pending">{row.blocker}</span>}
-      </Link>)}
+      </>;
+      return can('ViewOrders') ?
+        <Link className="order-panel d-block" key={row.number + i} state={{ workshop: params.toString() }} to={'/backoffice/orders/' + row.orderId}>{content}</Link> :
+        <article className="order-panel d-block" key={row.number + i}>{content}</article>;
+    })}
     <nav className="order-heading" aria-label="Workshop pages">
       {page > 1 && <Link className="page-action" to={filter('page', String(page - 1))}>Previous</Link>}
       {query.data && query.data.rows.length > 20 && <Link className="page-action" to={filter('page', String(page + 1))}>Next</Link>}

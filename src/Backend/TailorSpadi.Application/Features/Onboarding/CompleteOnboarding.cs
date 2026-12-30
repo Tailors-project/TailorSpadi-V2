@@ -53,6 +53,12 @@ public sealed class CompleteOnboardingHandler(
                 return ToResult(draft);
             }
 
+            if (await db.HasBusinessAffiliationAsync(userId, cancellationToken))
+            {
+                throw ProblemException.Conflict("business_membership_exists",
+                    "Leave your current business before starting another one.");
+            }
+
             if (draft.Status != TenantStatus.Onboarding)
             {
                 throw ProblemException.Conflict("not_available", "This business can no longer be set up.");

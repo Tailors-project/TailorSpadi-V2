@@ -1,4 +1,6 @@
 using Mediator;
+using Microsoft.AspNetCore.SignalR;
+using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Api.Security;
 using TailorSpadi.Application.Features.Commerce;
 
@@ -12,7 +14,23 @@ public static class CommerceEndpoints
         commerce.AddEndpointFilter(async (context, next) =>
         {
             context.HttpContext.Response.Headers.CacheControl = "private, no-store";
-            return await next(context);
+            var result = await next(context);
+            var http = context.HttpContext;
+            if (!HttpMethods.IsGet(http.Request.Method) && http.Request.Path.Value?.Contains("/orders", StringComparison.Ordinal) == true
+                && http.RequestServices.GetRequiredService<ITenantContext>().TenantId is Guid tenant)
+            {
+                var hub = http.RequestServices.GetRequiredService<IHubContext<NotificationHub>>();
+                try
+                {
+                    await hub.Clients.Group(NotificationHub.Dashboard(tenant)).SendAsync("DashboardChanged");
+                }
+                catch (Exception error)
+                {
+                    http.RequestServices.GetRequiredService<ILogger<NotificationHub>>()
+                        .LogWarning(error, "Could not notify dashboard viewers for {Tenant}", tenant);
+                }
+            }
+            return result;
         });
         MapCart(commerce);
         MapOrders(commerce);
@@ -98,8 +116,8 @@ public static class CommerceEndpoints
     private static void MapOrders(IEndpointRouteBuilder app)
     {
         var shop = app.MapGroup("/api/customer/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantUser);
-        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.ManageBusiness);
-        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var business = app.MapGroup("/api/backoffice/orders").WithTags("Orders").RequireAuthorization(AuthPolicies.TenantBackoffice);
+        var settings = app.MapGroup("/api/backoffice/measurement-settings").RequireAuthorization(AuthPolicies.TenantBackoffice);
         settings.MapGet("", async (IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new GetMeasurementSettings(), ct)));
         settings.MapPut("", async (MeasurementSettings input, IMediator mediator, CancellationToken ct) =>
@@ -112,18 +130,28 @@ public static class CommerceEndpoints
             Results.Ok(await mediator.Send(new SendQuote(id, input), ct)));
         shop.MapPost("/designs/{id:guid}/answer", async (Guid id, QuoteDecision input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new AnswerQuote(id, input), ct)));
+        business.MapGet("/dashboard", async ([AsParameters] Dashboard query, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(query, ct)));
         business.MapGet("/reports", async ([AsParameters] ShopReport query, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(query, ct)));
         business.MapGet("/payments", async (int? page, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new PaymentOverview(page ?? 1), ct)));
         business.MapPut("/payments/settings", async (PaymentSettings input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new UpdatePaymentSettings(input), ct)));
+        business.MapGet("/{id:guid}/payments/{entryId:guid}/receipt", async (Guid id, Guid entryId, IMediator mediator, CancellationToken ct) =>
+            Results.Ok(await mediator.Send(new PrintReceipt(id, entryId), ct)));
         business.MapPost("/{id:guid}/payments", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new RecordPayment(id, input, false), ct)));
         business.MapPost("/{id:guid}/deposit", async (Guid id, PaymentInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new RecordPayment(id, input, true), ct)));
         business.MapPut("/fulfillment", async (FulfillmentSettings input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new SaveFulfillmentSettings(input), ct)));
+        business.MapGet("/tasks", async (bool? all, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(await board.ReadAsync(all == true, ct)));
+        business.MapPost("/{id:guid}/tasks", async (Guid id, WorkInput input, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(new { updated = await board.ChangeAsync(id, input, ct) }));
+        business.MapGet("/{id:guid}/task-dates", async (Guid id, int garment, DateOnly date, WorkBoard board, CancellationToken ct) =>
+            Results.Ok(await board.PreviewAsync(id, garment, date, ct)));
         business.MapPost("/{id:guid}/stages", async (Guid id, StageInput input, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new UpdateStage(id, input), ct)));
         business.MapGet("/workshop", async ([AsParameters] WorkshopQuery query, IMediator mediator, CancellationToken ct) =>
@@ -164,7 +192,7 @@ public static class CommerceEndpoints
 
     private static void MapDirectory(IEndpointRouteBuilder app)
     {
-        var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.ManageBusiness);
+        var directory = app.MapGroup("/api/backoffice/customers").WithTags("Customers").RequireAuthorization(AuthPolicies.TenantBackoffice);
         directory.MapGet("", async (string? search, IMediator mediator, CancellationToken ct) =>
             Results.Ok(await mediator.Send(new FindShopCustomers(search), ct)));
         directory.MapGet("/{kind}/{id:guid}", async (string kind, Guid id, IMediator mediator, CancellationToken ct) =>

@@ -1,3 +1,4 @@
+import { formatMoney } from 'tailorspadi-shared';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth, type CatalogCategory, type CatalogPage, type PublicStyle } from 'tailorspadi-shared';
 
@@ -22,12 +23,7 @@ export function photoUrl(styleId: string, photoId?: string) {
 export function money(value: number | null, currency = 'NGN') {
   return value == null
     ? 'Price unavailable'
-    : new Intl.NumberFormat('en-NG', {
-        style: 'currency',
-        currency,
-        maximumFractionDigits: 2,
-        minimumFractionDigits: 0,
-      }).format(value);
+    : formatMoney(value, currency);
 }
 
 export function contactLink(whatsApp: string, phone: string, message = '') {

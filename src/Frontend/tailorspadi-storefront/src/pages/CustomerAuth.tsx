@@ -231,7 +231,7 @@ export function CustomerLoginPage() {
           {isSubmitting ? 'Signing in...' : 'Sign in'}
         </button>
         <p className="mt-3 mb-0">
-          New here? <Link to={'/register-customer' + window.location.search}>Create an account</Link>
+          <a href="/support">Get help</a> · New here? <Link to={'/register-customer' + window.location.search}>Create an account</Link>
         </p>
       </form>
     </StyleForm>

@@ -1,3 +1,5 @@
+import { defaultTimeZone } from './regional';
+import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -175,6 +177,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
   const latest = quotes.at(-1);
   const terms = latest?.terms;
   const settings = useMeasurementSettings(management);
+  const can = useBusinessAccess();
   const [provider, setProvider] = useState(terms?.fabricProvider ?? design.fabricProvider);
   const [fields, setFields] = useState(terms?.requiredMeasurements.join(', ') ?? '');
   const [editing, setEditing] = useState(!terms);
@@ -209,7 +212,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
         {offer.requiredMeasurements.length > 0 && <p>Required measurements · {offer.requiredMeasurements.join(', ')}</p>}
         {offer.notes && <p>{offer.notes}</p>}
         <p>{quote.accepted != null ? (quote.accepted ? 'Quote accepted' : 'Quote declined') :
-          latest !== quote ? 'Superseded' : 'Expires ' + new Date(quote.expiresAtUtc).toLocaleString('en-GB')}</p>
+          latest !== quote ? 'Superseded' : 'Expires ' + new Date(quote.expiresAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</p>
         {!management && latest === quote && request.status === 'Quoted' && <div className="order-heading">
           {choice.fields}
           <button className="solid-action" disabled={action.isPending || !choice.ready} onClick={() => {
@@ -222,7 +225,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
       </section>;
     })}
     {request.orderId && <Link className="page-action" to={root + '/' + request.orderId}>View accepted order</Link>}
-    {management && !request.orderId && (!editing ?
+    {management && can('ManageQuotes') && !request.orderId && (!editing ?
       <button className="studio-primary" onClick={() => setEditing(true)}>Revise, extend or resend quote</button> :
       <form onSubmit={e => {
         e.preventDefault();

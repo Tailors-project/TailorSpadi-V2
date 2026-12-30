@@ -64,7 +64,11 @@ public static class AuthenticationSetup
             .AddPolicy(AuthPolicies.PlatformAdmin, policy => policy
                 .RequireAuthenticatedUser()
                 .RequireClaim(TokenService.ScopeClaim, "admin")
-                .RequireClaim(TokenService.RoleClaim, "PlatformAdmin"));
+                .RequireClaim(TokenService.RoleClaim, Enum.GetNames<AdminRole>()))
+            .AddPolicy(AuthPolicies.SuperAdmin, policy => policy
+                .RequireAuthenticatedUser()
+                .RequireClaim(TokenService.ScopeClaim, "admin")
+                .RequireClaim(TokenService.RoleClaim, nameof(AdminRole.Super)));
 
         return services;
     }

@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { MemoryRouter } from 'react-router-dom';
+import { BusinessAccess } from './businessAccess';
 import OrderChanges from './OrderChanges';
 import Fulfillment from './Fulfillment';
 import { useFulfillmentChoice } from './FulfillmentOptions';
@@ -39,7 +40,13 @@ it('requires a collector and sends the outstanding balance with a third-party pi
     fulfillment: { pickup: true, method: 'Pickup', attempts: [] }, payments: { order: { balance: { outstanding: 1500 } } },
   } as unknown as OrderDetails;
   api.post.mockResolvedValue({});
-  render(<QueryClientProvider client={new QueryClient()}><Fulfillment details={details} management report={vi.fn()} /></QueryClientProvider>);
+  const client = new QueryClient();
+  const view = (rights: string[]) => <QueryClientProvider client={client}>
+    <BusinessAccess.Provider value={rights}><Fulfillment details={details} management report={vi.fn()} /></BusinessAccess.Provider>
+  </QueryClientProvider>;
+  const { rerender } = render(view(['ViewOrders']));
+  expect(screen.queryByLabelText(/Collect garment 1/)).toBeNull();
+  rerender(view(['ViewOrders', 'ViewBalances', 'ConfirmHandover']));
   fireEvent.click(screen.getByLabelText(/Collect garment 1/));
   fireEvent.click(screen.getByLabelText(/Someone else/));
   fireEvent.click(screen.getByLabelText(/I confirm collection/));
@@ -63,7 +70,9 @@ it('keeps cancellation requests available while courier-held garments cannot be 
   } as unknown as OrderDetails;
   const client = new QueryClient();
   const view = (management: boolean) => <QueryClientProvider client={client}>
-    <MemoryRouter><OrderChanges details={details} management={management} report={vi.fn()} outcomes={vi.fn()} /></MemoryRouter>
+    <BusinessAccess.Provider value={management ? ['ViewOrders', 'EditOrders'] : []}>
+      <MemoryRouter><OrderChanges details={details} management={management} report={vi.fn()} outcomes={vi.fn()} /></MemoryRouter>
+    </BusinessAccess.Provider>
   </QueryClientProvider>;
   const { rerender } = render(view(true));
   expect(screen.queryByRole('option', { name: 'Reschedule' })).toBeNull();

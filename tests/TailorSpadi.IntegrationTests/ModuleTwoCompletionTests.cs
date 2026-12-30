@@ -33,15 +33,13 @@ public sealed class ModuleTwoCompletionTests(PostgresFixture postgres) : Databas
     [Fact]
     public async Task FailedLogoDatabaseSaveRemovesTheNewFile()
     {
-        await App.WithDbAsync(async db =>
-        {
-            var tenant = new Tenant { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() };
-            db.Tenants.Add(tenant);
-            var service = new LogoService(Factory.Services.GetRequiredService<IImageProcessor>(),
-                Factory.Services.GetRequiredService<IFileStorage>(), db, TimeProvider.System);
-            await Assert.ThrowsAsync<DbUpdateException>(() => service.ReplaceAsync(tenant, TestImages.Png(), default));
-            Assert.Empty(Directory.EnumerateFiles(Factory.StorageRoot, "*", SearchOption.AllDirectories));
-        });
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<LogoService>();
+        var tenant = new Tenant { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() };
+        db.Tenants.Add(tenant);
+        await Assert.ThrowsAsync<DbUpdateException>(() => service.ReplaceAsync(tenant, TestImages.Png(), default));
+        Assert.Empty(Directory.EnumerateFiles(Factory.StorageRoot, "*", SearchOption.AllDirectories));
     }
 
     [Fact]
@@ -96,21 +94,22 @@ public sealed class ModuleTwoCompletionTests(PostgresFixture postgres) : Databas
         Session session = await App.LoginAsync(host, tenant.Owner);
         await App.GetAsync(host, "/api/tenant/current");
         Account admin = await App.CreateAdminAsync();
-        using IServiceScope scope = Factory.Services.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-        Guid adminId = await db.Users.Where(u => u.NormalizedEmail == User.NormalizeEmail(admin.Email)).Select(u => u.Id).SingleAsync();
-        var caller = new TestCurrentUser(adminId, AuthScope.Platform);
-        var handler = new SetTenantStatusHandler(db, caller, scope.ServiceProvider.GetRequiredService<ITenantCache>(), TimeProvider.System);
-        await Assert.ThrowsAsync<ProblemException>(async () => await handler.Handle(new(tenant.TenantId, TenantStatus.Suspended), default));
-        caller.Scope = AuthScope.Admin;
-        await handler.Handle(new(tenant.TenantId, TenantStatus.Suspended), default);
+        string path = $"/api/admin/businesses/{tenant.TenantId}/controls";
+        var token = (await App.LoginAsync("localhost", admin, "/api/admin/auth/login")).AccessToken;
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync("localhost", path)).Status);
+        var state = await App.GetAsync("localhost", path, token);
+        var suspend = new BusinessAction("suspend", state.Json.GetProperty("version").GetGuid(), "Investigating", "Security concern");
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync("localhost", path, suspend, token)).Status);
         Assert.Equal(HttpStatusCode.Forbidden, (await App.GetAsync(host, "/api/tenant/current")).Status);
         ApiResult platformLogin = await App.PostAsync("localhost", "/api/auth/login",
             new { email = tenant.Owner.Email, password = tenant.Owner.Password });
         var platformSession = platformLogin.Json.GetProperty("session");
         Assert.Empty(platformSession.GetProperty("businesses").EnumerateArray());
         Assert.False(platformSession.GetProperty("canCreateBusiness").GetBoolean());
-        await handler.Handle(new(tenant.TenantId, TenantStatus.Active), default);
+        state = await App.GetAsync("localhost", path, token);
+        var resume = new BusinessAction("reactivate", state.Json.GetProperty("version").GetGuid(), "Resolved");
+        Assert.Equal(HttpStatusCode.OK, (await App.PostAsync("localhost", path, resume, token)).Status);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await App.GetAsync(host, "/api/auth/me", session.AccessToken)).Status);
         Assert.Equal(HttpStatusCode.OK, (await App.GetAsync(host, "/api/tenant/current")).Status);
         Assert.Equal(HttpStatusCode.Unauthorized,
             (await App.PostAsync(host, "/api/auth/refresh", cookie: session.RefreshCookie, cookieGuard: true)).Status);
@@ -166,15 +165,5 @@ public sealed class ModuleTwoCompletionTests(PostgresFixture postgres) : Databas
             });
             await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
         });
-    }
-
-    private sealed class TestCurrentUser(Guid id, AuthScope scope) : ICurrentUser
-    {
-        public string? UserId => id.ToString();
-        public Guid? Id => id;
-        public bool IsAuthenticated => true;
-        public AuthScope? Scope { get; set; } = scope;
-        public Guid? TenantId => null;
-        public TenantRole? Role => null;
     }
 }

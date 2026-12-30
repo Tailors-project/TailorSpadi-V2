@@ -1,0 +1,63 @@
+import { expect, test } from '@playwright/test';
+import { randomUUID } from 'node:crypto';
+import { expectFitsViewport, openShop, ShopApi, signIn } from './shop-fixture';
+
+test('administrators verify invitations, search shops and enforce role changes', async ({ page, browser, baseURL }) => {
+  test.skip(!process.env.E2E_ISOLATED || !process.env.E2E_ADMIN_PASSWORD || !process.env.E2E_MAILPIT, 'Requires an isolated seeded platform and Mailpit');
+  page.setDefaultTimeout(30000);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const email = 'support-' + randomUUID() + '@example.test';
+  const owner = 'shop-' + randomUUID() + '@example.test';
+  const password = 'Sew#' + randomUUID();
+  const business = 'Studio ' + randomUUID().replace(/[^a-z]/g, '').slice(0, 8);
+  await openShop(new ShopApi(page), baseURL!, owner, password, business);
+  await signIn(page, baseURL + '/admin/login', 'seed@example.test', process.env.E2E_ADMIN_PASSWORD!);
+  await expect(page.getByRole('heading', { name: 'Business overview' })).toBeVisible();
+  await expectFitsViewport(page);
+  await page.getByRole('link', { name: 'Business directory' }).click();
+  await page.getByLabel('Search businesses').fill(owner);
+  await page.getByRole('button', { name: 'Search' }).click();
+  await page.getByRole('link', { name: business }).click();
+  await expect(page.getByText(owner, { exact: true }).first()).toBeVisible();
+  await expectFitsViewport(page);
+  await page.getByRole('button', { name: 'Usage' }).click();
+  await expect(page.getByText('Published styles')).toBeVisible();
+  await page.getByRole('link', { name: 'Back to results' }).click();
+  await expect(page.getByLabel('Search businesses')).toHaveValue(owner);
+  await expectFitsViewport(page);
+  await page.getByRole('link', { name: 'Administrators' }).click();
+  await page.getByLabel('Email address').fill(email);
+  await page.getByRole('button', { name: 'Invite administrator' }).click();
+  await expect(page.getByText('Invitation sent.')).toBeVisible();
+  await expectFitsViewport(page);
+  const inbox = process.env.E2E_MAILPIT_URL + '/api/v1';
+  const { messages } = await (await fetch(inbox + '/search?query=' + encodeURIComponent('to:' + email))).json();
+  const mail = await (await fetch(inbox + '/message/' + messages[0].ID)).json();
+  expect(mail.HTML).toContain('Verify email and join');
+  const link = mail.Text.match(/https?:\/\/\S+/)[0];
+  expect(new URL(link).origin).toBe(new URL(baseURL!).origin);
+  const support = await browser.newPage({ viewport: { width: 360, height: 800 } });
+  support.setDefaultTimeout(30000);
+  try {
+    await support.goto(link);
+    await support.getByLabel('New password').fill(password);
+    await expectFitsViewport(support);
+    await support.getByRole('button', { name: 'Verify email and create account' }).click();
+    await expect(support.getByText(/Email verified/)).toBeVisible();
+    await signIn(support, baseURL + '/admin/login', email, password);
+    await expect(support.getByRole('heading', { name: 'Business overview' })).toBeVisible();
+    await expect(support.getByRole('link', { name: 'Administrators' })).toHaveCount(0);
+    await support.goto(baseURL + '/admin/accounts');
+    await expect(support.getByRole('alert')).toContainText('unavailable');
+    await page.reload();
+    const account = page.getByRole('article').filter({ hasText: email });
+    await expect(account).toContainText('Support Admin');
+    page.on('dialog', dialog => dialog.accept());
+    await account.getByRole('button', { name: 'Deactivate' }).click();
+    await expect(account).toContainText('Inactive');
+    await support.reload();
+    await expect(support.getByRole('heading', { name: 'Administrator sign in' })).toBeVisible();
+  } finally {
+    await support.close();
+  }
+});

@@ -4,6 +4,8 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 
+using static TailorSpadi.Domain.Identity.StaffPermission;
+
 namespace TailorSpadi.Application.Features.Commerce;
 
 public sealed record MeasurementTemplate(string Name, string[] Fields, string? Guide);
@@ -57,14 +59,14 @@ public sealed class MeasurementSettingsHandler(IAppDbContext db, CommerceAccess 
 {
     public async ValueTask<MeasurementSettings> Handle(GetMeasurementSettings request, CancellationToken ct)
     {
-        Guid id = access.RequireManager();
+        Guid id = access.Require(EditBusinessSettings, ViewCustomers, ViewOrders, ManageCatalog, ViewWorkshop);
         return MeasurementSettings.Read(await db.Tenants.Where(row => row.Id == id)
             .Select(row => row.MeasurementSettingsJson).SingleAsync(ct));
     }
 
     public async ValueTask<MeasurementSettings> Handle(SaveMeasurementSettings request, CancellationToken ct)
     {
-        Guid id = access.RequireManager();
+        Guid id = access.Require(EditBusinessSettings);
         var tenant = await db.Tenants.SingleAsync(row => row.Id == id, ct);
         var current = MeasurementSettings.Read(tenant.MeasurementSettingsJson);
         var input = request.Input;

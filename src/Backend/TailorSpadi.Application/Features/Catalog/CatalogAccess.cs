@@ -1,26 +1,28 @@
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Features.Commerce;
 using TailorSpadi.Domain.Catalog;
 using TailorSpadi.Domain.Identity;
 
 namespace TailorSpadi.Application.Features.Catalog;
 
-public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, ICurrentUser caller)
+public sealed class CatalogAccess(IAppDbContext db, ITenantContext tenant, CommerceAccess access, TimeProvider clock)
 {
+    public int? PhotoLimit => access.Plan is { } plan ? plan.Limits.Photos : 12;
     public Guid Shop => tenant.TenantId ?? throw ProblemException.NotFound("shop_required", "Open this page from a shop.");
 
-    public Guid RequireManager()
+    public async Task<Guid> PublicShopAsync(CancellationToken ct)
     {
-        Guid shop = Shop;
-        if (caller.Scope != AuthScope.Tenant || caller.TenantId != shop || caller.Role is not { } role
-            || !Permissions.Has(role, Permissions.ManageBusiness))
+        var plan = await Subscriptions.PlanUsage.Current(db, Shop, clock.GetUtcNow().UtcDateTime, ct);
+        if (plan != null && (!plan.Has("Website") || !plan.Has("Catalog")))
         {
-            throw ProblemException.Forbidden("forbidden", "You cannot manage this catalog.");
+            throw ProblemException.NotFound("catalog_unavailable", "This catalog is unavailable.");
         }
-
-        return shop;
+        return Shop;
     }
+
+    public Guid RequireManager() => access.Require(StaffPermission.ManageCatalog);
 
     public async Task<CatalogStyle> OwnedStyleAsync(Guid id, int? version, CancellationToken ct)
     {

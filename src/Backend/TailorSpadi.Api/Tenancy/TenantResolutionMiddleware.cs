@@ -1,4 +1,5 @@
 using TailorSpadi.Api.Errors;
+using TailorSpadi.Application.Features.Tenants;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Tenancy;
@@ -38,6 +39,26 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
                 return;
         }
 
+        var path = context.Request.Path;
+        // Public metadata and unmatched routes must still work during a database outage.
+        if (context.GetEndpoint() == null || path.StartsWithSegments("/api/system-info"))
+        {
+            await next(context);
+            return;
+        }
+        var policy = context.RequestServices.GetRequiredService<PlatformPolicy>();
+        await policy.Load(context.RequestServices.GetRequiredService<IAppDbContext>(), context.RequestAborted);
+        if (!policy.Settings.Registration && (path.StartsWithSegments("/api/auth/register-tailor") ||
+            path.StartsWithSegments("/api/onboarding") && !HttpMethods.IsGet(context.Request.Method)))
+        {
+            await Reject(context, ProblemException.Forbidden("registration_paused", "New business registration is paused."));
+            return;
+        }
+        if (policy.Settings.Maintenance && !path.StartsWithSegments("/api/admin") && !path.StartsWithSegments("/api/platform/settings"))
+        {
+            await Reject(context, ProblemException.Forbidden("maintenance", "Maintenance is in progress. Please try again later."));
+            return;
+        }
         await next(context);
     }
 

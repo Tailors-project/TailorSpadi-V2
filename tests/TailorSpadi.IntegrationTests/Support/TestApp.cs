@@ -194,6 +194,7 @@ public sealed class TestApp : IDisposable
                 FirstName = "Plat",
                 LastName = "Admin",
                 IsPlatformAdmin = true,
+                AdminRole = AdminRole.Super,
                 CreatedAtUtc = DateTime.UtcNow
             };
             admin.PasswordHash = passwords.Hash(admin, StrongPassword);

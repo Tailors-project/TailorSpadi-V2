@@ -21,7 +21,10 @@ public static class DependencyInjection
             .Bind(configuration.GetSection("BusinessTime"))
             .Validate(options => IsValidTimeZone(options.DefaultTimeZone), "DefaultTimeZone must be a supported time zone.")
             .ValidateOnStart();
-        services.AddSingleton<BusinessTime>();
+        services.AddScoped<Features.Tenants.PlatformPolicy>();
+        services.AddScoped<Features.Tenants.PlatformManagement>();
+        services.AddScoped<Features.Tenants.StorageReview>();
+        services.AddScoped<BusinessTime>();
         services.AddSingleton(TimeProvider.System);
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
@@ -33,10 +36,18 @@ public static class DependencyInjection
         services.AddScoped<ITenantContext>(provider => provider.GetRequiredService<TenantContext>());
 
         services.AddScoped<SessionService>();
+        services.AddScoped<AdminDirectory>();
+        services.AddScoped<Features.Tenants.BusinessControls>();
+        services.AddScoped<Features.Subscriptions.PlanManagement>();
+        services.AddScoped<Features.Subscriptions.SubscriptionLifecycle>();
+        services.AddScoped<Features.Subscriptions.Billing>();
+        services.AddScoped<Features.Support.SupportAccess>();
+        services.AddScoped<Features.Support.SupportTickets>();
         services.AddScoped<CatalogAccess>();
         services.AddScoped<CatalogFiles>();
         services.AddScoped<SessionValidator>();
         services.AddScoped<AccountRegistrar>();
+        services.AddScoped<PersonalAccount>();
         services.AddScoped<OnboardingService>();
         services.AddScoped<LogoService>();
         services.AddScoped<SubdomainAllocator>();

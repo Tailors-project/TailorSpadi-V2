@@ -158,7 +158,7 @@ function Editor({ initial }: { initial: ManagedStyle }) {
                 <button onClick={() => void categories.refetch()}>Retry categories</button>
               </p>
             )}
-            <PhotoFields {...fields} styleId={style.id} onUploadState={setUploadState} />
+            <PhotoFields {...fields} photoLimit={style.photoLimit} styleId={style.id} onUploadState={setUploadState} />
             <MeasurementFields {...fields} />
           </div>
           <aside>

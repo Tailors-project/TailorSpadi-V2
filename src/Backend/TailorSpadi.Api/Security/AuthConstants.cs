@@ -7,6 +7,7 @@ public static class AuthPolicies
     public const string TenantBackoffice = "TenantBackoffice";
     public const string ManageBusiness = "ManageBusiness";
     public const string PlatformUser = "PlatformUser";
+    public const string SuperAdmin = "SuperAdmin";
     public const string PlatformAdmin = "PlatformAdmin";
 }
 

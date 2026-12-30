@@ -1,16 +1,18 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
-import { expectFitsViewport, openShop, ShopApi, signIn, type StyleDraft } from './shop-fixture';
+import { expectFitsViewport, openShop, openStudioOrders, ShopApi, signIn, type StyleDraft } from './shop-fixture';
 
 async function orderEmails(recipient: string): Promise<string[]> {
-  const inbox = 'http://127.0.0.1:8025/api/v1';
+  const inbox = (process.env.E2E_MAILPIT_URL ?? 'http://127.0.0.1:8025') + '/api/v1';
   const response = await fetch(inbox + '/search?query=' + encodeURIComponent('to:' + recipient));
   expect(response.ok).toBe(true);
   const { messages }: { messages: { ID: string; Subject: string }[] } = await response.json();
-  const orders = messages.filter(message => message.Subject === 'TailorsPadi order update');
+  const orders = messages.filter(message => message.Subject.endsWith(' · Order update'));
   return Promise.all(orders.map(async ({ ID }) => {
     const email = await (await fetch(inbox + '/message/' + ID)).json();
+    expect(email.Subject).toMatch(/^Order studio [a-f0-9]{8} · Order update$/);
+    expect(email.HTML).toContain('View details');
     expect(email.To.map((to: { Address: string }) => to.Address)).toEqual([recipient]);
     return email.Text as string;
   }));
@@ -67,7 +69,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expectFitsViewport(page);
     const studio = await office.newPage();
     await signIn(studio, shop + '/login', owner, password);
-    await studio.getByRole('link', { name: /Orders.*Review requests/ }).click();
+    await openStudioOrders(studio);
     await studio.getByRole('link', { name: /Ada Okafor/ }).click();
     await expect(studio.getByText(/Preferred completion/)).toContainText('14 Jun 2099');
     await studio.getByLabel('Completion date for garment 1').fill('2099-06-13');
@@ -203,7 +205,7 @@ test('submit a measured-later order, review dates and record a walk-in', async (
     await expect(inbox.getByText('0 unread', { exact: true })).toHaveCount(0, { timeout: 30000 });
     await page.reload();
     await page.getByRole('button', { name: 'Approve fee' }).click();
-    await expect(page.getByText('Balance · ₦20,000')).toBeVisible();
+    await expect(page.getByText('Balance · ₦20,000.00')).toBeVisible();
     await studio.reload();
     const production = studio.locator('form').filter({ has: studio.getByRole('heading', { name: 'Production' }) });
     await production.getByRole('checkbox').first().check();
@@ -225,8 +227,8 @@ test('submit a measured-later order, review dates and record a walk-in', async (
 
     const reports = await office.newPage();
     await reports.goto(shop + '/backoffice/reports');
-    await expect(reports.getByText('₦2,000', { exact: true })).toBeVisible();
-    await expect(reports.getByText('₦20,000', { exact: true })).toHaveCount(2);
+    await expect(reports.getByText('₦2,000.00', { exact: true })).toBeVisible();
+    await expect(reports.getByText('₦20,000.00', { exact: true })).toHaveCount(2);
     await expectFitsViewport(reports);
     for (const [label, extension] of [['PDF', 'pdf'], ['Excel', 'xlsx']]) {
       const file = reports.waitForEvent('download', { timeout: 60000 });

@@ -10,6 +10,8 @@ interface RegisterForm {
 const REGISTER_FIELDS = ['firstName', 'lastName', 'email', 'phone', 'password', 'confirmPassword'] as const;
 
 export function RegisterPage() {
+  const { hash } = useLocation();
+  const invitation = hash.startsWith('#invite=') ? hash : '';
   const { api, login } = useAuth();
   const navigate = useNavigate();
   const [error, setError] = useState<string | null>(null);
@@ -23,7 +25,7 @@ export function RegisterPage() {
     try {
       await api.post('/auth/register-tailor', values);
       await login({ email: values.email, password: values.password });
-      navigate('/onboarding', { replace: true });
+      navigate(invitation ? '/businesses' + invitation : '/onboarding', { replace: true });
     } catch (caught) {
       const problem = toProblem(caught);
       if (problem.code === 'email_taken') {
@@ -53,7 +55,7 @@ export function RegisterPage() {
         <TextField<RegisterForm> name="confirmPassword" label="Confirm password" type="password" autoComplete="new-password" register={register} errors={errors}
           options={{ validate: (value) => value === password || 'Passwords do not match' }} />
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Creating...' : 'Create account'}</button>
-        <p className="mt-3 mb-0">Already have an account? <Link to="/login">Sign in</Link></p>
+        <p className="mt-3 mb-0">Already have an account? <Link to={'/login' + invitation}>Sign in</Link></p>
       </form>
     </StyleForm>
   );
@@ -65,6 +67,7 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
   const { login } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const invitation = !tenantName && location.hash.startsWith('#invite=') ? location.hash : '';
   const [error, setError] = useState<string | null>(null);
   const { register, handleSubmit, formState: { errors, isSubmitting } } = useForm<LoginForm>();
 
@@ -73,7 +76,7 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
     try {
       const session = await login(values);
       const from = (location.state as { from?: string } | null)?.from;
-      navigate(from ?? (session.scope === 'tenant' ? '/backoffice' : '/businesses'), { replace: true });
+      navigate(invitation ? '/businesses' + invitation : from ?? (session.scope === 'tenant' ? '/backoffice' : '/businesses'), { replace: true });
     } catch (caught) {
       const problem = toProblem(caught);
       setError(problem.code === 'membership_required' ? 'This account does not have access to this business.' : problem.title);
@@ -83,6 +86,7 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
   return (
     <StyleForm>
       <h1>{tenantName ? `Sign in to ${tenantName}` : 'Welcome back'}</h1>
+      {invitation && <p>Sign in or create an account with the invited email address to review your staff invitation.</p>}
       {tenantName && <p className="text-secondary">Use the email address you registered your account with.</p>}
       <form onSubmit={onSubmit} noValidate className="mt-3">
         <ProblemAlert message={error} />
@@ -91,7 +95,8 @@ export function LoginPage({ tenantName }: { tenantName?: string }) {
         <button className="btn btn-primary" disabled={isSubmitting}>{isSubmitting ? 'Signing in...' : 'Sign in'}</button>
         <p className="auth-links">
           <Link to="/forgot-password">Forgot your password?</Link>
-          {!tenantName && <Link to="/register">Create an account</Link>}
+          <a href="/support">Get help</a>
+          {!tenantName && <Link to={'/register' + invitation}>Create an account</Link>}
         </p>
       </form>
     </StyleForm>

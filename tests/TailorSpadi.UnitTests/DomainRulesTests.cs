@@ -9,6 +9,32 @@ public sealed class DomainRulesTests
     private static readonly DateTime Now = new(2026, 10, 24, 12, 0, 0, DateTimeKind.Utc);
 
     [Fact]
+    public void DefaultRolesSeparateOperationsMoneyAndAssignedProduction()
+    {
+        var roles = StaffRole.Read("[]");
+        var manager = StaffRole.Effective(roles, new StaffEmployment { Roles = ["Manager"] });
+        Assert.Contains("RecordPayments", manager);
+        Assert.Contains("SkipStages", manager);
+        Assert.DoesNotContain("CorrectPayments", manager);
+        Assert.DoesNotContain("ViewFinancialReports", manager);
+        Assert.DoesNotContain("ViewStaff", manager);
+        var frontDesk = StaffRole.Effective(roles, new StaffEmployment { Roles = ["Receptionist"] });
+        Assert.Contains("CreateWalkIns", frontDesk);
+        Assert.Contains("ViewOrders", frontDesk);
+        Assert.DoesNotContain("ApplyDiscounts", frontDesk);
+        Assert.DoesNotContain("ReviewRequests", frontDesk);
+        var worker = StaffRole.Effective(roles, new StaffEmployment
+        {
+            Roles = ["Cutter", "Tailor/Sewer"], Restrictions = ["UpdateSewing"], Grants = ["UpdateSewing"]
+        });
+        Assert.Contains("UpdateCutting", worker);
+        Assert.Contains("ManageAssignedFittings", worker);
+        Assert.DoesNotContain("UpdateSewing", worker);
+        Assert.DoesNotContain("ViewCustomers", worker);
+        Assert.DoesNotContain("ViewBalances", worker);
+    }
+
+    [Fact]
     public void EmailNormalizationIgnoresCaseAndSurroundingSpace()
     {
         Assert.Equal(User.NormalizeEmail("Ada@Example.com"), User.NormalizeEmail("  ada@example.COM "));
@@ -123,6 +149,20 @@ public sealed class DomainRulesTests
 
         tenant.AdvanceTo(99);
         Assert.Equal(Tenant.FinalOnboardingStep, tenant.OnboardingStep);
+    }
+
+    [Fact]
+    public void StaffPermissionsCombineRolesWithGrantsAndRequirePermittedDependencies()
+    {
+        var plan = Enum.GetValues<StaffPermission>().ToHashSet();
+        plan.Remove(StaffPermission.ViewStaff);
+        var permissions = Permissions.ResolveStaff(
+            [[StaffPermission.EditOrders, StaffPermission.RecordPayments], [StaffPermission.CorrectPayments]],
+            [StaffPermission.EditCustomers, StaffPermission.RemoveStaff, StaffPermission.ViewBalances],
+            [StaffPermission.ViewBalances], plan);
+
+        Assert.True(permissions.SetEquals([StaffPermission.EditOrders, StaffPermission.ViewOrders,
+            StaffPermission.EditCustomers, StaffPermission.ViewCustomers]));
     }
 
     [Fact]

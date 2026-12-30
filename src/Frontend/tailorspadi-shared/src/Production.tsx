@@ -1,3 +1,5 @@
+import { useBusinessAccess } from './businessAccess';
+import { Link } from 'react-router-dom';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -12,6 +14,7 @@ export default function Production({ details, busy, change, report, outcomes }: 
   report: (message: string) => void; details: OrderDetails; busy: boolean; change: (input: Command) => void; outcomes: (messages: string[]) => void;
 }) {
   const { garments, items, revision, urgent, order } = details;
+  const can = useBusinessAccess();
   const { api } = useAuth();
   const client = useQueryClient();
   const outstanding = details.payments?.order.balance.outstanding;
@@ -40,9 +43,10 @@ export default function Production({ details, busy, change, report, outcomes }: 
   }}>
     <div className="order-heading">
       <h2>Production</h2>
-      <button type="button" disabled={busy || update.isPending} onClick={() => change({ action: urgent ? 'Clear urgency' : 'Mark urgent' })}>
+      {can('AssignWork') && <Link to={'/backoffice/tasks?all=1&order=' + order.id}>Assign work</Link>}
+      {can('EditOrders') && <button type="button" disabled={busy || update.isPending} onClick={() => change({ action: urgent ? 'Clear urgency' : 'Mark urgent' })}>
         {urgent ? 'Clear urgency' : 'Mark urgent'}
-      </button>
+      </button>}
     </div>
     {!available.length ? <p>No garments available for production. Check delivery or cancellation details.</p> :
       <fieldset disabled={busy || update.isPending} className="preparation">
@@ -78,7 +82,14 @@ export default function Production({ details, busy, change, report, outcomes }: 
         <label>Production stage
           <select required value={stage} onChange={e => setStage(e.target.value)}>
             <option value="">Choose stage</option>
-            {stages.filter(value => value !== 'Collected or delivered' || details.fulfillment.method === 'Pickup').map(value => <option key={value}>{value}</option>)}
+            {stages.filter(value => {
+              if (!can('SkipStages') && selected.some(index => stages.indexOf(value) > stages.indexOf(garments[index].stage) + 1)) return false;
+              if (value === 'Collected or delivered') return details.fulfillment.method === 'Pickup' && can('ConfirmHandover') && can('ViewBalances');
+              if (value === 'Ready for collection') return can('MarkReady');
+              if (value === 'Quality check') return can('QualityChecks');
+              if (value === 'Fitting') return can('ManageFittings');
+              return can('ManageProduction');
+            }).map(value => <option key={value}>{value}</option>)}
           </select>
         </label>
         {backwards && <label>Reason for moving back<textarea required name="reason" maxLength={500} /></label>}
