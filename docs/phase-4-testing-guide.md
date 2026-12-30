@@ -1,6 +1,12 @@
 # Phase 4 gap-closure tests
 
-Save a copy of the [Phase 4 Excel tracker](phase-4-test-tracker.xlsx) for each QA run. Fill in **Run**, then start with **T01** on **Cases**. Record the first result, evidence and any defect ID. Use **Retest** after a fix. **Decisions** maps all 121 decisions and 15 clarifications to cases. Use **Widths** for M01–M04.
+Save a copy of the [Phase 4 Excel tracker](phase-4-test-tracker.xlsx) for each QA run. Use the same two tabs as Phase 2.
+
+1. Fill in the yellow fields on **Run**.
+2. Open **Cases** and start with **T01**. Select the first result and record any defect in **What happened / defect**.
+3. After a fix, enter **Retest** and the build number. **Run** updates the totals automatically.
+
+For extra detail, right-click a sheet tab and choose **Unhide**. **Decisions** maps all 121 decisions and 15 clarifications to cases. **Widths** records the screen sizes for M01–M04.
 
 The workbook covers the full phase. The tables below focus on the six gaps identified during acceptance.
 
