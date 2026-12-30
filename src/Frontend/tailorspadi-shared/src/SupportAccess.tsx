@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -8,7 +9,7 @@ type Grant = {
   id: string; email: string; reason: string; requestedAtUtc: string; status: string; areas: string[];
   expiresAtUtc?: string; closedAtUtc?: string; approvedAtUtc?: string; reads: { detail: string; createdAtUtc: string }[];
 };
-const when = (instant: string) => new Date(instant).toLocaleString();
+const when = (instant: string) => new Date(instant).toLocaleString('en-GB', { timeZone: defaultTimeZone });
 
 function Lookup({ grant, url, refresh }: { grant: Grant; url: string; refresh: () => void }) {
   const { api } = useAuth();

@@ -1,3 +1,4 @@
+import { formatMoney } from 'tailorspadi-shared';
 import { Billing } from './Billing';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -48,7 +49,7 @@ export function Subscription({ compact = false }: { compact?: boolean }) {
         <h3>{plan.name}</h3>
         {plan.id === 'free' ? <p>Free</p> : plan.prices.some(p => p.enabled) ?
           plan.prices.filter(p => p.enabled).map(price => <p key={price.months}>
-            NGN {format(price.amount)} for {price.months} {price.months === 1 ? 'month' : 'months'}
+            {formatMoney(price.amount)} for {price.months} {price.months === 1 ? 'month' : 'months'}
           </p>) : <p>Pricing unavailable</p>}
         <dl>{resourceKeys.map(key => <div key={key}>
           <dt>{resources[key]}</dt><dd>{plan.limits[key] ?? 'Unlimited'}</dd>

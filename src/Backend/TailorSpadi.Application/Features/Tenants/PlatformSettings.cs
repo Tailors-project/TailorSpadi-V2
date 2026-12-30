@@ -122,7 +122,7 @@ public sealed class PlatformManagement(IAppDbContext db, ICurrentUser user, Plan
     private PlatformSettings Validate(PlatformSettings input, PlatformSettings before)
     {
         if (string.IsNullOrWhiteSpace(input.Name) || input.Name.Any(char.IsControl) || input.Name.Length > 80 || input.Country is not "Nigeria" ||
-            input.Currency is not "NGN" || string.IsNullOrEmpty(input.TimeZone) || !TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZone, out _) ||
+            input.Currency is not "NGN" || string.IsNullOrEmpty(input.TimeZone) || (input.TimeZone != "UTC" && !input.TimeZone.Contains('/')) || !TimeZoneInfo.TryFindSystemTimeZoneById(input.TimeZone, out _) ||
             input.SupportEmail == null || input.SupportEmail.Length > 0 && !MailAddress.TryCreate(input.SupportEmail, out _) ||
             input.Categories is not { Length: > 0 and <= 30 } || input.Categories.Any(c => string.IsNullOrWhiteSpace(c) || c.Length > 60) ||
             input.Formats is not { Length: > 0 and <= 3 } || input.Formats.Any(f => f is not ("Png" or "Jpeg" or "Webp")) ||

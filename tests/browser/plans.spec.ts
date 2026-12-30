@@ -33,6 +33,6 @@ test('plan configuration and business comparison before activation', async ({ pa
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('link', { name: 'Subscription', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Before launch' })).toBeVisible();
-  await expect(page.getByText('NGN 3,500 for 1 month')).toBeVisible();
+  await expect(page.getByText('₦3,500.00 for 1 month')).toBeVisible();
   await expectFitsViewport(page);
 });

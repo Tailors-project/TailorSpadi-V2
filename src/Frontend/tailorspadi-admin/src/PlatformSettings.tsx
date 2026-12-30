@@ -1,3 +1,4 @@
+import { defaultTimeZone } from 'tailorspadi-shared';
 import { useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toProblem, useAuth } from 'tailorspadi-shared';
@@ -64,6 +65,9 @@ export function PlatformSettings() {
           formats: form.getAll('formats'), logo: await image(form, 'logo', settings.logo),
           favicon: await image(form, 'favicon', settings.favicon),
         };
+        if (form.get('timeZone') !== settings.timeZone && !window.confirm(
+          'Change the time zone for all businesses? Monthly resets and displayed times will follow the new zone.'
+        )) return;
         await api.put(path, { revision, confirm: true, settings: update });
       }
       await refetch();
@@ -121,7 +125,7 @@ export function PlatformSettings() {
     </form>
     {message && <p role="status">{message}</p>}
     <h3 className="mt-4">Commercial activation</h3>
-    {data.activatedAtUtc ? <p>Active since {new Date(data.activatedAtUtc).toLocaleString()}</p> :
+    {data.activatedAtUtc ? <p>Active since {new Date(data.activatedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</p> :
       <form onSubmit={e => submit(e, true)}>
         <p>Priced plans · {priced.join(', ') || 'None'}</p>
         <p>{bank ? [bank.bank, bank.name, bank.number].join(' · ') : 'Set an active primary bank account first.'}</p>

@@ -8,7 +8,7 @@ import Dashboard from './Dashboard';
 const get = vi.hoisted(() => vi.fn());
 vi.mock('tailorspadi-shared', () => ({
   useAuth: () => ({ api: { get } }), useBusinessAccess: () => () => true,
-  useAccessKey: () => 'owner', shopToday: () => '2026-01-01', price: String, dateLabel: String,
+  useAccessKey: () => 'owner', shopToday: () => '2026-01-01', price: String, dateLabel: String, formatBusinessTime: String,
   toProblem: (error: unknown) => error,
 }));
 afterEach(() => { cleanup(); sessionStorage.clear(); vi.resetAllMocks(); });

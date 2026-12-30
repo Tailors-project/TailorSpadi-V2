@@ -1,3 +1,4 @@
+import { formatMoney } from 'tailorspadi-shared';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -152,7 +153,7 @@ export default function WalkInOrder() {
           </button>
           <div className="order-panel">
             {choice.fields}
-            <strong>Total · ₦{items.reduce((total, item) => total + Number(item.price) * item.quantity, 0).toLocaleString('en-NG', { maximumFractionDigits: 2 })}</strong>
+            <strong>Total · {formatMoney(items.reduce((total, item) => total + Number(item.price) * item.quantity, 0))}</strong>
             <p>Walk-in orders are accepted immediately.</p>
             {create.isError && <p role="alert">{toProblem(create.error).title}</p>}
             <button className="studio-primary" disabled={!choice.ready || !selected}>{create.isPending ? 'Creating...' : 'Create order'}</button>

@@ -1,8 +1,9 @@
+import { configureTimeZone } from './regional';
 import { useEffect, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 type Platform = {
-  name: string; logo: string; favicon: string; contact: string; registration: boolean;
+  timeZone: string; name: string; logo: string; favicon: string; contact: string; registration: boolean;
   uploadKb: number; formats: string[]; categories: string[]; supportEmail: string; supportPhone: string; maintenance: boolean;
   announcement: string; terms: string; privacy: string;
 };
@@ -13,7 +14,9 @@ export function usePlatform() {
     queryFn: async ({ signal }): Promise<Platform> => {
       const response = await fetch('/api/platform/settings', { signal });
       if (!response.ok) throw new Error('Settings unavailable');
-      return response.json();
+      const platform: Platform = await response.json();
+      if (platform.timeZone) configureTimeZone(platform.timeZone);
+      return platform;
     },
   }).data;
 }

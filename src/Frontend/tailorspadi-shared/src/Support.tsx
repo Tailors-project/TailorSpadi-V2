@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useState, type FormEvent } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
@@ -19,7 +20,7 @@ export function Conversation({ thread }: { thread: Thread }) {
     <p>{thread.reference} · {thread.category} · {thread.status}</p>
     <p>{thread.contact} · {thread.email} {thread.business}</p>
     {thread.messages.map((message, index) => <article key={index}>
-      <strong>{message.sender}</strong> <small>{new Date(message.atUtc).toLocaleString()}</small>
+      <strong>{message.sender}</strong> <small>{new Date(message.atUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</small>
       <p className="support-message">{message.text}</p>
     </article>)}
     {thread.screenshots.map((image, index) =>

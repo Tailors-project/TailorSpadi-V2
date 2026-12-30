@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useBusinessAccess } from './businessAccess';
 import { createPortal } from 'react-dom';
 import { useEffect, useState } from 'react';
@@ -142,8 +143,8 @@ export default function Payments({ details, account, management, report }: {
       {history.map((row, index) => <div key={row.id}>
         <small className="d-block">Entry {index + 1}{row.corrects && ' · Corrects entry ' + (history.findIndex(entry => entry.id === row.corrects) + 1)}</small>
         <strong>{row.amount < 0 ? 'Reversal' : row.corrects ? 'Correction' : 'Received'} · {price(row.amount)}</strong>
-        <p>{new Date(row.recordedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}{row.method && ' · ' + row.method}</p>
-        {row.corrects && row.amount >= 0 && <p>Originally received {new Date(row.receivedAtUtc).toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })}</p>}
+        <p>{new Date(row.recordedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}{row.method && ' · ' + row.method}</p>
+        {row.corrects && row.amount >= 0 && <p>Originally received {new Date(row.receivedAtUtc).toLocaleDateString('en-GB', { timeZone: defaultTimeZone })}</p>}
         {row.note && <p>Private note · {row.note}</p>}
         {row.reason && row.amount >= 0 && <p>Reason · {row.reason}</p>}
         {management && can('PrintReceipts') && row.amount > 0 && !history.some(entry => entry.corrects === row.id) &&
@@ -156,7 +157,7 @@ export default function Payments({ details, account, management, report }: {
       <h2>Payment receipt · {receipt.number}</h2>
       <p>{receipt.customer} · {receipt.alterationId ? 'Alteration' : 'Order'}</p>
       <strong>Received {price(receipt.amount)}</strong>
-      <p>{new Date(receipt.receivedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })} WAT {receipt.method}</p>
+      <p>{new Date(receipt.receivedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })} {defaultTimeZone} {receipt.method}</p>
       <p>Receipt reference {receipt.id}</p>
     </article>, document.body)}
   </div>;

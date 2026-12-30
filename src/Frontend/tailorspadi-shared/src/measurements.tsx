@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useQuery } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
 
@@ -81,7 +82,7 @@ export function History({ versions, unit }: { versions?: Version[]; unit: Unit }
   if (!versions?.length) return null;
   return <details><summary>Previous measurements ({versions.length})</summary>
     {versions.map((version, index) => <div key={index}>
-      <strong>{version.confirmedAtUtc ? new Date(version.confirmedAtUtc).toLocaleDateString('en-GB') : 'Earlier record'}</strong>
+      <strong>{version.confirmedAtUtc ? new Date(version.confirmedAtUtc).toLocaleDateString('en-GB', { timeZone: defaultTimeZone }) : 'Earlier record'}</strong>
       {Object.entries(version.values).map(([field, value]) =>
         <p key={field}>{field} · {convertLength(value, version.unit, unit)} {unit}</p>)}
     </div>)}

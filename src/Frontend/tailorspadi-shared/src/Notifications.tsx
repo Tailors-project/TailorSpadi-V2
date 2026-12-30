@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useEffect } from 'react';
 import { Link, NavLink, useSearchParams } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -11,7 +12,7 @@ interface Inbox {
   items: { id: string; message: string; path: string; readAtUtc: string | null; createdAtUtc: string }[];
 }
 
-const time = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos' });
+const time = () => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: defaultTimeZone });
 
 export function useShopEvents(listen: boolean, access = false) {
   const { session, accessToken } = useAuth();
@@ -125,7 +126,7 @@ export function Notifications({ management = false }: { management?: boolean }) 
         const mark = () => { if (!item.readAtUtc) update.mutate({ id: item.id }); };
         return <article className="order-panel" key={item.id}>
           <div className="order-heading">
-            <time dateTime={item.createdAtUtc}>{time.format(new Date(item.createdAtUtc))} WAT</time>
+            <time dateTime={item.createdAtUtc}>{time().format(new Date(item.createdAtUtc))} {defaultTimeZone}</time>
             {!item.readAtUtc && <span className="order-status">Unread</span>}
           </div>
           <div className="order-heading">

@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useAccessKey } from './businessAccess';
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -110,7 +111,7 @@ function Preview({ records, images, management, orderId, unavailable }: {
           <input type="radio" name={'version-' + i} checked={selected[i]?.version === v.version}
             onChange={() => setVersions({ ...versions, [i]: v.version })} />
           <span>V{v.version} · {v.superseded ? 'Superseded' : 'Current'} · {v.action}
-            <br /><small>{v.by} · {new Date(v.atUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</small>
+            <br /><small>{v.by} · {new Date(v.atUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</small>
             {v.actor && <small className="d-block">Account {v.actor}</small>}
           </span>
         </label>)}

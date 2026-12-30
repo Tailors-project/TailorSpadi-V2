@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
@@ -211,7 +212,7 @@ function DesignRecord({ details, management, root, report }: { report: (message:
         {offer.requiredMeasurements.length > 0 && <p>Required measurements · {offer.requiredMeasurements.join(', ')}</p>}
         {offer.notes && <p>{offer.notes}</p>}
         <p>{quote.accepted != null ? (quote.accepted ? 'Quote accepted' : 'Quote declined') :
-          latest !== quote ? 'Superseded' : 'Expires ' + new Date(quote.expiresAtUtc).toLocaleString('en-GB')}</p>
+          latest !== quote ? 'Superseded' : 'Expires ' + new Date(quote.expiresAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</p>
         {!management && latest === quote && request.status === 'Quoted' && <div className="order-heading">
           {choice.fields}
           <button className="solid-action" disabled={action.isPending || !choice.ready} onClick={() => {

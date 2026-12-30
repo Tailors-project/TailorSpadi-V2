@@ -1,3 +1,4 @@
+import { defaultTimeZone } from 'tailorspadi-shared';
 import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -117,7 +118,7 @@ export default function Membership({ invite, unavailable }: { invite: string; un
       {member.offer && <div role="status" className="card p-3 d-grid gap-2">
         <h3>Employment offer</h3>
         <strong>{member.offer.employmentType} · {member.offer.roles.join(', ')}</strong>
-        <p>Accept to start today, {new Date().toLocaleDateString('en-GB', { timeZone: 'Africa/Lagos' })}. Declining or letting the offer expire ends your membership.</p>
+        <p>Accept to start today, {new Date().toLocaleDateString('en-GB', { timeZone: defaultTimeZone })}. Declining or letting the offer expire ends your membership.</p>
         <p>Expires {formatBusinessTime(member.offer.expiresAtUtc)}</p>
         <button className="btn btn-success" disabled={action.isPending} onClick={() => action.mutate({ name: 'offer/accept' })}>Accept employment</button>
         <button className="btn btn-outline-danger" disabled={action.isPending} onClick={() => {

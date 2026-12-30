@@ -1,3 +1,4 @@
+import { defaultTimeZone, formatMoney } from './regional';
 import { useState, type ReactNode } from 'react';
 import type { Plan } from './plans';
 
@@ -16,9 +17,9 @@ export type BillingInfo = {
 };
 
 export const billingDate = (value: string) => new Date(value).toLocaleString('en-GB', {
-  dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Lagos',
-}) + ' WAT';
-export const naira = (amount: number) => 'NGN ' + amount.toLocaleString('en-NG', { minimumFractionDigits: 2 });
+  dateStyle: 'medium', timeStyle: 'short', timeZone: defaultTimeZone,
+}) + ' ' + defaultTimeZone;
+export const naira = (amount: number) => formatMoney(amount);
 
 export function PeriodSummary({ data }: { data: BillingInfo }) {
   const { current, pending, days, upcoming } = data;

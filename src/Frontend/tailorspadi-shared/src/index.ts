@@ -20,6 +20,7 @@ export { StyleForm } from './StyleForm';
 export { brandTextColor } from './branding';
 export { BusinessControls, RestrictionNotice } from './BusinessControls';
 export { PersonalProfile, PhotoPicker, usePersonalProfile } from './PersonalProfile';
+export { defaultTimeZone, formatBusinessTime, formatCalendarDate, formatMoney } from './regional';
 export { PlatformGate, usePlatform } from './Platform';
 export { NigerianLocationFields } from './NigerianLocationFields';
 export { DesignPhotos } from './DesignPhotos';

@@ -1,3 +1,4 @@
+import { defaultTimeZone, formatMoney } from './regional';
 import { useBusinessAccess, useAccessKey } from './businessAccess';
 import { convertLength, fabricLabel, useMeasurementSettings, type Unit } from './measurements';
 import { FulfillmentSettings } from './FulfillmentOptions';
@@ -77,13 +78,13 @@ export interface OrderDetails {
   declineReason: string | null;
 }
 
-const day = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: 'Africa/Lagos' });
-export const dateLabel = (value: string) => day.format(new Date(value));
-export const price = (value: number) => value.toLocaleString('en-NG', { style: 'currency', currency: 'NGN', minimumFractionDigits: 0, maximumFractionDigits: 2 });
+const day = () => new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeZone: defaultTimeZone });
+export const dateLabel = (value: string) => day().format(new Date(value));
+export const price = (amount: number) => formatMoney(amount);
 const statusLabel = { Pending: 'Pending approval', Accepted: 'Accepted', Declined: 'Declined', Cancelled: 'Cancelled' };
 
 export function shopToday() {
-  return new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Lagos' }).format(new Date());
+  return new Intl.DateTimeFormat('sv-SE', { timeZone: defaultTimeZone }).format(new Date());
 }
 
 function suggestedDate(days: number | null) {
@@ -248,7 +249,7 @@ function OrderRecord({ details, management }: { details: OrderDetails; managemen
                 <Suspense fallback={<p>Loading references…</p>}><DesignPhotos photos={item.photos} /></Suspense>}
               <p>For {current.wearer} · {fabricLabel(current.fabricProvider)}</p>
               {item.fabricPrice != null && <p>Sewing {price(item.price - item.fabricPrice)} · Fabric {price(item.fabricPrice)}</p>}
-              {current.receivedAtUtc ? <p>Fabric received · {new Date(current.receivedAtUtc).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' })}</p>
+              {current.receivedAtUtc ? <p>Fabric received · {new Date(current.receivedAtUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone })}</p>
                 : active && current.fabricProvider === 'customer' && <p>Awaiting customer fabric</p>}
               {current.measurementGuide && <p>{current.measurementGuide}</p>}
               {Object.entries(current.measurements).map(([key, value]) =>

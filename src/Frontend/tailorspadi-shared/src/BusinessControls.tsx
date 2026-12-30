@@ -1,3 +1,4 @@
+import { defaultTimeZone, formatMoney } from './regional';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useAuth } from './AuthProvider';
@@ -12,7 +13,7 @@ type Controls = Restriction & {
 
 function Reason({ data }: { data: Restriction }) {
   return <p>{data.suspensionCategory} · {data.suspensionReason}<br />
-    {data.suspensionEndsUtc ? 'Ends ' + new Date(data.suspensionEndsUtc).toLocaleString() : 'No end date set'}</p>;
+    {data.suspensionEndsUtc ? 'Ends ' + new Date(data.suspensionEndsUtc).toLocaleString('en-GB', { timeZone: defaultTimeZone }) : 'No end date set'}</p>;
 }
 
 export function RestrictionNotice() {
@@ -49,7 +50,7 @@ export function BusinessControls({ id }: { id?: string }) {
     <p>{data.businessName} · {data.status}</p>
     {data.status === 'Suspended' && <Reason data={data} />}
     {data.closureRequestedUtc && <p>Closure requested on {new Date(data.closureRequestedUtc).toLocaleDateString()}. Awaiting Super Admin review.</p>}
-    {due && <p>Pending orders: {due.pending} · Unfinished work: {due.unfinished} · Outstanding balance: NGN {due.balance.toLocaleString()}</p>}
+    {due && <p>Pending orders: {due.pending} · Unfinished work: {due.unfinished} · Outstanding balance: {formatMoney(due.balance)}</p>}
     {message && <p role="status">{message}</p>}
     {data.status !== 'Deactivated' && actions.map(action =>
       <details className="my-3" key={data.version + action}>

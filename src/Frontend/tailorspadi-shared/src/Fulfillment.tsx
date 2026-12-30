@@ -1,3 +1,4 @@
+import { defaultTimeZone } from './regional';
 import { useBusinessAccess } from './businessAccess';
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
@@ -34,7 +35,7 @@ export interface FulfillmentState {
 }
 
 type Send = (action: string, body?: object) => void;
-const local = (date: string) => new Date(date).toLocaleString('en-GB', { timeZone: 'Africa/Lagos' });
+const local = (date: string) => new Date(date).toLocaleString('en-GB', { timeZone: defaultTimeZone });
 
 export default function Fulfillment({ details, management, report }: {
   details: OrderDetails; management: boolean; report: (message: string) => void;

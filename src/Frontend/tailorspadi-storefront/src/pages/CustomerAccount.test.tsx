@@ -10,6 +10,7 @@ import { MeasurementEditor, measurementPath } from './Measurements';
 const api = vi.hoisted(() => ({ get: vi.fn(), put: vi.fn(), delete: vi.fn() }));
 vi.mock('tailorspadi-shared', async (load) => ({
   ...(await load<typeof import('tailorspadi-shared')>()),
+  PersonalProfile: () => null,
   useAuth: () => ({ api, session: { user: { id: 'shopper' } } }),
 }));
 
