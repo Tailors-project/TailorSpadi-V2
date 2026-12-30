@@ -1,5 +1,9 @@
 # Phase 4 gap-closure tests
 
+Save a copy of the [Phase 4 Excel tracker](phase-4-test-tracker.xlsx) for each QA run. Fill in **Run**, then start with **T01** on **Cases**. Record the first result, evidence and any defect ID. Use **Retest** after a fix. **Decisions** maps all 121 decisions and 15 clarifications to cases. Use **Widths** for M01–M04.
+
+The workbook covers the full phase. The tables below focus on the six gaps identified during acceptance.
+
 Use a disposable test environment. Use separate browsers or private sessions for Super Admin, the business owner, an employee, a learner and a customer. Use Mailpit for email. Record the build, role, viewport, result and any failing step. Repeat the customer and business screens at 360 px and desktop width. Check that controls fit, keyboard focus is visible and the page does not scroll sideways.
 
 ## Before activating commercial plans
