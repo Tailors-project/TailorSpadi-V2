@@ -10,16 +10,16 @@ namespace TailorSpadi.Infrastructure.Storage;
 /// Accepts only content that really decodes as PNG, JPEG or WebP within the pixel budget, then re-encodes it
 /// for the intended display size. Re-encoding drops metadata and trailing content.
 /// </summary>
-public sealed class SkiaImageProcessor(IOptions<StorageOptions> options) : IImageProcessor
+public sealed class SkiaImageProcessor(IOptions<StorageOptions> options, Application.Features.Tenants.PlatformPolicy? policy = null) : IImageProcessor
 {
     public ProcessedImage ProcessLogo(byte[] content) =>
         Process(content, options.Value.LogoMaxEdge, SKEncodedImageFormat.Png, 100, "image/png", ".png");
 
     public ProcessedImage ProcessGarmentPhoto(byte[] content) =>
-        Process(content, options.Value.GarmentPhotoMaxEdge, SKEncodedImageFormat.Webp, 86, "image/webp", ".webp");
+        Process(content, options.Value.GarmentPhotoMaxEdge, SKEncodedImageFormat.Webp, policy?.Settings.Quality ?? 86, "image/webp", ".webp");
 
     public ProcessedImage ProcessFabricPhoto(byte[] content) =>
-        Process(content, 480, SKEncodedImageFormat.Webp, 80, "image/webp", ".webp");
+        Process(content, 480, SKEncodedImageFormat.Webp, Math.Min(80, policy?.Settings.Quality ?? 80), "image/webp", ".webp");
 
     private ProcessedImage Process(byte[] content, int maxEdge, SKEncodedImageFormat format, int quality, string contentType, string extension)
     {
@@ -30,12 +30,12 @@ public sealed class SkiaImageProcessor(IOptions<StorageOptions> options) : IImag
             throw new InvalidImageException("The file is empty.");
         }
 
-        if (content.Length > limits.MaxLogoBytes)
+        if (content.Length > limits.MaxLogoBytes || content.Length > policy?.Settings.UploadKb * 1024)
         {
             throw new InvalidImageException("The image is too large.");
         }
 
-        if (ImageSniffer.Detect(content) is null)
+        if (ImageSniffer.Detect(content) is not { } detected || policy?.Settings.Formats.Contains(detected.ToString()) == false)
         {
             throw new InvalidImageException("Upload a PNG, JPEG or WebP image.");
         }

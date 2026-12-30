@@ -16,10 +16,8 @@ public sealed record PublicReply(string Token, string? Message = null);
 public sealed record SupportMessage(string Sender, string Text, DateTime AtUtc);
 
 public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeProvider clock, ITokenService tokens,
-    IEmailSender mail, IPublicUrlBuilder urls, IImageProcessor images)
+    IEmailSender mail, IPublicUrlBuilder urls, IImageProcessor images, Tenants.PlatformPolicy policy)
 {
-    private static readonly string[] Categories = ["Account and login", "Orders and production", "Subscription and billing",
-        "Technical issues", "Feature suggestions", "Other"];
     private static readonly string[] States = ["Open", "In Progress", "Awaiting Response", "Resolved", "Closed"];
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
 
@@ -41,11 +39,11 @@ public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeP
         ticket.Revision = Guid.NewGuid();
     }
 
-    private static string Category(string value) => Categories.Contains(value) ? value : throw Invalid("Choose a support category.");
+    private string Category(string value) => policy.Settings.Categories.Contains(value) ? value : throw Invalid("Choose a support category.");
 
     public async Task<object> Open(NewTicket input, CancellationToken ct)
     {
-        Guid shop = access.OwnerShop();
+        Guid shop = await access.TicketShop(ct);
         var tenant = await db.Tenants.Where(t => t.Id == shop && t.CreatedByUserId == access.Actor)
             .Select(t => t.BusinessName).SingleAsync(ct);
         var owner = await db.Users.SingleAsync(u => u.Id == access.Actor, ct);
@@ -84,7 +82,7 @@ public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeP
             await access.RequireAdmin(ct);
             return shop.HasValue ? tickets.Where(t => t.TenantId == shop) : tickets;
         }
-        Guid tenant = access.OwnerShop();
+        Guid tenant = await access.TicketShop(ct);
         return tickets.Where(t => t.TenantId == tenant);
     }
 
@@ -145,9 +143,9 @@ public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeP
         string? link = null;
         if (access.Admin && ticket.TenantId is Guid shop)
         {
-            var tenant = await db.Tenants.Where(t => t.Id == shop).Select(t => new { t.Subdomain, t.CreatedByUserId }).SingleAsync(ct);
+            var tenant = await db.Tenants.Where(t => t.Id == shop).Select(t => new { t.Subdomain, t.CreatedByUserId, t.Status }).SingleAsync(ct);
             access.NotifyOwner(shop, tenant.CreatedByUserId, $"Support request {ticket.Reference} was updated.");
-            link = urls.Tenant(tenant.Subdomain!, "/backoffice/support");
+            link = tenant.Status == Domain.Tenancy.TenantStatus.Active ? urls.Tenant(tenant.Subdomain!, "/backoffice/support") : urls.Platform("/businesses");
         }
         else if (access.Admin)
         {
@@ -198,7 +196,7 @@ public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeP
         string link = IssueLink(ticket);
         db.SupportTickets.Add(ticket);
         await db.SaveChangesAsync(ct);
-        await Send(email, "Verify your TailorSpadi support request",
+        await Send(email, $"Verify your {policy.Settings.Name} support request",
             "Confirm your email within 24 hours to send your request. Ignore this message if you did not request help.",
             link, "Verify email", ct);
     }
@@ -247,7 +245,7 @@ public sealed class SupportTickets(IAppDbContext db, SupportAccess access, TimeP
         string html = $"""
             <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
             <body style="font:16px/1.6 Arial,sans-serif;color:#164a41"><main style="max-width:540px;margin:auto;padding:24px">
-            <strong>TailorSpadi</strong><h1>{subject}</h1><p style="white-space:pre-wrap">{WebUtility.HtmlEncode(text)}</p>
+            {BusinessMail.Header(policy)}<h1>{WebUtility.HtmlEncode(subject)}</h1><p style="white-space:pre-wrap">{WebUtility.HtmlEncode(text)}</p>
             <p><a style="display:inline-block;background:#164a41;color:white;padding:12px 18px" href="{WebUtility.HtmlEncode(link)}">{action}</a></p>
             <p>For your privacy, do not forward this link.</p></main></body></html>
             """;

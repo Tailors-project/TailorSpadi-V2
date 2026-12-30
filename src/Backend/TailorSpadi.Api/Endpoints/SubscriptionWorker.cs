@@ -1,4 +1,5 @@
 using TailorSpadi.Application.Features.Subscriptions;
+using TailorSpadi.Application.Features.Tenants;
 
 namespace TailorSpadi.Api.Endpoints;
 
@@ -12,6 +13,7 @@ public sealed class SubscriptionWorker(IServiceScopeFactory scopes, ILogger<Subs
             try
             {
                 await using var scope = scopes.CreateAsyncScope();
+                await scope.ServiceProvider.GetRequiredService<BusinessControls>().ReactivateDue(stoppingToken);
                 await scope.ServiceProvider.GetRequiredService<SubscriptionLifecycle>().ProcessDue(stoppingToken);
             }
             catch (Exception ex) when (!stoppingToken.IsCancellationRequested)

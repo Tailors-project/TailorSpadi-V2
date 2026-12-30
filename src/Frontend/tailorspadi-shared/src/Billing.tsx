@@ -11,7 +11,7 @@ export type Period = { id: string; kind: string; terms: Plan; start: string; end
 export type BillingInfo = {
   active: boolean; owner: boolean; businessName: string; revision: string; catalogRevision: number;
   current?: Period; upcoming: Period[]; schedule?: { planId: string; atUtc: string }; graceUntil?: string;
-  days: number; pending?: string; trialAvailable: boolean; accounts: Bank[]; history: Transfer[];
+  days: number; pending?: string; trialAvailable: boolean; paymentInstructions?: string; accounts: Bank[]; history: Transfer[];
   offers: { kind: string; planId: string; months: number; amount: number }[];
 };
 

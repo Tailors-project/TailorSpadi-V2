@@ -1,3 +1,4 @@
+import { PlatformGate } from 'tailorspadi-shared';
 import { Link, Navigate, Route, Routes, useLocation, useMatch } from 'react-router-dom';
 import {
   AuthProvider, RedirectIfAuthenticated, RequireAuth, TenantGate, TenantProvider, isPlatformHost, useTenant,
@@ -77,7 +78,7 @@ function TenantShell() {
 export function App() {
   const platform = isPlatformHost(window.location.hostname);
   return (
-    <AuthProvider paths={PATHS}>
+    <PlatformGate><AuthProvider paths={PATHS}>
       {platform ? <>
       <header className="site-header py-3">
         <nav className="container" aria-label="Business navigation">
@@ -88,6 +89,6 @@ export function App() {
         <PlatformRoutes />
       </main>
       </> : <TenantProvider><TenantGate><TenantShell /></TenantGate></TenantProvider>}
-    </AuthProvider>
+    </AuthProvider></PlatformGate>
   );
 }

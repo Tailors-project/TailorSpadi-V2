@@ -1,7 +1,8 @@
 import { Subscriptions } from './Subscriptions';
 import { Plans } from './Plans';
 import { Accounts, AcceptInvitation } from './Accounts';
-import { BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
+import { PlatformSettings } from './PlatformSettings';
+import { Audit, BusinessProfile, Dashboard, Directory, type Overview } from './Directory';
 import { PlatformCategories } from './PlatformCategories';
 import { GalleryManager } from './GalleryManager';
 import { StyleForm, Support } from 'tailorspadi-shared';
@@ -65,10 +66,12 @@ function AdminPage() {
     {summary.error ? <ProblemAlert message={toProblem(summary.error).title} /> : !data ? <p>Loading administration...</p> : <>
       <nav className="admin-fields" aria-label="Management">
         <Link to="/admin">Dashboard</Link>
+        <Link to="/admin/audit">Audit history</Link>
         <Link to="/admin/businesses">Business directory</Link>
         {managePlans && <Link to="/admin/subscriptions">Subscription payments</Link>}
         {managePlans && <Link to="/admin/plans">Subscription plans</Link>}
         {data.support && <Link to="/admin/support">Support requests ({data.support.pending})</Link>}
+        {superAdmin && <Link to="/admin/settings">Platform settings</Link>}
         {superAdmin && <>
           <Link to="/admin/accounts">Administrators</Link>
           <Link to="/admin/categories">Manage style categories</Link>
@@ -78,7 +81,9 @@ function AdminPage() {
       <Routes>
         <Route index element={<Dashboard data={data} />} />
         <Route path="businesses" element={<Directory />} />
-        <Route path="businesses/:id" element={<BusinessProfile support={!!data.support} billing={managePlans} />} />
+        {superAdmin && <Route path="settings" element={<PlatformSettings />} />}
+        <Route path="audit" element={<Audit role={data.role} />} />
+        <Route path="businesses/:id" element={<BusinessProfile superAdmin={superAdmin} controls={superAdmin || data.role === 'Operations'} support={!!data.support} billing={managePlans} />} />
         {managePlans && <Route path="subscriptions" element={<Subscriptions />} />}
         {managePlans && <Route path="plans" element={<Plans />} />}
         {data.support && <Route path="support" element={<Support admin />} />}

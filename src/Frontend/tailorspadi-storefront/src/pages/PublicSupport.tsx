@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import { useMutation } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
-import { categories, Conversation, toProblem, type Thread } from 'tailorspadi-shared';
+import { usePlatform, categories, Conversation, toProblem, type Thread } from 'tailorspadi-shared';
 import { apiClient } from '../api/client';
 
 export function PublicSupport() {
+  const platform = usePlatform();
   const { hash } = useLocation();
   const token = new URLSearchParams(hash.slice(1)).get('token');
   const submit = useMutation({
@@ -53,7 +54,7 @@ export function PublicSupport() {
           <label>Full name<input name="name" required autoComplete="name" maxLength={100} /></label>
           <label>Email address<input name="email" required type="email" autoComplete="email" maxLength={254} /></label>
           <label>Business name or shop address (optional)<input name="business" maxLength={180} /></label>
-          <label>Category<select name="category">{categories.map(category => <option key={category}>{category}</option>)}</select></label>
+          <label>Category<select name="category">{(platform?.categories ?? categories).map(category => <option key={category}>{category}</option>)}</select></label>
           <label>Description<textarea name="description" required maxLength={4000} /></label>
           {submit.error && <p role="alert">{toProblem(submit.error).title}</p>}
           <button disabled={submit.isPending}>Send verification email</button>

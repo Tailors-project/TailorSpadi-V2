@@ -11,7 +11,7 @@ public sealed class Notification : ITenantOwned
     public bool Management { get; init; }
     public string EventKey { get; init; } = "";
     public string Message { get; init; } = "";
-    public string Path { get; init; } = "";
+    public string Path { get; set; } = "";
     public DateTime CreatedAtUtc { get; init; }
     public DateTime? ReadAtUtc { get; set; }
     public DateTime? BroadcastAtUtc { get; set; }

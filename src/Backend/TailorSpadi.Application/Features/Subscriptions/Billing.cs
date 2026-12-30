@@ -16,7 +16,7 @@ public sealed record BankChange(int Revision, BankAccount Account);
 public sealed record Offer(string Kind, string PlanId, int Months, decimal Amount, decimal Price);
 
 public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess access, PlanManagement plans,
-    SubscriptionLifecycle lifecycle, IImageProcessor images, BusinessTime time, TimeProvider clock)
+    SubscriptionLifecycle lifecycle, IImageProcessor images, BusinessTime time, TimeProvider clock, Tenants.PlatformPolicy policy)
 {
     private DateTime Now => clock.GetUtcNow().UtcDateTime;
     private static ProblemException Invalid(string text) => ProblemException.BadRequest("billing_input", text);
@@ -174,7 +174,7 @@ public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess 
         bool owner = !admin && user.Role == TenantRole.TenantOwner;
         return new
         {
-            active = true, owner, state.Revision, CatalogRevision = catalog.Revision, current, state.Schedule,
+            active = true, owner, policy.Settings.PaymentInstructions, state.Revision, CatalogRevision = catalog.Revision, current, state.Schedule,
             state.Pending, GraceUntil = current?.End.AddDays(3) == state.GraceUntil ? state.GraceUntil : null,
             Upcoming = state.Upcoming(now), shop.BusinessName,
             Days = current == null ? 0 : Math.Max(0, (int)Math.Ceiling((current.End - now).TotalDays)),

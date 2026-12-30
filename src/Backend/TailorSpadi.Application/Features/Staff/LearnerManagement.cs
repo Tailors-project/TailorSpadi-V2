@@ -146,6 +146,10 @@ public sealed class LearnerManagement(IAppDbContext db, StaffAccess staff, Comme
         }
         else if (decision == "accept")
         {
+            if (shop.Status != TailorSpadi.Domain.Tenancy.TenantStatus.Active)
+            {
+                throw ProblemException.Conflict("unavailable", "The business is currently unavailable.");
+            }
             if (!StaffRole.Valid(offer.Roles, offer.EmploymentType, StaffRole.Read(shop.StaffRolesJson)))
             {
                 throw ProblemException.Conflict("roles", "The offered roles are unavailable. Contact the business owner.");

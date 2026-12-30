@@ -12,6 +12,40 @@ public sealed record DirectoryFilter(string? Search, string? Status, string? Cou
 
 public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimeProvider clock, BusinessTime time, IFileStorage files)
 {
+    public async Task<object> Audit(string? search, string? category, int page, CancellationToken ct)
+    {
+        var role = await Role(ct);
+        if (page is < 1 or > 100000 || search?.Length > 100)
+        {
+            throw ProblemException.BadRequest("audit_filter", "Check the search and page.");
+        }
+        bool subscriptions = role is AdminRole.Super or AdminRole.Subscription;
+        bool operations = role is AdminRole.Super or AdminRole.Operations;
+        bool support = role is AdminRole.Super or AdminRole.Support;
+        var rows = db.AuditLog.AsNoTracking().Where(a =>
+            (operations && a.Action.StartsWith("tenant.")) ||
+            (subscriptions && a.Action.StartsWith("subscription.")) ||
+            (support && a.Action.StartsWith("support.")) ||
+            (role == AdminRole.Super && a.Action.StartsWith("admin.")));
+        if (!string.IsNullOrWhiteSpace(category))
+        {
+            rows = rows.Where(a => a.Action.StartsWith(category + "."));
+        }
+        var query = from row in rows
+                    join shop in db.Tenants on row.TenantId equals shop.Id into shops
+                    from business in shops.DefaultIfEmpty()
+                    select new { row.Id, row.Action, row.CreatedAtUtc, row.RecordId, row.TenantId,
+                        Business = business == null ? null : business.BusinessName, Actor = row.UserId };
+        if (search?.Trim().ToLowerInvariant() is { Length: > 0 } term)
+        {
+            Guid.TryParse(term, out var id);
+            query = query.Where(a => a.Action.ToLower().Contains(term) || a.Actor == id || a.RecordId == id ||
+                a.TenantId == id || a.Business != null && a.Business.ToLower().Contains(term));
+        }
+        return await query.OrderByDescending(a => a.CreatedAtUtc).ThenByDescending(a => a.Id)
+            .Skip((page - 1) * 25).Take(26).ToListAsync(ct);
+    }
+
     private async Task<AdminRole> Role(CancellationToken ct)
     {
         if (caller.Scope == AuthScope.Admin && await db.Users.Where(user => user.Id == caller.Id &&
@@ -95,13 +129,17 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
         {
             return null;
         }
-        var records = db.Tenants.Where(t => t.SubscriptionJson != null).Select(t => t.SubscriptionJson);
+        var records = db.Tenants.Where(t => t.SubscriptionJson != null).Select(t => new { t.Status, t.SubscriptionJson });
         int paid = 0, trials = 0, expiring = 0, expired = 0;
         var reversed = new List<Guid>();
-        await foreach (var json in records.AsAsyncEnumerable().WithCancellation(ct))
+        await foreach (var record in records.AsAsyncEnumerable().WithCancellation(ct))
         {
-            var state = Subscription.Read(json);
+            var state = Subscription.Read(record.SubscriptionJson);
             reversed.AddRange(state.Reversals.Select(r => r.PaymentId));
+            if (record.Status == TenantStatus.Deactivated)
+            {
+                continue;
+            }
             var period = state.Current(now);
             if (period == null)
             {
@@ -194,7 +232,7 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
         }
         int page = Math.Clamp(filter.Page ?? 1, 1, 1000000);
         var rows = await query.OrderByDescending(x => x.shop.CreatedAtUtc).ThenBy(x => x.shop.Id)
-            .Skip((page - 1) * 20).Take(20).Select(x => new { x.shop.Id, x.shop.BusinessName,
+            .Skip((page - 1) * 20).Take(20).Select(x => new { x.shop.Id, x.shop.BusinessName, x.shop.ClosureRequestedUtc,
                 Owner = x.owner.FirstName + " " + x.owner.LastName, x.shop.Subdomain, x.shop.CreatedAtUtc,
                 Status = x.shop.Status.ToString(), x.shop.State, x.shop.Country }).ToListAsync(ct);
         return new { rows, page, Plans = available.Select(p => new { p.Id, p.Name }), Total = await query.CountAsync(ct) };
@@ -212,7 +250,7 @@ public sealed class AdminDirectory(IAppDbContext db, ICurrentUser caller, TimePr
             .SingleOrDefaultAsync(ct) ?? throw ProblemException.NotFound("business", "Business not found.");
         // Never surface tenant audit details, which may include private customer and payment information.
         var activity = await db.AuditLog.Where(a => a.TenantId == id && (a.Action.StartsWith("admin.") ||
-                a.Action == "tenant.created" || a.Action.StartsWith("business.status")))
+                a.Action.StartsWith("tenant.") || a.Action.StartsWith("business.status")))
             .OrderByDescending(a => a.CreatedAtUtc).Take(50).Select(a => new { a.Action, a.CreatedAtUtc }).ToListAsync(ct);
         return new { overview, activity, Usage = role == AdminRole.Subscription ? null : await Usage(id, ct) };
     }

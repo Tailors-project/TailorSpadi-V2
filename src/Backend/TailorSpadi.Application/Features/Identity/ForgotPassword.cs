@@ -27,7 +27,7 @@ public sealed class ForgotPasswordHandler(
     IAppDbContext db,
     ITenantContext tenantContext,
     ITokenService tokens,
-    IEmailSender email,
+    IEmailSender email, Features.Tenants.PlatformPolicy policy,
     IPublicUrlBuilder urls,
     IOptions<AuthOptions> authOptions,
     TimeProvider clock) : ICommandHandler<ForgotPasswordCommand, Unit>
@@ -59,10 +59,9 @@ public sealed class ForgotPasswordHandler(
         string path = "/reset-password?token=" + Uri.EscapeDataString(raw);
         string link = tenantContext.Tenant is { } tenant ? urls.Tenant(tenant.Subdomain, path) : urls.Platform(path);
         await email.SendAsync(
-            new EmailMessage(
-                user.Email,
-                "Reset your TailorSpadi password",
-                $"Use this link to choose a new password. It works once and expires in {authOptions.Value.ResetTokenMinutes} minutes.\n\n{link}\n\nIf you did not ask for this, you can ignore this message."),
+            BusinessMail.Create(user.Email, $"Reset your {policy.Settings.Name} password",
+                $"This one-time link expires in {authOptions.Value.ResetTokenMinutes} minutes. Ignore it if you did not request a reset.",
+                "Choose a new password", link, policy.Settings.Name, policy.LogoUrl, contact: policy.Contact),
             cancellationToken);
         return Unit.Value;
     }

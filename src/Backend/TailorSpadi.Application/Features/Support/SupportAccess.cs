@@ -24,6 +24,17 @@ public sealed class SupportAccess(IAppDbContext db, ICurrentUser user, TimeProvi
     internal Guid OwnerShop() => user.Scope == AuthScope.Tenant && user.Role == TenantRole.TenantOwner
         && user.TenantId is Guid id ? id : throw Denied();
 
+    internal async Task<Guid> TicketShop(CancellationToken ct)
+    {
+        if (user.Scope != AuthScope.Platform)
+        {
+            return OwnerShop();
+        }
+        var actor = Actor;
+        return await db.Tenants.Where(t => t.CreatedByUserId == actor && t.Status == Domain.Tenancy.TenantStatus.Suspended)
+            .Select(t => (Guid?)t.Id).SingleOrDefaultAsync(ct) ?? throw Denied();
+    }
+
     internal async Task RequireAdmin(CancellationToken ct)
     {
         if (!Admin || !await db.Users.AnyAsync(u => u.Id == Actor && u.IsActive && u.IsPlatformAdmin &&

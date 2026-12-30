@@ -5,10 +5,10 @@ import {
   TransferHistory, useAuth, type BillingInfo, type Plan,
 } from 'tailorspadi-shared';
 
-type Props = { compact: boolean; plans: Plan[]; trialDays: number; trialPlanId: string };
+type Props = { revision: number; compact: boolean; plans: Plan[]; trialDays: number; trialPlanId: string };
 const path = '/backoffice/subscription/billing';
 
-export function Billing({ compact, plans, trialDays, trialPlanId }: Props) {
+export function Billing({ revision, compact, plans, trialDays, trialPlanId }: Props) {
   const { api, session } = useAuth();
   const client = useQueryClient();
   const [problem, setProblem] = useState<string | null>(null);
@@ -22,6 +22,7 @@ export function Billing({ compact, plans, trialDays, trialPlanId }: Props) {
   if (query.error) return <ProblemAlert message={toProblem(query.error).title} />;
   if (!data) return <p>Loading billing…</p>;
   if (!data.active) return null;
+  if (revision !== data.catalogRevision) return <p>Plan details changed. Refresh to review the latest terms.</p>;
   if (compact) return <PeriodSummary data={data} />;
   const name = (id: string) => plans.find(p => p.id === id)?.name;
   const trial = plans.find(p => p.id === trialPlanId);
@@ -37,7 +38,7 @@ export function Billing({ compact, plans, trialDays, trialPlanId }: Props) {
   }
   return <div style={{ overflowWrap: 'anywhere' }}>
     <PeriodSummary data={data} />
-    {data.owner && <fieldset disabled={busy} key={data.revision}>
+    {data.owner && <fieldset disabled={busy} key={JSON.stringify([data.revision, data.catalogRevision, data.offers, data.accounts])}>
       {data.trialAvailable && trial && <details className="border rounded p-3 mb-3">
         <summary>Review free trial</summary>
         <p>Try {trial.name} for {trialDays} days once. No payment details required. You return to Free unless you upgrade.</p>
@@ -60,7 +61,8 @@ export function Billing({ compact, plans, trialDays, trialPlanId }: Props) {
 
 function Schedule({ current, plans, change }: { current: Plan; plans: Plan[]; change: (input: object) => Promise<void> }) {
   const [id, setId] = useState('free');
-  const target = plans.find(p => p.id === id)!;
+  const target = plans.find(p => p.id === id);
+  if (!target) return <p>This plan is no longer available. Refresh to review current plans.</p>;
   return <details className="border rounded p-3 mb-3">
     <summary>Change plan at renewal or cancel subscription</summary>
     <label className="w-100">Next plan<select className="form-select" value={id} onChange={e => setId(e.target.value)}>
@@ -110,6 +112,7 @@ function Transfer({ data, name, change }: { data: BillingInfo; name: (id: string
     await change({ ...offer, action: offer.kind, bankId: bank.id, reference: form.get('reference'), proof });
   }}>
     <h3>Pay by bank transfer</h3>
+    {data.paymentInstructions && <p style={{ whiteSpace: 'pre-wrap' }}>{data.paymentInstructions}</p>}
     <label className="d-block">Plan and billing period<select className="form-select" value={index} onChange={e => setIndex(Number(e.target.value))}>
       {data.offers.map((item, i) => <option key={i} value={i}>
         {name(item.planId)} · {item.kind === 'Upgrade' ? 'Upgrade now' : item.kind === 'Renewal' ? 'At renewal' : 'New subscription'} · {item.months} mo · {naira(item.amount)}

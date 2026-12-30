@@ -7,15 +7,18 @@ using TailorSpadi.Domain.Tenancy;
 
 namespace TailorSpadi.Application.Features.Subscriptions;
 
-public sealed class SubscriptionLifecycle(IAppDbContext db, TimeProvider clock, BusinessTime time)
+public sealed class SubscriptionLifecycle(IAppDbContext db, TimeProvider clock, BusinessTime time, Tenants.PlatformPolicy policy)
 {
     public DateTime PeriodEnd(DateTime start, int months) =>
         time.ToUtc(time.ToLocalTime(start).DateTime.AddMonths(months));
 
-    public void Notify(Tenant shop, string message, DateTime now)
+    public void Notify(Tenant shop, string message, DateTime now, bool reminder = false)
     {
         var notice = PlanUsage.Notice(shop.Id, shop.CreatedByUserId, message, now);
-        notice.NextAttemptUtc = now;
+        if (!reminder || policy.Settings.EmailReminders)
+        {
+            notice.NextAttemptUtc = now;
+        }
         db.Notifications.Add(notice);
     }
 
@@ -37,7 +40,7 @@ public sealed class SubscriptionLifecycle(IAppDbContext db, TimeProvider clock, 
             int days = (int)Math.Ceiling((active.End - now).TotalDays);
             if (reminders.Contains(days) && state.ReminderDays != days)
             {
-                Notify(shop, $"Your {active.Terms.Name} {Label(active)} ends in {days} day{(days == 1 ? "" : "s")}.", now);
+                Notify(shop, $"Your {active.Terms.Name} {Label(active)} ends in {days} day{(days == 1 ? "" : "s")}.", now, true);
                 state.ReminderDays = days;
             }
             int upcoming = reminders.FirstOrDefault(d => d < days);
@@ -60,6 +63,7 @@ public sealed class SubscriptionLifecycle(IAppDbContext db, TimeProvider clock, 
         {
             return;
         }
+        await policy.Load(db, ct);
         await using var transaction = await db.LockAdministratorsAsync(ct);
         var shops = await db.Tenants.Where(t => t.SubscriptionDueUtc <= now)
             .OrderBy(t => t.SubscriptionDueUtc).Take(50).ToListAsync(ct);

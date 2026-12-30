@@ -8,9 +8,12 @@ public static class SupportEndpoints
     public static void MapSupportEndpoints(this IEndpointRouteBuilder endpoints)
     {
         var owners = endpoints.MapGroup("/api/backoffice/support").RequireAuthorization(AuthPolicies.TenantBackoffice);
+        var appeals = endpoints.MapGroup("/api/account/appeals").RequireAuthorization(AuthPolicies.PlatformUser);
+        appeals.MapPost("/", (NewTicket input, SupportTickets tickets, CancellationToken ct) => tickets.Open(input, ct))
+            .RequireRateLimiting(RateLimitPolicies.Upload);
         var admins = endpoints.MapGroup("/api/admin/support").RequireAuthorization(AuthPolicies.PlatformAdmin);
         var guests = endpoints.MapGroup("/api/support").RequireRateLimiting(RateLimitPolicies.PasswordReset);
-        foreach (var group in new[] { owners, admins, guests })
+        foreach (var group in new[] { owners, admins, guests, appeals })
         {
             group.WithTags("Support").AddEndpointFilter(async (context, next) =>
             {
@@ -18,7 +21,7 @@ public static class SupportEndpoints
                 return await next(context);
             });
         }
-        foreach (var group in new[] { owners, admins })
+        foreach (var group in new[] { owners, admins, appeals })
         {
             group.MapGet("/", (Guid? shop, SupportTickets tickets, CancellationToken ct) => tickets.List(shop, ct));
             group.MapGet("/{id:guid}", (Guid id, SupportTickets tickets, CancellationToken ct) => tickets.Read(id, ct));

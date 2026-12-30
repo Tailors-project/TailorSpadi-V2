@@ -1,5 +1,6 @@
 using System.Text.Json;
 using Mediator;
+using TailorSpadi.Application.Features.Subscriptions;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
@@ -28,6 +29,10 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             OrderChanges.Delivered => ConfirmHandover,
             _ => ManageProduction
         });
+        if (request.Input.Stage is "Cutting" or "Sewing" or "Finishing")
+        {
+            PlanUsage.Require(await PlanUsage.Current(db, tenant, clock.GetUtcNow().UtcDateTime, ct), "Production");
+        }
         var order = await db.Orders.SingleOrDefaultAsync(row => row.Id == request.Id && row.TenantId == tenant, ct)
             ?? throw CommerceInput.NotFound();
         var input = request.Input;

@@ -266,4 +266,27 @@ The database regression run passed 18 checks across billing, plans, platform adm
 
 The isolated browser checks passed before and after test activation. The walkthrough covered bank setup, trial start, submission, approval, reversal, restored trial access and a TailorSpadi HTML email in Mailpit. The layout checks used 11 simulated widths from 320 to 1920 pixels. The later dashboard totals and directory filters passed API and build checks. Their UI still needs a walkthrough. External delivery and physical devices remain unverified.
 
-The next independent backend and responsive UI reviews cover stages 9 through 11 together. Production sign-off remains open.
+## Stage 11 business controls and launch
+
+Use an isolated database, Mailpit and fictional bank details for this walkthrough. Commercial activation is permanent. Deploying the migration alone leaves subscriptions inactive.
+
+1. In **Platform settings**, save an announcement, payment instructions and the support categories. Verify the public home and a support form. Enable maintenance, check public access and turn it off from the admin console.
+2. Configure a paid price and an active primary bank account. Check the launch summary and confirm activation. Repeat the API request and check that the original end date remains unchanged. Run this once with no shops and once with existing shops. Only businesses marked eligible at migration receive the 30-day Professional grant. Their trial remains available.
+3. In **Business directory**, open a shop and select **Controls**. Suspend it with a category and reason. Check Mailpit and the generic storefront message. Sign in on the main site as the owner, read the explanation and submit an appeal. Check another account cannot see it.
+4. Reactivate with a reason. Check that old sessions fail and a fresh sign-in works. Repeat with a scheduled end time. Confirm that the subscription end date has not moved.
+5. In the shop's **Business settings**, review pending work and manually tracked balances. Resolve pending work and request closure. Check that only a Super Admin can approve closure. Verify the shop address stays reserved and that the former owner can start a new business. No refund or payment is initiated.
+6. In **Audit history**, search for the business and filter by category. Verify the actor and date. Check that private order and payment details stay out of the directory.
+
+Run `ControlTests` with the migration, billing, plan and tenant status tests. For the browser walkthrough use `tests/browser/controls.spec.ts` on a fresh isolated fixture with `E2E_CONTROLS=1`, `E2E_ISOLATED=1`, a seeded administrator and `E2E_RESPONSIVE=1`. The browser test activates the fixture and closes its test business.
+
+### Review of stages 9–11
+
+Independent backend and UI reviewers identified issues with staff access at launch, production permissions, accepting offers during suspension, audit visibility, pending transfers at closure, platform email branding, billing forms after price changes, public maintenance screens and mobile layout. The fixes preserve historical transactions and require manual reconciliation of any unverified transfer when a business closes.
+
+The supported market remains Nigeria and NGN. The time zone is editable. Changing country or currency would also require changes to address validation, transaction handling and reporting. Physical devices and external mail delivery remain outside these local checks.
+
+### Stage 11 verification
+
+All 21 targeted PostgreSQL tests and 111 frontend tests passed. All three web apps built successfully. The isolated browser walkthrough passed activation, suspension, appeal, manual reactivation, voluntary closure and audit search. It checked horizontal fit at 11 simulated widths from 320 to 1920 pixels. Mailpit captured four business access messages with mobile HTML and action links. The scheduled reactivation and empty and repeated launch checks ran at the API level. Only the disposable environment was activated.
+
+Stage 12 covers the full decision audit, regressions across earlier phases and final independent reviews. Production sign-off remains open.

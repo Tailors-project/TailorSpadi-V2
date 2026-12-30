@@ -53,7 +53,10 @@ const starterSlides: HeroSlide[] = [samples[2], samples[0], samples[1]].map(samp
   key: sample.file, name: sample.name, alt: sample.alt, image: sampleImage(sample.file),
 }));
 
+import { usePlatform } from 'tailorspadi-shared';
+
 export function PlatformLanding() {
+  const platform = usePlatform();
   const feed = useQuery({
     queryKey: ['platform', 'latest-styles'],
     queryFn: async ({ signal }): Promise<DiscoveryStyle[]> => {
@@ -78,7 +81,7 @@ export function PlatformLanding() {
       <a className="skip-link" href="#discover">Skip to styles</a>
       <header className="platform-header">
         <nav className="platform-width" aria-label="Platform navigation">
-          <a className="platform-wordmark" href="/">TailorSpadi</a>
+          <a className="platform-wordmark" style={{ minWidth: 0, overflowWrap: "anywhere", whiteSpace: "normal" }} href="/">{platform?.logo && <img alt="" height={32} style={{ maxWidth: '3rem', objectFit: 'contain' }} src={'data:image/png;base64,' + platform.logo} />}{platform?.name || 'TailorSpadi'}</a>
           <a href="#discover">Explore styles</a>
           <a className="platform-login" href="/login">Sign in</a>
         </nav>
@@ -88,7 +91,7 @@ export function PlatformLanding() {
           <div className="platform-hero-copy">
             <h1>Discover <em>made-to-measure</em> style.</h1>
             <p>Browse the latest looks from independent tailors and visit their shops to make a style your own.</p>
-            <div className="platform-actions"><a href="#discover">Explore styles</a><a href="/register">Start your business <span aria-hidden="true">&rarr;</span></a></div>
+            <div className="platform-actions"><a href="#discover">Explore styles</a>{platform?.registration !== false && <a href="/register">Start your business <span aria-hidden="true">&rarr;</span></a>}</div>
           </div>
           <HeroGallery slides={slides} />
         </section>

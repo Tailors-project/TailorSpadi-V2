@@ -54,6 +54,7 @@ public sealed class AppDbContext(DbContextOptions<AppDbContext> options, ITenant
         modelBuilder.Entity<TenantMembership>().HasQueryFilter(m => m.TenantId == CurrentTenantId);
         modelBuilder.Entity<PlanCatalog>().Property(row => row.Id).ValueGeneratedNever();
         modelBuilder.Entity<PlanCatalog>().Property(row => row.Revision).IsConcurrencyToken();
+        modelBuilder.Entity<Tenant>().HasIndex(t => t.SuspensionEndsUtc);
         modelBuilder.Entity<Tenant>().HasIndex(t => t.SubscriptionDueUtc);
         var payments = modelBuilder.Entity<SubscriptionPayment>();
         payments.HasQueryFilter(p => p.TenantId == CurrentTenantId);

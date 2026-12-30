@@ -116,6 +116,7 @@ app.MapGet("/api/locations/nigeria", (ILocationDirectory locations, Cancellation
 app.MapSystemInfoEndpoints();
 app.MapAuthEndpoints();
 app.MapAdminAuthEndpoints();
+app.MapBusinessControls();
 app.MapSupportEndpoints();
 app.MapGalleryEndpoints();
 app.MapOnboardingEndpoints();

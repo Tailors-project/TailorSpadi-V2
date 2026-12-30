@@ -29,7 +29,7 @@ public sealed class BusinessActivityHandler(IAppDbContext db, CommerceAccess acc
         var actions = new List<string>();
         if (query.Category is null or "" or "business")
         {
-            actions.AddRange(["tenant.created", "settings.tracking"]);
+            actions.AddRange(["tenant.created", "settings.tracking", "tenant.suspend", "tenant.reactivate", "tenant.request", "tenant.decline"]);
         }
         if (query.Category is null or "" or "membership")
         {
@@ -48,13 +48,17 @@ public sealed class BusinessActivityHandler(IAppDbContext db, CommerceAccess acc
         }
 
         var rows = from entry in db.AuditLog.AsNoTracking()
-                   join actor in db.Users on entry.UserId equals actor.Id
-                   where entry.TenantId == tenant && actions.Contains(entry.Action)
-                   select new { Entry = entry, Actor = actor.FirstName + " " + actor.LastName };
+                   join user in db.Users on entry.UserId equals user.Id into actors
+                   from actor in actors.DefaultIfEmpty()
+                   where entry.TenantId == tenant && (actions.Contains(entry.Action)
+                       || ((query.Category == null || query.Category == "" || query.Category == "production") && entry.Action.StartsWith("work."))
+                       || ((query.Category == null || query.Category == "" || query.Category == "membership") && entry.Action.StartsWith("training."))
+                       || ((query.Category == null || query.Category == "" || query.Category == "business") && entry.Action.StartsWith("subscription.")))
+                   select new { Entry = entry, Actor = actor == null ? "System" : actor.IsPlatformAdmin ? "Platform administrator" : actor.FirstName + " " + actor.LastName };
         if (query.Search?.Trim() is { Length: > 0 } term)
         {
             string text = term.ToLowerInvariant();
-            rows = rows.Where(row => row.Actor.ToLower().Contains(text) || row.Entry.Detail.ToLower().Contains(text));
+            rows = rows.Where(row => row.Actor.ToLower().Contains(text) || row.Entry.Action.ToLower().Contains(text) || row.Entry.Detail.ToLower().Contains(text));
         }
 
         var items = await rows.OrderByDescending(row => row.Entry.CreatedAtUtc)

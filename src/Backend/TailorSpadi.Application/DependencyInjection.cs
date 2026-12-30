@@ -21,7 +21,9 @@ public static class DependencyInjection
             .Bind(configuration.GetSection("BusinessTime"))
             .Validate(options => IsValidTimeZone(options.DefaultTimeZone), "DefaultTimeZone must be a supported time zone.")
             .ValidateOnStart();
-        services.AddSingleton<BusinessTime>();
+        services.AddScoped<Features.Tenants.PlatformPolicy>();
+        services.AddScoped<Features.Tenants.PlatformManagement>();
+        services.AddScoped<BusinessTime>();
         services.AddSingleton(TimeProvider.System);
 
         services.Configure<AuthOptions>(configuration.GetSection(AuthOptions.SectionName));
@@ -34,6 +36,7 @@ public static class DependencyInjection
 
         services.AddScoped<SessionService>();
         services.AddScoped<AdminDirectory>();
+        services.AddScoped<Features.Tenants.BusinessControls>();
         services.AddScoped<Features.Subscriptions.PlanManagement>();
         services.AddScoped<Features.Subscriptions.SubscriptionLifecycle>();
         services.AddScoped<Features.Subscriptions.Billing>();

@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useAuth } from './AuthProvider';
 import { toProblem } from './http';
+import { usePlatform } from './Platform';
 import { GrantPanel } from './SupportAccess';
 import './support.css';
 
@@ -26,7 +27,7 @@ export function Conversation({ thread }: { thread: Thread }) {
   </>;
 }
 
-async function screenshot(file: File) {
+async function screenshot(file: File, formats: string[]) {
   const image = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / Math.max(image.width, image.height));
   const canvas = document.createElement('canvas');
@@ -34,13 +35,14 @@ async function screenshot(file: File) {
   canvas.height = image.height * scale;
   canvas.getContext('2d')!.drawImage(image, 0, 0, canvas.width, canvas.height);
   image.close();
-  return canvas.toDataURL('image/jpeg', 0.8).split(',')[1];
+  return canvas.toDataURL(formats.includes('Jpeg') ? 'image/jpeg' : formats.includes('Webp') ? 'image/webp' : 'image/png', 0.8).split(',')[1];
 }
 
-export function Support({ admin = false, shop }: { admin?: boolean; shop?: string }) {
+export function Support({ admin = false, shop, appeal = false }: { appeal?: boolean; admin?: boolean; shop?: string }) {
   const { api, session } = useAuth();
   const client = useQueryClient();
-  const base = admin ? '/admin/support' : '/backoffice/support';
+  const platform = usePlatform();
+  const base = appeal ? '/account/appeals' : admin ? '/admin/support' : '/backoffice/support';
   const scope = [base, session?.user.id, shop];
   const [selected, setSelected] = useState('');
   const [notice, setNotice] = useState('');
@@ -57,7 +59,7 @@ export function Support({ admin = false, shop }: { admin?: boolean; shop?: strin
       const values = new FormData(form);
       const files = values.getAll('screenshots').filter((entry): entry is File => entry instanceof File && !!entry.size);
       if (files.length > 3 || files.some(file => file.size > 5000000)) throw new Error('Choose up to three images, each under 5 MB.');
-      const screenshots = await Promise.all(files.map(screenshot));
+      const screenshots = await Promise.all(files.map(file => screenshot(file, platform?.formats ?? ['Jpeg'])));
       if (screenshots.join('').length > 860000) throw new Error('Please crop your screenshots or attach fewer images.');
       const input = selected ? { revision: detail.data?.revision, message: values.get('message'), status: values.get('status') } :
         { subject: values.get('subject'), category: values.get('category'), description: values.get('description'), screenshots };
@@ -103,11 +105,11 @@ export function Support({ admin = false, shop }: { admin?: boolean; shop?: strin
       </>}
     </> : <>
       {!admin && <details>
-        <summary>New support request</summary>
+        <summary>{appeal ? 'Submit appeal or get help' : 'New support request'}</summary>
         <p>Only share details needed to investigate. A request does not grant access to business records.</p>
         <form onSubmit={submit}>
           <label>Subject<input name="subject" required maxLength={120} /></label>
-          <label>Category<select name="category">{categories.map(value => <option key={value}>{value}</option>)}</select></label>
+          <label>Category<select name="category">{(platform?.categories ?? categories).map(value => <option key={value}>{value}</option>)}</select></label>
           <label>Description<textarea name="description" required maxLength={4000} /></label>
           <label>Screenshots (optional, up to 3)<input name="screenshots" type="file" accept="image/png,image/jpeg,image/webp" multiple /></label>
           <button disabled={send.isPending}>Submit request</button>
@@ -121,6 +123,6 @@ export function Support({ admin = false, shop }: { admin?: boolean; shop?: strin
           <Link to={'/admin/businesses/' + ticket.tenantId + '?tab=Support'}>Open business support</Link>}
       </article>)}
     </>}
-    {(!admin || shop) && <GrantPanel admin={admin} shop={shop} base={base} />}
+    {!appeal && (!admin || shop) && <GrantPanel admin={admin} shop={shop} base={base} />}
   </section>;
 }

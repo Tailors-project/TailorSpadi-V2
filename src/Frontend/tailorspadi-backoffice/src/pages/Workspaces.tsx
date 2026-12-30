@@ -7,7 +7,7 @@ import { CatalogList, NewStyle } from '../catalog/CatalogList';
 import { StyleEditor } from '../catalog/StyleEditor';
 import { Subscription } from './Subscription';
 import { canOpen, StudioSidebar } from './StudioSidebar';
-import { BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
+import { RestrictionNotice, BusinessControls, BusinessAccess, Notifications, Support, useBusinessAccess, useShopEvents } from 'tailorspadi-shared';
 import '../studio.css';
 
 const Categories = lazy(async () => ({ default: (await import('../catalog/Categories')).Categories }));
@@ -44,6 +44,7 @@ export function PlatformHome() {
         <button className="hub-signout" onClick={() => void logout()}>Sign out</button>
       </header>
       <Suspense fallback={<p role="status">Loading membership…</p>}>
+        <RestrictionNotice />
         <Membership key={invite} invite={invite} unavailable={!!info && !canCreateBusiness && !info.businesses.length} />
       </Suspense>
       {info?.businesses.map((business) => (
@@ -174,6 +175,7 @@ export function TenantBackoffice() {
           <Staff access={rights} reload={async () => { await access.refetch(); }} />
         </Suspense> : <p role="alert">You no longer have permission to view staff.</p>} />
         <Route path="subscription" element={<Subscription />} />
+        {owner && <Route path="settings" element={<BusinessControls />} />}
         {owner && <Route path="support" element={<Support />} />}
         <Route path="activity" element={<Suspense fallback={<p role="status">Loading activity…</p>}><BusinessActivity /></Suspense>} />
         <Route path="measurements" element={<Suspense fallback={<p role="status">Loading measurements...</p>}><MeasurementSettingsPage /></Suspense>} />

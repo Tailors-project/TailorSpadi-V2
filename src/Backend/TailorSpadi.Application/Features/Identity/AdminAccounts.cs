@@ -14,7 +14,7 @@ public sealed record AcceptAdmin(string Token, string Password) : ICommand<Admin
 public sealed record AdminResult(bool DeliveryFailed = false);
 
 public sealed class AdminAccounts(IAppDbContext db, ICurrentUser caller, ITenantContext host, TimeProvider clock,
-    ITokenService tokens, IPasswordService passwords, SessionService sessions, IPublicUrlBuilder urls, IEmailSender mail)
+    ITokenService tokens, IPasswordService passwords, SessionService sessions, IPublicUrlBuilder urls, IEmailSender mail, Tenants.PlatformPolicy policy)
     : ICommandHandler<ManageAdmin, AdminResult>, ICommandHandler<AcceptAdmin, AdminResult>
 {
     public async ValueTask<AdminResult> Handle(ManageAdmin command, CancellationToken ct)
@@ -64,13 +64,13 @@ public sealed class AdminAccounts(IAppDbContext db, ICurrentUser caller, ITenant
                 invite.TokenHash = tokens.HashToken(token);
                 invite.ExpiresAtUtc = now.AddHours(24);
                 string link = urls.Platform("/admin/accept#token=" + Uri.EscapeDataString(token));
-                string subject = $"Join TailorSpadi as a {invite.Role} Admin";
+                string subject = $"Join {policy.Settings.Name} as a {invite.Role} Admin";
                 const string body = "Verify your email and create your own password. This link works once and expires in 24 hours.";
                 message = new(invite.Email, subject, $"{body}\n\n{link}",
                     $"""
                     <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"></head>
                     <body style="font:16px/1.6 Arial,sans-serif;color:#164a41"><main style="max-width:540px;margin:auto;padding:24px">
-                    <strong>TailorSpadi</strong><h1>{subject}</h1><p>{body}</p>
+                    {BusinessMail.Header(policy)}<h1>{System.Net.WebUtility.HtmlEncode(subject)}</h1><p>{body}</p>
                     <p><a style="display:inline-block;background:#164a41;color:white;padding:12px 18px" href="{WebUtility.HtmlEncode(link)}">Verify email and join</a></p>
                     <p>If you did not expect this invitation, ignore this email.</p></main></body></html>
                     """);

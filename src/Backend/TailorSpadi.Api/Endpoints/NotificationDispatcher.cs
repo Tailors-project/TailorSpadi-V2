@@ -1,3 +1,5 @@
+using TailorSpadi.Application.Common;
+using TailorSpadi.Application.Features.Tenants;
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
@@ -70,13 +72,16 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
     private async Task SendEmailAsync(AppDbContext db, IServiceProvider services, Notification row, CancellationToken ct)
     {
         bool billing = row.Path == "/backoffice/subscription";
+        bool controls = row.Path == "/backoffice/settings";
         var target = await (from m in db.TenantMemberships.IgnoreQueryFilters()
                             join u in db.Users on m.UserId equals u.Id
                             join t in db.Tenants on m.TenantId equals t.Id
                             where m.TenantId == row.TenantId && m.UserId == row.RecipientId
-                                && m.IsActive && (billing || !m.OrderEmailsDisabled) && u.IsActive && t.Status == TenantStatus.Active
-                                && (!row.Management || m.Role == TenantRole.TenantOwner)
-                            select new { u.Email, t.Subdomain }).SingleOrDefaultAsync(ct);
+                                && u.IsActive && ((controls || billing) && t.CreatedByUserId == u.Id ||
+                                    !controls && !billing && m.IsActive && !m.OrderEmailsDisabled && t.Status == TenantStatus.Active &&
+                                    (!row.Management || m.Role == TenantRole.TenantOwner))
+                            select new { u.Email, t.Subdomain, t.BusinessName, t.LogoStorageKey, t.PrimaryColor,
+                                Contact = t.Email, t.Status }).SingleOrDefaultAsync(ct);
         row.NextAttemptUtc = null;
         if (target?.Subdomain is null)
         {
@@ -96,28 +101,23 @@ public sealed class NotificationDispatcher(IServiceScopeFactory scopes, IHubCont
         {
             using var timeout = CancellationTokenSource.CreateLinkedTokenSource(ct);
             timeout.CancelAfter(TimeSpan.FromSeconds(15));
-            string link = urls.Tenant(target.Subdomain, row.Path);
-            string preferences = urls.Tenant(target.Subdomain, row.Management ? "/backoffice/notifications" : "/customer/notifications");
-            if (billing)
+            string link = target.Status == TenantStatus.Active
+                ? urls.Tenant(target.Subdomain, row.Path) : urls.Platform("/businesses");
+            var policy = services.GetRequiredService<PlatformPolicy>();
+            if (controls || billing)
             {
-                const string subject = "TailorSpadi subscription update";
-                string html = $"""
-                    <!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-                    <body style="margin:0;background:#f6f7f6;font:16px/1.5 Arial,sans-serif;color:#173931">
-                    <main style="max-width:560px;margin:auto;padding:24px;background:white">
-                    <strong>TailorSpadi</strong><h1 style="font-size:24px">Subscription update</h1>
-                    <p>{System.Net.WebUtility.HtmlEncode(row.Message)}</p>
-                    <p><a style="display:inline-block;padding:12px 18px;background:#164a41;color:white"
-                        href="{System.Net.WebUtility.HtmlEncode(link)}">View subscription</a></p>
-                    <p>TailorSpadi never asks for a PIN or password by email.</p></main></body></html>
-                    """;
-                await sender.SendAsync(new(target.Email, subject, $"{row.Message}\n\nView subscription\n{link}", html), timeout.Token);
+                await policy.Load(db, timeout.Token);
             }
-            else
-            {
-                await sender.SendAsync(new(target.Email, "TailorsPadi order update",
-                    $"{row.Message}\n\nView details\n{link}\n\nManage order emails\n{preferences}"), timeout.Token);
-            }
+            var message = controls || billing
+                ? BusinessMail.Create(target.Email, controls ? "Business access update" : "Subscription update", row.Message,
+                    billing ? "View subscription" : "Review business access", link, policy.Settings.Name,
+                    policy.LogoUrl, contact: policy.Contact, business: target.BusinessName)
+                : BusinessMail.Create(target.Email, "Order update", row.Message, "View details", link, target.BusinessName,
+                    target.LogoStorageKey == null ? null : urls.Tenant(target.Subdomain, "/api/tenant/current/logo"),
+                    target.PrimaryColor, target.Contact,
+                    urls.Tenant(target.Subdomain, row.Management ? "/backoffice/notifications" : "/customer/notifications"),
+                    target.BusinessName);
+            await sender.SendAsync(message, timeout.Token);
             row.EmailedAtUtc = clock.GetUtcNow().UtcDateTime;
         }
         catch (Exception ex) when (!ct.IsCancellationRequested)

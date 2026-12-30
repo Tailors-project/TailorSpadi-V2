@@ -51,7 +51,7 @@ public sealed class PlanManagement(IAppDbContext db, ICurrentUser user, Commerce
         var local = time.ToLocalTime(now);
         static PlanTerms Visible(PlanTerms plan) => plan with { Prices = plan.Prices.Where(price => price.Enabled).ToArray() };
         return new { Current = current == null ? null : Visible(current), usage, Plans = catalog.Plans().Select(Visible),
-            catalog.TrialPlanId, catalog.TrialDays,
+            catalog.TrialPlanId, catalog.TrialDays, catalog.Revision,
             Resets = new DateOnly(local.Year, local.Month, 1).AddMonths(1), Owner = user.Role == TenantRole.TenantOwner };
     }
 

@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using TailorSpadi.Application.Abstractions;
 using TailorSpadi.Application.Common;
 using TailorSpadi.Application.Features.Staff;
+using TailorSpadi.Application.Features.Subscriptions;
 using TailorSpadi.Application.Time;
 using TailorSpadi.Domain.Commerce;
 using TailorSpadi.Domain.Identity;
@@ -48,15 +49,17 @@ public sealed partial class WorkBoard(IAppDbContext db, CommerceAccess access, S
     private async Task<Dictionary<Guid, Worker>> TeamAsync(CancellationToken ct)
     {
         await staff.LoadAsync(ct);
+        var terms = await PlanUsage.Current(db, staff.Shop.Id, clock.GetUtcNow().UtcDateTime, ct);
+        PlanUsage.Require(terms, "Assignments");
         var jobs = await (from job in db.StaffEmployments.AsNoTracking()
                           join member in db.TenantMemberships on job.UserId equals member.UserId
                           join user in db.Users on job.UserId equals user.Id
                           where job.EndedAtUtc == null
                           select new { Job = job, Name = user.FirstName + " " + user.LastName, Active = member.IsActive && user.IsActive }).ToListAsync(ct);
         var team = jobs.ToDictionary(row => row.Job.Id, row =>
-            new Worker(row.Job.Id, row.Job.UserId, row.Name, row.Job.Roles, row.Job.Skills, row.Active, StaffRole.Effective(staff.Roles, row.Job)));
+            new Worker(row.Job.Id, row.Job.UserId, row.Name, row.Job.Roles, row.Job.Skills, row.Active, PlanUsage.Allowed(StaffRole.Effective(staff.Roles, row.Job), terms)));
         var owner = staff.Shop.CreatedByUserId;
-        team[owner] = new(owner, owner, "Business owner", ["Owner"], "", true, Enum.GetNames<StaffPermission>());
+        team[owner] = new(owner, owner, "Business owner", ["Owner"], "", true, PlanUsage.Allowed(Enum.GetNames<StaffPermission>(), terms));
         return team;
     }
 

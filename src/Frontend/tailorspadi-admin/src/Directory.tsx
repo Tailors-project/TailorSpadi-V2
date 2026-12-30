@@ -1,13 +1,13 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Review } from './Subscriptions';
-import { Support, ProblemAlert, toProblem, useAuth } from 'tailorspadi-shared';
+import { BusinessControls, Support, ProblemAlert, toProblem, useAuth } from 'tailorspadi-shared';
 import { formatBusinessTime } from './time';
 
 type Metrics = Record<string, number | null>;
 type Event = { action: string; createdAtUtc: string; actor?: string; previousValue?: string; newValue?: string };
 export type Overview = { role: string; businesses: Metrics; subscriptions?: Metrics; usage?: Metrics; activity?: Event[]; failedEmails?: number; support?: { pending: number; active: number } };
-type Business = { id: string; businessName: string; status: string; owner: string; state: string; country: string; createdAtUtc: string };
+type Business = { closureRequestedUtc?: string; id: string; businessName: string; status: string; owner: string; state: string; country: string; createdAtUtc: string };
 type Profile = { overview: Business & Record<string, string>; activity: Event[]; usage?: Metrics };
 
 const names: Record<string, string> = {
@@ -110,7 +110,7 @@ export function Directory() {
       <p role="status">{data.total} {data.total === 1 ? 'business' : 'businesses'} found</p>
       {data.rows.map(row => <article key={row.id}>
         <Link className="fw-bold" to={row.id + '?' + params}>{row.businessName || row.owner}</Link>
-        <div>{row.status} · {row.owner} · {[row.state, row.country].filter(Boolean).join(', ')}</div>
+        <div>{row.status}{row.closureRequestedUtc && " · Closure requested"} · {row.owner} · {[row.state, row.country].filter(Boolean).join(', ')}</div>
         <small>Registered {formatBusinessTime(row.createdAtUtc)}</small>
       </article>)}
       {data.page > 1 && <button className="btn btn-outline-secondary" onClick={() => go(data.page - 1)}>Previous</button>}
@@ -119,7 +119,45 @@ export function Directory() {
   </>;
 }
 
-export function BusinessProfile({ support, billing }: { support: boolean; billing: boolean }) {
+export function Audit({ role }: { role: string }) {
+  const { api } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const page = Number(params.get('page') || 1);
+  const { data, error } = useQuery({
+    queryKey: ['admin-audit', role, params.toString()], retry: false, gcTime: 0,
+    queryFn: async ({ signal }) => (await api.get<(Event & { id: string; business?: string; recordId?: string })[]>(
+      '/admin/audit', { params: { ...Object.fromEntries(params), page }, signal })).data,
+  });
+  const go = (number: number) => setParams({ ...Object.fromEntries(params), page: String(number) });
+  return <section className="text-break"><h2>Audit history</h2>
+    <form className="admin-fields" onSubmit={e => {
+      e.preventDefault();
+      const form = new FormData(e.currentTarget);
+      setParams({ search: String(form.get('search')), category: String(form.get('category')) });
+    }}>
+      <label>Business, action or ID<input className="form-control" name="search" maxLength={100} defaultValue={params.get('search') ?? ''} /></label>
+      <label>Category<select className="form-select" name="category" defaultValue={params.get('category') ?? ''}>
+        <option value="">All available actions</option>
+        {['Super', 'Operations'].includes(role) && <option value="tenant">Business</option>}
+        {['Super', 'Subscription'].includes(role) && <option value="subscription">Subscription</option>}
+        {['Super', 'Support'].includes(role) && <option value="support">Support</option>}
+        {role === 'Super' && <option value="admin">Administration</option>}
+      </select></label>
+      <button className="btn btn-primary">Search history</button>
+    </form>
+    {error ? <ProblemAlert message={toProblem(error).title} /> : !data ? <p>Loading history…</p> : <>
+      {!data.length && <p>No matching actions.</p>}
+      {data.slice(0, 25).map(row => <article key={row.id}>
+        <strong>{row.action}</strong> · {row.business} · {formatBusinessTime(row.createdAtUtc)}
+        <p>Actor · {row.actor ?? 'System'} {row.recordId && ' · Record ' + row.recordId}</p>
+      </article>)}
+      <button className="btn btn-link" disabled={page <= 1} onClick={() => go(page - 1)}>Previous</button>
+      <button className="btn btn-link" disabled={data.length <= 25} onClick={() => go(page + 1)}>Next</button>
+    </>}
+  </section>;
+}
+
+export function BusinessProfile({ support, billing, controls, superAdmin }: { superAdmin: boolean; controls: boolean; support: boolean; billing: boolean }) {
   const { api } = useAuth();
   const { id } = useParams();
   const [params, setParams] = useSearchParams();
@@ -136,11 +174,12 @@ export function BusinessProfile({ support, billing }: { support: boolean; billin
     {query.error ? <ProblemAlert message={toProblem(query.error).title} /> : !data ? <p>Loading business…</p> : <>
       <h1>{data.overview.businessName || data.overview.owner}</h1>
       <nav className="admin-fields" aria-label="Business profile">
-        {['Overview', ...(billing ? ['Subscription'] : []), ...(data.usage ? ['Usage'] : []), 'Activity', ...(support ? ['Support'] : [])].map(name =>
+        {['Overview', ...(billing ? ['Subscription'] : []), ...(data.usage ? ['Usage'] : []), 'Activity', ...(controls && data.overview.status !== 'Onboarding' ? ['Controls'] : []), ...(support ? ['Support'] : [])].map(name =>
           <button key={name} className={name === tab ? 'btn btn-primary' : 'btn btn-outline-secondary'}
             aria-pressed={name === tab} onClick={() => { filters.set('tab', name); setParams(filters); }}>{name}</button>)}
       </nav>
-      {tab === 'Subscription' && billing && id ? <Review id={id} back={() => setParams(filters)} /> :
+      {tab === 'Subscription' && billing && id ? <Review superAdmin={superAdmin} id={id} back={() => setParams(filters)} /> :
+        tab === 'Controls' && controls && id ? <BusinessControls key={id} id={id} /> :
         tab === 'Support' && support && id ? <Support key={id} admin shop={id} /> : tab === 'Activity' ? <Activity items={data.activity} /> : tab === 'Usage' && data.usage ?
         <MetricsList data={data.usage} /> : <dl className="admin-metrics">
           {Object.entries(data.overview).map(([key, value]) => <div key={key}><dt>{label(key)}</dt>

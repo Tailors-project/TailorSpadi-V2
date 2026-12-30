@@ -30,6 +30,7 @@ public sealed class PlanCatalog
     public int Id { get; init; } = 1;
     public int Revision { get; set; }
     public string PlansJson { get; set; } = JsonSerializer.Serialize(PlanTerms.Defaults());
+    public string SettingsJson { get; set; } = "{}";
     public string AccountsJson { get; set; } = "[]";
     public BankAccount[] Accounts() => JsonSerializer.Deserialize<BankAccount[]>(AccountsJson)!;
     public int TrialDays { get; set; } = 30;

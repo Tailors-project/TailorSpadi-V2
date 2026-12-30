@@ -1244,6 +1244,10 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsConcurrencyToken()
                         .HasColumnType("integer");
 
+                    b.Property<string>("SettingsJson")
+                        .IsRequired()
+                        .HasColumnType("text");
+
                     b.Property<int>("TrialDays")
                         .HasColumnType("integer");
 
@@ -1328,6 +1332,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
+                    b.Property<decimal?>("AcknowledgedBalance")
+                        .HasColumnType("numeric");
+
                     b.Property<string>("Address")
                         .IsRequired()
                         .HasMaxLength(200)
@@ -1342,6 +1349,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsRequired()
                         .HasMaxLength(80)
                         .HasColumnType("character varying(80)");
+
+                    b.Property<DateTime?>("ClosureRequestedUtc")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<Guid>("ConcurrencyStamp")
                         .IsConcurrencyToken()
@@ -1380,6 +1390,9 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
 
                     b.Property<int>("LastStaffNumber")
                         .HasColumnType("integer");
+
+                    b.Property<bool>("LaunchEligible")
+                        .HasColumnType("boolean");
 
                     b.Property<long>("LogoBytes")
                         .HasColumnType("bigint");
@@ -1458,6 +1471,15 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                     b.Property<string>("SubscriptionJson")
                         .HasColumnType("text");
 
+                    b.Property<string>("SuspensionCategory")
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("SuspensionEndsUtc")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("SuspensionReason")
+                        .HasColumnType("text");
+
                     b.Property<DateTime>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
@@ -1477,6 +1499,8 @@ namespace TailorSpadi.Infrastructure.Persistence.Migrations
                         .IsUnique();
 
                     b.HasIndex("SubscriptionDueUtc");
+
+                    b.HasIndex("SuspensionEndsUtc");
 
                     b.ToTable("Tenants", (string)null);
                 });

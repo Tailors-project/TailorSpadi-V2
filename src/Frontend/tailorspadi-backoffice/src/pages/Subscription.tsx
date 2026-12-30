@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import { featureLabel, ProblemAlert, resourceKeys, resources, toProblem, useAuth, type Plan, type Resource } from 'tailorspadi-shared';
 
 type Summary = {
-  current: Plan | null; plans: Plan[]; trialDays: number; trialPlanId: string; resets: string;
+  revision: number; current: Plan | null; plans: Plan[]; trialDays: number; trialPlanId: string; resets: string;
   usage: Record<Exclude<Resource, 'storageMb' | 'photos'>, number> & { storageBytes: number };
 };
 const grid = { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 14rem), 1fr))', gap: '1rem' };
@@ -15,7 +15,7 @@ export function Subscription({ compact = false }: { compact?: boolean }) {
   const { data, error } = useQuery({
     queryKey: ['subscription', session?.tenant?.subdomain, session?.user.id],
     queryFn: async ({ signal }) => (await api.get<Summary>('/backoffice/subscription', { signal })).data,
-    retry: false, gcTime: 0, staleTime: 0,
+    refetchInterval: 60000, retry: false, gcTime: 0, staleTime: 0,
   });
   if (error) return <ProblemAlert message={toProblem(error).title} />;
   if (!data) return <p role="status">Loading plan…</p>;
@@ -23,7 +23,7 @@ export function Subscription({ compact = false }: { compact?: boolean }) {
   if (compact && !current) return null;
   return <section className="mb-4" style={{ overflowWrap: 'anywhere' }}>
     {!compact && <h1>Subscription</h1>}
-    {current && <Billing compact={compact} plans={data.plans} trialDays={data.trialDays} trialPlanId={data.trialPlanId} />}
+    {current && <Billing revision={data.revision} compact={compact} plans={data.plans} trialDays={data.trialDays} trialPlanId={data.trialPlanId} />}
     <h2>{current ? current.name + ' usage' : 'Before launch'}</h2>
     {!current && <p>No plan limits apply before launch. You can keep working as usual.</p>}
     <div style={grid}>{resourceKeys.map(key => {
