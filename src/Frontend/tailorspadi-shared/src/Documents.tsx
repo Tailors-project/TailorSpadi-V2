@@ -39,8 +39,8 @@ export default function Documents({ management, path }: { management: boolean; p
     {query.isError && <p role="alert">Document unavailable. Check your shop and account.
       <button onClick={() => void query.refetch()}>Retry</button>
     </p>}
-    {query.isSuccess && <Preview key={url} records={query.data.records} images={query.data.images}
-      unavailable={query.isFetching || query.isError} management={management} orderId={id} />}
+    {query.data && <Preview key={url} records={query.data.records} images={query.data.images}
+      unavailable={query.isFetching || !query.isSuccess} management={management} orderId={id} />}
   </section>;
 }
 

@@ -67,7 +67,7 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
         permissions.Where(action => action switch
         {
             "ViewOperations" or "ViewFinancialReports" => terms.Has("Reports"),
-            "AssignWork" or "ViewAssignedWork" => terms.Has("Assignments"),
+            "AssignWork" or "ViewAssignedWork" => terms.Has("Assignments") && terms.Has("Production"),
             "SuperviseLearners" => terms.Has("Learners"),
             "InviteStaff" => terms.Has("Staff") || terms.Has("Learners"),
             "ManageCatalog" or "ViewStyles" => terms.Has("Catalog"),
@@ -76,7 +76,8 @@ public sealed record PlanUsage(int Styles, int Staff, int Learners, int Customer
             "EditCustomers" => terms.Has("Customers"),
             "CreateWalkIns" or "ReviewRequests" => terms.Has("Orders"),
             "RecordPayments" or "CorrectPayments" or "PrintReceipts" or "ViewBalances" => terms.Has("ManualPayments"),
-            "ManageProduction" or "UpdateCutting" or "UpdateSewing" or "UpdateFinishing" => terms.Has("Production"),
+            "ManageProduction" or "UpdateCutting" or "UpdateSewing" or "UpdateFinishing"
+                or "ManageFittings" or "ManageAssignedFittings" or "QualityChecks" => terms.Has("Production"),
             "ViewDashboard" => terms.Has("Dashboard"),
             _ => true
         }).ToArray();

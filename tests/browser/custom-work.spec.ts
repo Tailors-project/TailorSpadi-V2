@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { randomUUID } from 'node:crypto';
 import { removeBrowserAccounts } from './cleanup';
-import { expectFitsViewport, openShop, ShopApi, signIn } from './shop-fixture';
+import { expectFitsViewport, openShop, openStudioOrders, ShopApi, signIn } from './shop-fixture';
 
 test('request a private design, revise the quote and cancel one garment', async ({ browser, page, baseURL }) => {
   const owner = 'browser-' + randomUUID() + '@example.test';
@@ -39,7 +39,7 @@ test('request a private design, revise the quote and cancel one garment', async 
     await page.getByRole('button', { name: 'Send design request' }).click();
     await expect(page.getByText('Requested', { exact: true })).toBeVisible();
     await signIn(studio, shop + '/login', owner, password);
-    await studio.getByRole('link', { name: /Orders.*Review requests/ }).click();
+    await openStudioOrders(studio);
     await studio.getByRole('link', { name: 'Custom designs and quotes' }).click();
     await studio.getByRole('link', { name: /Lace gown/ }).click();
     await expect(studio.getByText('Bust · 36.5 in')).toBeVisible();

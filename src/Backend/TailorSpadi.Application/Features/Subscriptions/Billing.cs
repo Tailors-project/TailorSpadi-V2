@@ -123,13 +123,14 @@ public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess 
             yield break;
         }
         bool paid = active?.Months > 0;
+        bool renewal = paid || state.Upcoming(now).Any();
         foreach (var plan in catalog.Plans().Where(p => p.Id != "free"))
         {
             foreach (var price in plan.Prices.Where(p => p.Enabled))
             {
                 if (state.Schedule == null || state.Schedule.PlanId == plan.Id)
                 {
-                    yield return new(paid ? "Renewal" : "Purchase", plan.Id, price.Months, price.Amount, price.Amount);
+                    yield return new(renewal ? "Renewal" : "Purchase", plan.Id, price.Months, price.Amount, price.Amount);
                 }
                 if (paid && active != null && active.Terms.Id != plan.Id && active.Months == price.Months &&
                     price.Amount > active.Price && state.Schedule == null)
@@ -178,7 +179,7 @@ public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess 
             state.Pending, GraceUntil = current?.End.AddDays(3) == state.GraceUntil ? state.GraceUntil : null,
             Upcoming = state.Upcoming(now), shop.BusinessName,
             Days = current == null ? 0 : Math.Max(0, (int)Math.Ceiling((current.End - now).TotalDays)),
-            TrialAvailable = current == null && !state.Periods.Any(p => p.Kind == "Trial") && state.Pending == null,
+            TrialAvailable = current == null && !state.Upcoming(now).Any() && !state.Periods.Any(p => p.Kind == "Trial") && state.Pending == null,
             Accounts = owner ? catalog.Accounts().Where(a => a.Active).OrderByDescending(a => a.Primary).ToArray() : [],
             Offers = owner ? Offers(catalog, state, now).ToArray() : [],
             History = history.Select(p => new { p.Id, p.Reference, p.Kind, p.Amount, p.Months, p.SubmittedAtUtc,
@@ -333,7 +334,7 @@ public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess 
         string message;
         switch (input.Action)
         {
-            case "trial" when active == null && state.Pending == null && !state.Periods.Any(p => p.Kind == "Trial"):
+            case "trial" when active == null && state.Pending == null && !state.Upcoming(now).Any() && !state.Periods.Any(p => p.Kind == "Trial"):
                 var trial = catalog.Plans().Single(p => p.Id == catalog.TrialPlanId);
                 record = Guid.NewGuid();
                 state.Periods.Add(new(record.Value, "Trial", trial, now, now.AddDays(catalog.TrialDays)));
@@ -431,13 +432,11 @@ public sealed class Billing(IAppDbContext db, ICurrentUser user, CommerceAccess 
         }
         else
         {
-            if (payment.Kind == "Renewal" && previous != null)
+            // A reversal may leave a gap before a protected prepaid period.
+            var last = state.Upcoming(now).LastOrDefault() ?? state.Current(now);
+            if (last?.Months > 0)
             {
-                var last = state.Upcoming(now).LastOrDefault() ?? state.Current(now);
-                if (last?.Months > 0)
-                {
-                    start = last.End;
-                }
+                start = last.End;
             }
             end = lifecycle.PeriodEnd(start, payment.Months);
         }

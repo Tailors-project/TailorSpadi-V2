@@ -126,6 +126,29 @@ public sealed class BillingTests(PostgresFixture postgres) : DatabaseTestBase(po
     }
 
     [Fact]
+    public async Task ReversingCurrentPaymentPreservesPrepaidRenewalAndPreventsOverlap()
+    {
+        await Setup();
+        await Act("Purchase", plan: "starter");
+        var first = (await Read()).GetProperty("pending").GetGuid();
+        await Act("approve", true, payment: first);
+        await Act("Renewal", plan: "starter", reference: "prepaid");
+        await Act("approve", true, payment: (await Read()).GetProperty("pending").GetGuid());
+        var prepaid = (await Read()).GetProperty("upcoming")[0];
+        await Act("preview", true, payment: first);
+        await Act("reverse", true, payment: first, reason: "Incorrect transfer");
+        var gap = await Read();
+        Assert.False(gap.GetProperty("trialAvailable").GetBoolean());
+        Assert.All(gap.GetProperty("offers").EnumerateArray(), offer => Assert.Equal("Renewal", offer.GetProperty("kind").GetString()));
+        await Act("trial", expected: HttpStatusCode.BadRequest);
+        await Act("Renewal", plan: "starter", reference: "after-reversal");
+        await Act("approve", true, payment: (await Read()).GetProperty("pending").GetGuid());
+        var upcoming = (await Read()).GetProperty("upcoming");
+        Assert.Equal(prepaid.GetProperty("id").GetGuid(), upcoming[0].GetProperty("id").GetGuid());
+        Assert.Equal(prepaid.GetProperty("end").GetDateTime(), upcoming[1].GetProperty("start").GetDateTime());
+    }
+
+    [Fact]
     public async Task EarlyRenewalKeepsPurchasedPeriodAndProratedUpgradeKeepsExpiry()
     {
         await Setup();

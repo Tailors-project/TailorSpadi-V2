@@ -289,4 +289,6 @@ The supported market remains Nigeria and NGN. The time zone is editable. Changin
 
 All 21 targeted PostgreSQL tests and 111 frontend tests passed. All three web apps built successfully. The isolated browser walkthrough passed activation, suspension, appeal, manual reactivation, voluntary closure and audit search. It checked horizontal fit at 11 simulated widths from 320 to 1920 pixels. Mailpit captured four business access messages with mobile HTML and action links. The scheduled reactivation and empty and repeated launch checks ran at the API level. Only the disposable environment was activated.
 
-Stage 12 covers the full decision audit, regressions across earlier phases and final independent reviews. Production sign-off remains open.
+## Stage 12 acceptance
+
+The [acceptance audit](phase-4-acceptance-audit.md) maps all 121 decisions, records the independent backend and mobile UI reviews, and separates initial results from reruns. Six decisions remain partial. Production sign-off remains open.

@@ -112,6 +112,10 @@ public sealed partial class WorkBoard
             return null;
         }
         var team = next < old ? await TeamAsync(ct) : null;
+        if (steps.Take(next).Any(step => step.Request != null))
+        {
+            return "Resolve the reassignment request before completing this task.";
+        }
         if (steps.Take(next).Any(step => step.Blocked))
         {
             return "Resolve blocking issues first.";

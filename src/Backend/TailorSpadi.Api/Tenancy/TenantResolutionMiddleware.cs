@@ -40,6 +40,12 @@ public sealed class TenantResolutionMiddleware(RequestDelegate next)
         }
 
         var path = context.Request.Path;
+        // Public metadata and unmatched routes must still work during a database outage.
+        if (context.GetEndpoint() == null || path.StartsWithSegments("/api/system-info"))
+        {
+            await next(context);
+            return;
+        }
         var policy = context.RequestServices.GetRequiredService<PlatformPolicy>();
         await policy.Load(context.RequestServices.GetRequiredService<IAppDbContext>(), context.RequestAborted);
         if (!policy.Settings.Registration && (path.StartsWithSegments("/api/auth/register-tailor") ||

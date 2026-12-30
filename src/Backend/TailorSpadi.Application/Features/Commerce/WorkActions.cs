@@ -193,6 +193,10 @@ public sealed partial class WorkBoard
                     }
                     else if (input.Action == "complete")
                     {
+                        if (step.Request != null)
+                        {
+                            throw Invalid("Resolve the reassignment request before completing this task.");
+                        }
                         WorkPlan.Finish(step, order.CompletionDates[index], "Completed");
                     }
                     else if (!step.Started)

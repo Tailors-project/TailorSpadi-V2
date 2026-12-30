@@ -18,6 +18,17 @@ public sealed class PlanTests(PostgresFixture postgres) : DatabaseTestBase(postg
     private const string Orders = "/api/backoffice/orders";
 
     [Fact]
+    public void AssignmentsCannotRestoreProductionPermissionsOnCustomPlans()
+    {
+        var plan = PlanTerms.Defaults()[1];
+        var restricted = plan with { Features = plan.Features.Except(["Production"]).ToArray() };
+        string[] permissions = ["AssignWork", "ViewAssignedWork", "ManageFittings", "ManageAssignedFittings",
+            "QualityChecks", "UpdateCutting", "ManageProduction", "ViewCustomers"];
+        Assert.Equal(["ViewCustomers"], PlanUsage.Allowed(permissions, restricted));
+        Assert.Equal(permissions, PlanUsage.Allowed(permissions, plan));
+    }
+
+    [Fact]
     public async Task PlanEditingIsVersionedAndDoesNotLaunchSubscriptions()
     {
         var account = await App.CreateAdminAsync();

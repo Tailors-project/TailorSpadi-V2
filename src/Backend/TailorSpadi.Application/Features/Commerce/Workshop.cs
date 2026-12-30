@@ -29,7 +29,7 @@ public sealed class WorkshopHandler(IAppDbContext db, CommerceAccess access, Tim
             OrderChanges.Delivered => ConfirmHandover,
             _ => ManageProduction
         });
-        if (request.Input.Stage is "Cutting" or "Sewing" or "Finishing")
+        if (WorkPlan.Stages.Contains(request.Input.Stage))
         {
             PlanUsage.Require(await PlanUsage.Current(db, tenant, clock.GetUtcNow().UtcDateTime, ct), "Production");
         }

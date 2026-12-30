@@ -30,10 +30,10 @@ public sealed class PostgresTests : IAsyncLifetime
         string[] entities = dbContext.Model.GetEntityTypes().Select(entity => entity.ClrType.Name).OrderBy(name => name).ToArray();
         Assert.Equal(
             [
-                "AuditLogEntry", "CatalogCategory", "CatalogImage", "CatalogStyle", "CustomerAddress",
+                "AdminInvitation", "AuditLogEntry", "CatalogCategory", "CatalogImage", "CatalogStyle", "CustomerAddress",
                 "DesignRequest", "GalleryStyle", "MeasurementProfile", "Notification", "PasswordResetToken",
-                "PlatformCategory", "RefreshToken", "ShopOrder", "ShoppingCart", "StaffEmployment", "StaffInvitation",
-                "Tenant", "TenantMembership",
+                "PlanCatalog", "PlatformCategory", "RefreshToken", "ShopOrder", "ShoppingCart", "StaffEmployment", "StaffInvitation",
+                "SubscriptionPayment", "SupportGrant", "SupportTicket", "Tenant", "TenantMembership",
                 "User", "WalkInCustomer"
             ],
             entities);

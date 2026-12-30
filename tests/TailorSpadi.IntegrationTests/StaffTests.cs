@@ -526,6 +526,7 @@ public sealed class StaffTests(PostgresFixture postgres) : DatabaseTestBase(post
             Assert.Equal(HttpStatusCode.Forbidden, (await App.PostAsync(host, path + "/stages", bypass, helper.Token)).Status);
         }
         Assert.Equal(HttpStatusCode.OK, (await Update(sewer.Token, "request", "Fitting")).Status);
+        Assert.Equal(HttpStatusCode.BadRequest, (await Update(sewer.Token, "complete", "Fitting")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Update(owner, "decline", "Fitting")).Status);
         Assert.Equal(HttpStatusCode.OK, (await Update(sewer.Token, "correct", "Fitting")).Status);
         Assert.Equal(HttpStatusCode.NoContent, (await App.PostAsync(host, Staff + "/" + sewer.Id + "/remove", new { }, owner)).Status);

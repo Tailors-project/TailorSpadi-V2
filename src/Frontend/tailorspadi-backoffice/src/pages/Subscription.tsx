@@ -21,21 +21,27 @@ export function Subscription({ compact = false }: { compact?: boolean }) {
   if (!data) return <p role="status">Loading plan…</p>;
   const { current, usage } = data;
   if (compact && !current) return null;
+  const usageGrid = <div style={grid}>{resourceKeys.map(key => {
+    const limit = current?.limits[key];
+    const used = key === 'storageMb' ? usage.storageBytes / 1048576 : key === 'photos' ? null : usage[key];
+    return <div key={key} className="border rounded p-3">
+      <strong>{resources[key]}</strong>
+      <div>{used === null ? limit ?? 'Unlimited' : format(used) + ' / ' + (limit ?? 'Unlimited')}</div>
+      {used !== null && limit != null && <small>{used > limit ? format(used - limit) + ' over limit' : format(limit - used) + ' remaining'}</small>}
+    </div>;
+  })}</div>;
   return <section className="mb-4" style={{ overflowWrap: 'anywhere' }}>
     {!compact && <h1>Subscription</h1>}
     {current && <Billing revision={data.revision} compact={compact} plans={data.plans} trialDays={data.trialDays} trialPlanId={data.trialPlanId} />}
-    <h2>{current ? current.name + ' usage' : 'Before launch'}</h2>
+    {!compact && <h2>{current ? current.name + ' usage' : 'Before launch'}</h2>}
     {!current && <p>No plan limits apply before launch. You can keep working as usual.</p>}
-    <div style={grid}>{resourceKeys.map(key => {
-      const limit = current?.limits[key];
-      const used = key === 'storageMb' ? usage.storageBytes / 1048576 : key === 'photos' ? null : usage[key];
-      return <div key={key} className="border rounded p-3">
-        <strong>{resources[key]}</strong>
-        <div>{used === null ? limit ?? 'Unlimited' : format(used) + ' / ' + (limit ?? 'Unlimited')}</div>
-        {used !== null && limit != null && <small>{used > limit ? format(used - limit) + ' over limit' : format(limit - used) + ' remaining'}</small>}
-      </div>;
-    })}</div>
-    <p className="mt-3">Monthly counts reset on {data.resets}. Existing records are kept.</p>
+    {compact ? <details>
+      <summary className="py-2">{current?.name} usage · Resets {data.resets}</summary>
+      {usageGrid}
+    </details> : <>
+      {usageGrid}
+      <p className="mt-3">Monthly counts reset on {data.resets}. Existing records are kept.</p>
+    </>}
     {compact ? <Link to="/backoffice/subscription">Upgrade plan or compare options</Link> : <>
       <h2>Compare plans</h2>
       <div style={grid}>{data.plans.map(plan => <article key={plan.id} className="border rounded p-3">

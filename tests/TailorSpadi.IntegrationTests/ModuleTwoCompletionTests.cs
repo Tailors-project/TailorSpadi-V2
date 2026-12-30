@@ -33,15 +33,13 @@ public sealed class ModuleTwoCompletionTests(PostgresFixture postgres) : Databas
     [Fact]
     public async Task FailedLogoDatabaseSaveRemovesTheNewFile()
     {
-        await App.WithDbAsync(async db =>
-        {
-            var tenant = new Tenant { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() };
-            db.Tenants.Add(tenant);
-            var service = new LogoService(Factory.Services.GetRequiredService<IImageProcessor>(),
-                Factory.Services.GetRequiredService<IFileStorage>(), db, TimeProvider.System);
-            await Assert.ThrowsAsync<DbUpdateException>(() => service.ReplaceAsync(tenant, TestImages.Png(), default));
-            Assert.Empty(Directory.EnumerateFiles(Factory.StorageRoot, "*", SearchOption.AllDirectories));
-        });
+        using var scope = Factory.Services.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+        var service = scope.ServiceProvider.GetRequiredService<LogoService>();
+        var tenant = new Tenant { Id = Guid.NewGuid(), CreatedByUserId = Guid.NewGuid() };
+        db.Tenants.Add(tenant);
+        await Assert.ThrowsAsync<DbUpdateException>(() => service.ReplaceAsync(tenant, TestImages.Png(), default));
+        Assert.Empty(Directory.EnumerateFiles(Factory.StorageRoot, "*", SearchOption.AllDirectories));
     }
 
     [Fact]

@@ -51,6 +51,7 @@ public sealed partial class WorkBoard(IAppDbContext db, CommerceAccess access, S
         await staff.LoadAsync(ct);
         var terms = await PlanUsage.Current(db, staff.Shop.Id, clock.GetUtcNow().UtcDateTime, ct);
         PlanUsage.Require(terms, "Assignments");
+        PlanUsage.Require(terms, "Production");
         var jobs = await (from job in db.StaffEmployments.AsNoTracking()
                           join member in db.TenantMemberships on job.UserId equals member.UserId
                           join user in db.Users on job.UserId equals user.Id

@@ -165,7 +165,7 @@ export function CustomerAccount() {
             key={editor === 'new' ? 'new' : editor.id}
             profile={editor === 'new' ? undefined : editor}
             onCancel={() => setEditor(null)}
-            onSave={() => setEditor(null)}
+            onSave={() => setEditor(current => current === editor ? null : current)}
           />
         ) : (
           <button onClick={() => setEditor('new')}>Create profile</button>
